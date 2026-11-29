@@ -163,8 +163,8 @@ class MainActivity : Activity() {
         estado.addView(barra, LinearLayout.LayoutParams(-1, 10.px()).apply { topMargin = 12.px(); bottomMargin = 12.px() })
         avisoTxt = texto(16f, textoC)
         estado.addView(avisoTxt)
-        redTxt = texto(14f, apagadoC)
-        estado.addView(redTxt, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 6.px() })
+        redTxt = texto(17f, textoC).apply { setPadding(14.px(), 12.px(), 14.px(), 12.px()); setTypeface(null, android.graphics.Typeface.BOLD) }
+        estado.addView(redTxt, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 10.px() })
         caja.addView(estado)
 
         // botón grande
@@ -471,20 +471,22 @@ class MainActivity : Activity() {
         })
         val cola = Seguimiento.pendientes(this)
         val enviado = prefs.getLong("enviado_t", 0)
-        fijar(redTxt, listOfNotNull(
-            when {
-                cola > 0 && url == null -> "$cola posiciones guardadas (falta configurar el servidor)"
-                cola > 0 -> "$cola posiciones esperando cobertura"
-                activo -> "Posición al día en la web"
-                else -> null
-            },
-            if (enviado > 0) "última enviada hace ${(System.currentTimeMillis() - enviado) / 60000} min" else null
-        ).joinToString(" · ") + when {
+        val hace = if (enviado > 0) "última hace ${(System.currentTimeMillis() - enviado) / 60000} min" else null
+        // cuadro grande: de un vistazo, si la web te está viendo o si el móvil está guardando los puntos sin red
+        val (cabecera, colorTexto, colorFondo) = when {
+            cola > 0 && url == null -> Triple("Falta conectar la web · $cola puntos guardados", fondoC, ambarC)
+            cola > 0 -> Triple("Sin red · $cola puntos guardados · se mandan solos al volver la red", fondoC, ambarC)
+            activo -> Triple("Enviando ✓" + (hace?.let { " · $it" } ?: ""), verdeC, guiaC)
+            else -> Triple("", textoC, tarjetaC)
+        }
+        redTxt.setTextColor(colorTexto); redTxt.background = fondo(colorFondo, 12)
+        fijar(redTxt, cabecera + when {
             !activo -> ""
             prefs.getBoolean("empezar_pendiente", false) -> "\nWeb: se pondrá en marcha en cuanto haya cobertura"
             else -> prefs.getString("web_estado", null)?.takeIf { it.isNotBlank() }?.let { "\nWeb: $it" } ?: ""
         })
 
+        redTxt.visibility = if (redTxt.text.isNullOrBlank()) View.GONE else View.VISIBLE
         // verde solo cuando todo está listo (o ya se sigue): mientras faltan pasos, el verde es el de la guía
         val listo = siguiente == null
         fijar(botonGrande, if (activo) "Parar seguimiento" else "Empezar seguimiento")

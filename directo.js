@@ -30,6 +30,8 @@ function alerta(g) {
 }
 // llegada prevista: su ritmo medio desde la salida real aplicado a los km que le faltan (desde el km 1, para que valga algo)
 // el tiempo hasta su ÚLTIMO punto (si no, sin señal el ritmo empeoraría solo mientras el reloj sigue corriendo)
+// «última posición hace 2 min»: tranquiliza a quien sigue (sabe que llega señal)
+function visto(g) { if (acabada() || g.situacion !== 'corriendo' || !g.visto) return ''; const s = Date.now() / 1000 - g.visto; return 'última posición hace ' + (s < 90 ? Math.max(1, Math.round(s)) + ' s' : Math.round(s / 60) + ' min'); }
 function hastaUltimo(g) { return g.visto && g.salida && g.visto > g.salida ? g.visto - g.salida : g.tiempo_s; }
 function prevista(g) {
   const t = hastaUltimo(g);
@@ -87,7 +89,7 @@ function pintar(d) {
     const n = document.createElement('b'); n.textContent = g.nombre;
     const s = document.createElement('small');
     if (alerta(g)) s.classList.add('alerta');
-    s.textContent = alerta(g) && d.corredores.length > 1 ? alerta(g) : d.corredores.length === 1 ? [etiqueta(g), g.km ? km(g.km) + ' km' : '', g.tiempo_s != null ? tiempo(g.tiempo_s) : '', ritmo(g), prevista(g), alerta(g)].filter(Boolean).join(' · ')
+    s.textContent = alerta(g) && d.corredores.length > 1 ? alerta(g) : d.corredores.length === 1 ? [etiqueta(g), g.km ? km(g.km) + ' km' : '', g.tiempo_s != null ? tiempo(g.tiempo_s) : '', ritmo(g), prevista(g), alerta(g) || visto(g)].filter(Boolean).join(' · ')
       : g.situacion === 'retirado' ? 'Retirado' : (g.tiempo_s != null ? tiempo(g.tiempo_s) : etiqueta(g));
     b.style.setProperty('--c', color(g));
     b.append(av, n, s);
@@ -198,18 +200,31 @@ function arrancarMapa(d) {
   if ('IntersectionObserver' in window) new IntersectionObserver(es => { if (es.some(x => x.isIntersecting)) mapa.triggerRepaint(); }).observe($('mapa'));
 }
 
+// sin cobertura: lo que se ve es lo último guardado en este móvil, y se dice con la hora
+function avisoRed(fecha) {
+  let a = $('aviso-red');
+  if (!fecha) { if (a) a.hidden = true; return; }
+  if (!a) { a = document.createElement('div'); a.id = 'aviso-red'; a.setAttribute('role', 'status');
+    a.style.cssText = 'background:#d9f24a;color:#0c0f0e;font:600 14px system-ui;padding:10px 14px;border-radius:12px;margin:8px 0';
+    $('linea').before(a); }
+  const t = new Date(fecha); a.hidden = false;
+  a.textContent = 'Sin cobertura · esto es lo último guardado' + (isNaN(t) ? '' : ' (' + t.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) + ')') + '. Se actualiza solo al volver la red.';
+}
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+
 async function cargar() {
   try {
     const r = await fetch('/api/directo?id=' + encodeURIComponent(ID), { cache: 'no-store' });
     if (!r.ok) { $('linea').textContent = 'Esta carrera ya no existe.'; return; }
     const d = await r.json();
+    avisoRed(r.headers.get('X-Sin-Red'));
     pintar(d);
     if (!mapa && d.ruta.length > 1) {
       if (window.maplibregl) arrancarMapa(d);
       else { const s = document.createElement('script'); s.src = '/lib/maplibre-gl-4.7.1.js'; s.onload = () => arrancarMapa(d); s.onerror = () => { $('mapa').hidden = true; }; document.head.append(s); }
     }
-    setTimeout(cargar, d.estado === 'en_directo' ? 10000 : 30000);
-  } catch (e) { setTimeout(cargar, 20000); }
+    setTimeout(cargar, r.headers.get('X-Sin-Red') ? 15000 : d.estado === 'en_directo' ? 10000 : 30000);
+  } catch (e) { avisoRed('1'); setTimeout(cargar, 15000); }
 }
 
 function enseñarMovil(ident) {
@@ -288,7 +303,7 @@ fetch('/api/invitado/yo', { credentials: 'same-origin' }).then(r => r.ok ? r.jso
 })();
 
 // el GPX de la ruta, para llevarla al reloj
-{ const g = document.createElement('a'); g.className = 'boton claro'; g.href = '/d/' + ID + '/ruta.gpx'; g.setAttribute('download', ''); g.textContent = 'Bajar el GPX'; $('compartir').parentNode.append(g); }
+{ const pie = document.querySelector('.pie small'); if (pie) { const g = document.createElement('a'); g.href = '/d/' + ID + '/ruta.gpx'; g.setAttribute('download', ''); g.textContent = 'Bajar el GPX de la ruta'; pie.append(' · ', g); } }   // abajo: a quien sigue no le hace falta arriba
 
 $('compartir').addEventListener('click', async () => {
   const url = location.origin + '/d/' + ID;

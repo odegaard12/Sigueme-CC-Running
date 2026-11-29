@@ -1,7 +1,7 @@
 // Service worker de la web en directo. Con la cobertura cortada (un túnel, el monte, el avión) la página se abre
 // igual: el esqueleto, la ruta, el perfil y las teselas del mapa que ya se vieron salen de la caché, y app.js pinta el
 // último estado guardado en el móvil. NUNCA se toca /live.json ni /api/: lo vivo siempre va a la red.
-const V = 'sigueme-v1';
+const V = 'sigueme-v2';
 const DATOS = V + '-datos', TESELAS = V + '-teselas';
 const MAX_TESELAS = 700;          // unas decenas de MB como mucho
 const SIN_RED = '<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
@@ -17,25 +17,46 @@ const guardar = (c, k, resp) => c.put(k, resp).catch(err => console.log('no se g
 const conTope = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('tiempo')), ms))]);
 const sinConsulta = u => new Request(u.origin + u.pathname);       // los .json llevan ?_=hora: una sola copia por fichero
 
-// la página en directo: red primero (5 s); si no, la última guardada. Solo se guarda si de verdad es la página en directo
-async function pagina(r) {
-  const c = await caches.open(DATOS), clave = new Request('/__directo');
-  const red = fetch(r);
+// las páginas (el directo /d/<id>, rutas…): red primero (5 s); si no, la última guardada. «/» sin red lleva al último directo visto
+async function pagina(r, u) {
+  const c = await caches.open(DATOS), clave = new Request(u.origin + (u.pathname === '/index.html' ? '/' : u.pathname));
+  const vuelta = async () => {
+    const g = await c.match(clave);
+    if (g) return g;
+    const l = u.pathname === '/' && await c.match('/__ultimo');
+    return l ? Response.redirect(u.origin + await l.text(), 302) : null;
+  };
   try {
-    const resp = await conTope(red, 5000);
-    if (!resp.ok) {                    // el túnel o la Pi caídos contestan rápido con un 5xx: mejor la última copia
-      const g = await c.match(clave);
-      return g || resp;
-    }
+    const resp = await conTope(fetch(r), 5000);
+    if (resp.type === 'opaqueredirect') return resp;
+    if (!resp.ok) return (await vuelta()) || resp;       // el túnel o la Pi caídos contestan rápido con un 5xx: mejor la última copia
     if (resp.type === 'basic' && !resp.redirected) {
-      const copia = resp.clone();
-      if ((await resp.clone().text()).includes('cd-cab')) guardar(c, clave, copia);
+      guardar(c, clave, resp.clone());
+      if (u.pathname.startsWith('/d/')) guardar(c, new Request('/__ultimo'), new Response(u.pathname));
     }
     return resp;
   } catch (err) {
+    return (await vuelta()) || new Response(SIN_RED, { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+  }
+}
+
+// el estado del directo (/api/directo?id=…, público): red primero (6 s); sin red, el último, marcado con X-Sin-Red para que la página avise
+async function estado(r, u) {
+  const c = await caches.open(DATOS), clave = new Request(u.origin + u.pathname + u.search);
+  const copia = async () => {
     const g = await c.match(clave);
+    if (!g) return null;
+    const h = new Headers(g.headers); h.set('X-Sin-Red', g.headers.get('Date') || '1');
+    return new Response(g.body, { status: 200, headers: h });
+  };
+  try {
+    const resp = await conTope(fetch(r), 6000);
+    if (resp.ok) { guardar(c, clave, resp.clone()); return resp; }
+    return (await copia()) || resp;
+  } catch (err) {
+    const g = await copia();
     if (g) return g;
-    return red.catch(() => new Response(SIN_RED, { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } }));
+    throw err;
   }
 }
 
@@ -88,9 +109,10 @@ self.addEventListener('fetch', e => {
     if (/^(server\.arcgisonline\.com|s3\.amazonaws\.com)$/.test(u.hostname)) e.respondWith(tesela(r));
     return;
   }
+  if (p === '/api/directo') { e.respondWith(estado(r, u)); return; }
   if (p.startsWith('/api/') || p === '/live.json' || p.startsWith('/admin') || p === '/sw.js') return;
   if (r.mode === 'navigate') {
-    if (p === '/' || p === '/index.html') e.respondWith(pagina(r));
+    if (/^\/(index\.html|d\/[0-9a-f]{10}|r\/[0-9a-f]+|rutas|inicio|hoy\.html|carreras\/?)?$/.test(p)) e.respondWith(pagina(r, u));
     return;
   }
   if (/\.(json|geojson)$/.test(p)) e.respondWith(datos(r, u));

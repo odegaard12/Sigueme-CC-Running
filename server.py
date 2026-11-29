@@ -722,7 +722,7 @@ def csp_web():
             _csp.update(mtime=mtime, valor=(
                 f"default-src 'self'; script-src 'self' {hashes}; style-src 'self' 'unsafe-inline'; "
                 f"img-src 'self' data: blob: {teselas}; connect-src 'self' {teselas}; "
-                "worker-src 'self' blob:; child-src blob:; font-src 'self'; object-src 'none'; "
+                "worker-src 'self' blob:; child-src blob:; frame-src 'self'; font-src 'self'; object-src 'none'; "
                 "base-uri 'self'; form-action 'self'; frame-ancestors 'self'"))
     except OSError:
         pass

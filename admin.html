@@ -704,7 +704,7 @@ try { sessionStorage.removeItem('adminToken'); } catch (e) {}
 function sesionCaducada() {
   clearInterval(sondeo); sondeo = null;
   $('panel').classList.remove('abierto'); $('panel').style.display = 'none';
-  location.replace('/mis-rutas.html?volver=admin&caducada=1');          // una sola entrada: la de Mis carreras
+  location.replace('/mis-rutas.html?volver=hoy&caducada=1');          // una sola entrada: la de Mis carreras
 }
 
 async function post(body) {
@@ -899,7 +899,7 @@ function pintarPreparacion(p) {
   const app = p.app_at ? 'la app bajó el plan el ' + new Date(p.app_at).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
   const pasos = [
     { ok: !!(p.nombre && p.fecha), ir: 't-carrera', paso: 'Pon el nombre, la fecha y la hora de salida',
-      texto: 'Carrera: ' + (p.nombre || 'sin nombre') + ' · ' + (p.fecha || 'sin fecha') + ' · salida ' + (p.hora_salida || '—') },
+      texto: 'Carrera: ' + (p.nombre || 'sin nombre') + ' · ' + (p.fecha ? fechaEs(p.fecha) : 'sin fecha') + ' · salida ' + (p.hora_salida || '—') },
     { ok: !!p.ruta_km, ir: 'sec-ruta', paso: 'Sube el GPX de la ruta',
       texto: 'Ruta: ' + (p.ruta_km ? km(p.ruta_km) + ' km' : 'falta subir el GPX') + (p.distancia_km && p.ruta_km && Math.abs(p.distancia_km - p.ruta_km) > 0.5 ? ' (la carrera dice ' + km(p.distancia_km) + ')' : '') },
     { ok: p.avituallamientos > 0, ir: 'sec-avit', paso: 'Añade los avituallamientos (nombre y km)',
@@ -1350,7 +1350,7 @@ function marcarPestana(t, hecho) {
 let pestanaElegida = false;
 let inicial = 'hoy';
 try { inicial = localStorage.getItem('pestana') || 'hoy'; } catch (e) {}
-if (location.hash === '#rutas') { inicial = 'rutas'; pestanaElegida = true; }
+{ const h = location.hash.slice(1); if (['preparar', 'movil', 'hoy', 'mas', 'rutas'].includes(h)) { inicial = h; pestanaElegida = true; } }
 // «Tus rutas» va dentro del panel: el marco dice su alto para que no tenga barra de desplazamiento propia
 window.addEventListener('message', e => { if (e.origin === location.origin && e.data && e.data.altoRutas) $('marco-rutas').style.height = Math.max(300, e.data.altoRutas) + 'px'; });
 verPestana(['hoy', 'preparar', 'movil', 'mas', 'rutas'].includes(inicial) ? inicial : 'hoy');
@@ -1512,7 +1512,7 @@ $('save-manual').addEventListener('click', () => {
 });
 
 // ¿ya hay sesión? /api/sesion responde siempre 200 (antes se preguntaba con una orden que daba 403 a quien no había entrado)
-fetch('/api/sesion', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : {}).then(d => { if (d && d.sesion) entrar(); else location.replace('/mis-rutas.html?volver=admin'); }).catch(() => {});
+fetch('/api/sesion', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : {}).then(d => { if (d && d.sesion) entrar(); else location.replace('/mis-rutas.html?volver=hoy'); }).catch(() => {});
 </script>
 <script src="/avisos-movil.js?v=2"></script>
 <script>
@@ -1530,6 +1530,6 @@ fetch('/api/sesion', { credentials: 'same-origin' }).then(r => r.ok ? r.json() :
 })();
 </script>
 <script src="/ayuda.js?v=10"></script>
-<script src="/marca-usuario.js?v=7" defer></script>
+<script src="/marca-usuario.js?v=11" defer></script>
 </body>
 </html>

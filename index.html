@@ -48,7 +48,7 @@
 <link rel="preconnect" href="https://server.arcgisonline.com" crossorigin>
 <link rel="preconnect" href="https://s3.amazonaws.com" crossorigin>
 <link rel="stylesheet" href="lib/maplibre-gl-4.7.1.css">
-<link rel="stylesheet" href="/directo.css?v=5">
+<link rel="stylesheet" href="/directo.css?v=14">
 </head>
 <body>
 <header class="cd-cab">
@@ -115,21 +115,24 @@
   <div class="columna-mapa">
     <section class="map-wrap" aria-label="Mapa de la carrera">
       <div id="map3d"></div>
+      <div class="perfil-en-mapa perfil-hoja perfil-sobre-mapa">
+        <canvas id="elevation-chart" role="img" aria-label="Perfil de altura de la ruta"></canvas>
+      </div>
+      <div class="mapa-ctrl">
+        <button class="btn-flotante" id="btn-recenter" type="button" title="Seguir al corredor" aria-label="Seguir al corredor" aria-pressed="false"></button>
+        <button class="btn-flotante btn-vista" id="btn-vista" type="button" title="Cambiar entre 2D y 3D" aria-label="Ver el mapa en 2D">2D</button>
+      </div>
+      <div class="leyenda">
+        <span data-tipo="normal"><i style="background:#8fe06a"></i>avituallamiento</span>
+        <span data-tipo="principal" hidden><i style="background:#e08a3a"></i>avituallamiento principal</span>
+        <span data-tipo="taller" hidden><i style="background:#5cc2e8"></i>asistencia mecánica</span>
+        <span><i style="background:#f3f6f2"></i>salida y meta</span>
+      </div>
       <div class="cargando" id="cargando">
         <div class="rueda"></div>
         <span>Cargando el mapa…</span>
       </div>
     </section>
-    <div class="mapa-ctrl">
-      <button class="btn-flotante" id="btn-recenter" type="button" title="Seguir al corredor" aria-label="Seguir al corredor" aria-pressed="false"></button>
-      <button class="btn-flotante btn-vista" id="btn-vista" type="button" title="Cambiar entre 2D y 3D" aria-label="Ver el mapa en 2D">2D</button>
-    </div>
-    <div class="leyenda">
-      <span data-tipo="normal"><i style="background:#8fe06a"></i>avituallamiento</span>
-      <span data-tipo="principal" hidden><i style="background:#e08a3a"></i>avituallamiento principal</span>
-      <span data-tipo="taller" hidden><i style="background:#5cc2e8"></i>asistencia mecánica</span>
-      <span><i style="background:#f3f6f2"></i>salida y meta</span>
-    </div>
     <p class="map-hint" id="geo-hint"></p>
   </div>
 
@@ -157,13 +160,6 @@
     </section>
 
     <section class="bloque-cd">
-    <h2 class="cd-sec">Perfil</h2>
-    <div class="perfil-en-mapa perfil-hoja">
-      <canvas id="elevation-chart" role="img" aria-label="Perfil de altura de la ruta"></canvas>
-    </div>
-    </section>
-
-    <section class="bloque-cd">
     <h2 class="cd-sec">Avituallamientos</h2>
     <div class="resultado" id="resultado" hidden>
       <h3>Paso por los avituallamientos</h3>
@@ -185,14 +181,16 @@
     </div>
     <p class="ritmo-vacio" id="ritmo-vacio" hidden>El ritmo y la llegada prevista salen en cuanto el corredor lleva un kilómetro.</p>
     </section>
+    <footer>
+      <p><span id="pie-carrera"></span></p>
+      <p class="creditos">Imágenes de satélite © Esri, Maxar, Earthstar Geographics y la comunidad de usuarios GIS · Relieve © Mapzen/AWS (Terrain Tiles) · Mapa con MapLibre</p>
+    </footer>
   </div>
 </div>
 
-<footer>
-  <p><span id="pie-carrera"></span></p>
-  <p class="creditos">Imágenes de satélite © Esri, Maxar, Earthstar Geographics y la comunidad de usuarios GIS · Relieve © Mapzen/AWS (Terrain Tiles) · Mapa con MapLibre</p>
-</footer>
 
-<script src="app.js?v=103"></script>
+
+<script src="/marca-usuario.js?v=3" defer></script>
+<script src="app.js?v=105"></script>
 </body>
 </html>

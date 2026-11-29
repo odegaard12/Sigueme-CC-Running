@@ -146,6 +146,9 @@ a { color: inherit; }
 .estado-carrera.previo { color: var(--aviso); }
 .perfil-hoja { position: relative; height: 112px; padding: 6px 4px 2px; background: var(--sup); border-radius: var(--r2); }
 .perfil-hoja canvas { display: block; width: 100%; height: 100%; }
+/* el perfil va DENTRO del mapa, abajo, dibujado directamente sobre la imagen: sin caja, sin fondo, sin difuminado */
+.map-wrap > .perfil-sobre-mapa { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; height: 112px; padding: 0; background: none; border: 0; border-radius: 0; pointer-events: none; }
+@media (min-width: 900px) { .map-wrap > .perfil-sobre-mapa { height: 132px; } }
 .lista-avit-cd, .pasos { list-style: none; margin: 0; padding: 4px 16px; background: var(--sup); border-radius: var(--r2); }
 .lista-avit-cd li, .pasos li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--linea); }
 .lista-avit-cd li:first-child, .pasos li:first-child { border-top: 0; }
@@ -207,7 +210,10 @@ footer p { margin: 0 0 6px; }
 @media (min-width: 900px) {
   /* la barra de arriba: el menú de la web a la izquierda; a la derecha, la campana, la ayuda, compartir y el perfil */
   .cd-cab { position: relative; }
-  .cd-cab > .pestanas-sitio { position: absolute; top: 4px; left: 0; width: 460px; max-width: none; margin: 0 var(--m); }
+  .cd-cab > .pestanas-sitio { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); width: auto; max-width: none; margin: 0; padding: 0; background: none; gap: 28px; z-index: 2; }
+  .cd-cab > .pestanas-sitio a { flex: none; min-height: 40px; padding: 0 2px; border-radius: 0; background: none; color: var(--suave); }
+  .cd-cab > .pestanas-sitio a:hover { color: var(--texto); }
+  .cd-cab > .pestanas-sitio a[aria-current="page"] { background: none; color: var(--texto); box-shadow: inset 0 -2px 0 var(--acento, #d9f24a); }
   .panel-pc { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 24px; align-items: start; margin-top: 16px; }
   .map-wrap { margin-top: 0; }
   #map3d { height: clamp(420px, calc(100dvh - 290px), 820px); max-height: none; }
@@ -216,3 +222,47 @@ footer p { margin: 0 0 6px; }
   .lateral::after { content: ""; position: sticky; bottom: 0; display: block; height: 40px; background: linear-gradient(transparent, var(--fondo)); pointer-events: none; }
   .lateral > .bloque-cd:first-child .cd-sec { margin-top: 0; }
 }
+
+/* ---------- botones y leyenda sobre el mapa (sin filas debajo) ---------- */
+.map-wrap > .mapa-ctrl { position: absolute; left: 10px; bottom: 126px; z-index: 3; flex-direction: column; align-items: flex-start; margin: 0; }
+.map-wrap > .leyenda { position: absolute; left: 12px; top: 10px; z-index: 3; margin: 0; max-width: 70%; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9); pointer-events: none; }
+
+/* ---------- ordenador: cabecera fina y mapa + datos llenando la pantalla, sin hueco ni desplazamiento de página ---------- */
+@media (min-width: 900px) {
+  body { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+  body > * { flex: none; }
+  .cd-cab { display: flex; align-items: center; gap: 20px; padding: 8px var(--m); }
+  .cd-titulo { order: 1; flex: 1 1 0; min-width: 0; margin: 0; font-size: 1.55rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cd-cab > .pestanas-sitio { order: 2; position: static; transform: none; }
+  .cd-datos { order: 3; padding: 0; flex-wrap: nowrap; white-space: nowrap; }
+  .cd-barra { order: 4; height: auto; padding: 0; }
+  .live-updated { order: 5; display: none; }
+  .aviso-resultado { display: flex; align-items: center; gap: 14px; margin: 0 var(--m) 10px; padding: 8px 16px; }
+  .aviso-titulo { font-size: 1.25rem; }
+  .aviso-sub { flex: 1; }
+  .btn-repeticion { min-height: 38px; margin: 0; }
+  .panel-pc { flex: 1 1 0; min-height: 0; margin-top: 0; padding-bottom: 10px; align-items: stretch; }
+  .columna-mapa { display: flex; flex-direction: column; min-height: 0; }
+  .map-wrap { flex: 1; min-height: 0; margin: 0; }
+  #map3d { height: 100%; max-height: none; min-height: 0; }
+  .map-hint { display: none; }
+  .lateral { position: static; max-height: none; height: 100%; min-height: 0; overflow-y: auto; }
+  .lateral::after { display: none; }
+  footer { padding: 4px var(--m) 6px; font-size: 0.7rem; }
+  footer p { margin: 0; }
+}
+@media (max-width: 899px) {
+  .map-wrap > .leyenda { font-size: 0.68rem; gap: 2px 10px; max-width: 92%; }
+  .map-wrap > .mapa-ctrl { left: auto; right: 10px; align-items: flex-end; }
+}
+
+/* ordenador: el mapa llega hasta abajo (sin franja) y la barra solo lleva título, menú y botones; las cifras ya están en la columna */
+@media (min-width: 900px) {
+  .panel-pc { padding-bottom: 0; }
+  .map-wrap { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+  .cd-datos { display: none; }
+  .lateral > footer { padding: 14px 0 0; text-align: left; }
+}
+
+/* menos ruido: fuera el «?» y el aviso de primera vez (la página se explica sola) */
+#ayuda-btn, #ayuda-cd { display: none !important; }

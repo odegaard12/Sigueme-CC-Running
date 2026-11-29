@@ -1,0 +1,291 @@
+// Mi panel: tres apartados (Hoy · Carrera · Rutas e invitados). En «Hoy» solo sale lo que falta, cada cosa con su botón;
+// durante la carrera, el directo; sin cobertura, lo último guardado. Lo raro (foto, FIT, simulador, avisos a mano) sigue
+// en el panel completo («Más opciones»). Todo texto que viene de fuera pasa por esc() o textContent.
+'use strict';
+const $ = id => document.getElementById(id), K = 'hoy.ultimo';
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const km = v => String(Math.round(v * 10) / 10).replace('.', ',');
+const hms = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 3600) + ':' + String(Math.floor(s % 3600 / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+const hhmm = t => new Date(t).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+const ritmo = (t, k) => { if (!(t > 0 && k >= 0.3)) return '—'; const sp = Math.round(t / k); return Math.floor(sp / 60) + ':' + String(sp % 60).padStart(2, '0'); };
+const hace = s => s < 90 ? Math.round(s) + ' s' : s < 5400 ? Math.round(s / 60) + ' min' : Math.round(s / 3600) + ' h';
+const fechaEs = iso => { const [a, m, d] = String(iso || '').slice(0, 10).split('-'); return a && m && d ? d + '/' + m + '/' + a : ''; };
+const chip = (t, c) => `<span class="chip ${c || ''}"><i></i>${t}</span>`;
+let RUTA = null, ultimo = null, sinRed = false, CFG = null, AVIT = [];
+
+function toast(txt, error) {
+  const t = $('toast'); t.textContent = txt; t.className = error ? 'err' : ''; t.hidden = false;
+  clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, 4500);
+}
+async function api(cuerpo) {
+  const r = await fetch('/api/live', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo),
+    signal: AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined });
+  if (r.status === 403) { location.replace('/mis-rutas.html?volver=hoy'); throw new Error('Tu sesión ha caducado'); }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || 'No se pudo. Prueba otra vez.');
+  return d;
+}
+// botón ocupado mientras contesta el servidor; el error, en el aviso de abajo
+async function ocupado(b, fn) {
+  if (b) b.disabled = true;
+  try { return await fn(); } catch (e) { toast(e.message, true); } finally { if (b) b.disabled = false; }
+}
+
+// ---------- apartados ----------
+const SECS = ['hoy', 'carrera', 'rutas'];
+function ver() {
+  const s = SECS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'hoy';
+  SECS.forEach(x => { $('sec-' + x).hidden = x !== s; });
+  document.querySelectorAll('[data-sec]').forEach(a => { a.classList.toggle('on', a.dataset.sec === s); if (a.dataset.sec === s) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  if (s === 'carrera') cargarCarrera();
+  if (s === 'rutas') cargarRutas();
+  if (s === 'hoy' && ultimo) pintarHoy(ultimo);
+  window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', ver);
+
+// ---------- mapa pequeño (la ruta y dónde va) ----------
+function mapa(L, falso) {
+  if (!RUTA || RUTA.length < 2) return '';
+  const rad = x => x * Math.PI / 180;
+  const lon0 = Math.min(...RUTA.map(p => p[0])), lon1 = Math.max(...RUTA.map(p => p[0])), la0 = Math.min(...RUTA.map(p => p[1])), la1 = Math.max(...RUTA.map(p => p[1]));
+  const cs = Math.cos(rad((la0 + la1) / 2)), pad = 12, s = Math.min(480 / ((lon1 - lon0) * cs || 1), 260 / ((la1 - la0) || 1));
+  const H = (la1 - la0) * s + 2 * pad, W = (lon1 - lon0) * cs * s + 2 * pad;
+  const xy = p => [pad + (p[0] - lon0) * cs * s, pad + (la1 - p[1]) * s].map(v => v.toFixed(1));
+  const trazo = (a, b) => 'M' + RUTA.slice(a, b + 1).map(p => xy(p).join(',')).join(' L');
+  let i = -1;
+  if (L && L.lat != null && L.lon != null) { let m = 1e9; RUTA.forEach((p, j) => { const d = (p[0] - L.lon) ** 2 + (p[1] - L.lat) ** 2; if (d < m) { m = d; i = j; } }); }
+  const f = xy(RUTA[RUTA.length - 1]), q = i >= 0 ? xy(RUTA[i]) : null, rr = 'fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"';
+  return `<div class="mapa"><svg viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" role="img" aria-label="Recorrido"><path d="${trazo(0, RUTA.length - 1)}" ${rr} stroke="${q ? '#3a443e' : '#d9f24a'}"/>` +
+    (q ? `<path d="${trazo(0, i)}" ${rr} stroke="#d9f24a"/>` : '') +
+    `<circle cx="${f[0]}" cy="${f[1]}" r="6" fill="#0e1110" stroke="#eef1ea" stroke-width="3"/>` +
+    (q ? `<circle cx="${q[0]}" cy="${q[1]}" r="9" fill="${falso ? '#ffd27a' : '#d9f24a'}" stroke="#0e1110" stroke-width="3"/>` : '') + '</svg></div>';
+}
+
+// ---------- HOY ----------
+let acciones = [];
+function pintarHoy(d) {
+  const L = d.live || {}, P = d.preparacion || {}, ahora = Date.now();
+  const fin = !!L.finished_at, vivo = !!L.started_at && !fin;
+  const haceGps = L.gps_t ? ahora / 1000 - L.gps_t : null;
+  const sin = vivo && (haceGps === null || haceGps > 180);
+  const rkm = P.ruta_km || P.distancia_km || 0;
+  const dia = P.fecha ? new Date(P.fecha + 'T12:00:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }) : '';
+  const cab = `<p class="eb">${esc([dia, P.hora_salida].filter(Boolean).join(' · '))}</p><h1>${esc(P.nombre || 'Sin nombre')}</h1>`;
+  const red = sinRed ? `<div class="aviso" role="status" style="margin-top:12px"><b>Sin conexión</b>Te enseño lo último guardado (${hhmm(d.guardado || ahora)}). Se actualiza solo al volver la red.</div>` : '';
+  const t0 = L.started_at ? Date.parse(L.started_at) : 0, seg = t0 ? ((fin ? Date.parse(L.finished_at) : ahora) - t0) / 1000 : 0;
+  const kmHecho = L.gps_dist_km || L.dist_km || 0;
+  let h, ch;
+  acciones = [];
+  if (fin) {
+    ch = chip('Terminada');
+    h = cab + red + `<div class="cifras"><div><small>Tiempo</small><b>${hms(seg)}</b></div><div><small>Distancia</small><b>${km(kmHecho)} <small>km</small></b></div><div><small>Ritmo medio</small><b>${ritmo(seg, kmHecho)} <small>/km</small></b></div><div><small>Llegada</small><b>${hhmm(L.finished_at)}</b></div></div>
+      <div class="dos">${mapa(L)}<div class="caja"><h2>Resultado</h2><p class="sub" style="margin-bottom:14px">Guárdalo para que quede en «Carreras».</p><a class="btn p" href="/admin.html#mas">Guardar el resultado</a></div></div>`;
+  } else if (vivo) {
+    ch = sin ? chip('Sin señal', 'mal') : chip('En directo', 'vivo');
+    const eta = kmHecho >= 1 && rkm > kmHecho ? hhmm(t0 + seg / kmHecho * rkm * 1000) : '—';
+    h = cab + red + `<div class="cifras"><div><small>Kilómetros</small><b>${km(kmHecho)} <small>${rkm ? 'de ' + km(rkm) : ''}</small></b></div><div><small>Tiempo</small><b>${hms(seg)}</b></div><div><small>Ritmo</small><b>${ritmo(seg, kmHecho)} <small>/km</small></b></div><div><small>Llegada prevista</small><b>${eta}</b></div></div>
+      <div class="dos">${mapa(L, sin)}<div>` +
+      (sin ? `<div class="aviso"><b>Sin señal ${haceGps === null ? 'todavía' : 'desde hace ' + hace(haceGps)}</b>El móvil guarda los puntos y los manda solo al volver la red.</div>`
+        : `<div class="ok2"><b>Enviando posición</b>Última hace ${hace(haceGps)}${L.bateria_movil != null ? ' · batería ' + L.bateria_movil + ' %' : ''}</div>`) +
+      `<div class="caja"><button class="btn s ancho" type="button" data-a="0">Compartir el directo</button></div></div></div>`;
+    acciones.push(compartir);
+  } else {
+    // antes de la carrera: SOLO lo que falta, cada cosa con su botón
+    const falta = [], listo = [];
+    const conMovil = !!(L.gps_t || P.app_at);
+    if (P.nombre && P.fecha && P.hora_salida) listo.push('datos'); else falta.push(['Pon nombre, fecha y hora', 'Sin la hora no se sabe cuándo sale.', 'Ponerlos', () => { location.hash = 'carrera'; }]);
+    if (P.ruta_km) listo.push('ruta'); else falta.push(['Sube la ruta (GPX)', 'Sin ruta no hay mapa ni perfil.', 'Subir GPX', () => { location.hash = 'carrera'; }]);
+    if (P.ruta_km) { if (P.avisos) listo.push('avisos'); else falta.push(['Crea los avisos para la pulsera', 'Se hacen solos a partir de la ruta.', 'Crear avisos', b => ocupado(b, async () => { await api({ action: 'generar_avisos' }); toast('Avisos creados'); cargar(); })]); }
+    if (!P.id_largo) falta.push(['Renueva el identificador del móvil', 'El que hay es viejo o corto.', 'Renovar', b => ocupado(b, async () => { if (!confirm('¿Identificador nuevo? Tendrás que volver a escanear el código en el móvil.')) return; await api({ action: 'rotar_gps' }); await cargar(); abrirMovil(); })]);
+    else if (conMovil) listo.push('móvil'); else falta.push(['Conecta el móvil', 'Aún no ha mandado ninguna posición.', 'Conectar', () => abrirMovil()]);
+    if (P.resultado_pendiente) falta.push(['Archiva la carrera anterior', 'Su resultado sigue sin guardar en «Carreras».', 'Archivar', b => ocupado(b, async () => { if (!confirm('¿Archivar la carrera anterior en «Carreras»?')) return; await api({ action: 'archivar' }); toast('Archivada'); cargar(); })]);
+    ch = conMovil ? chip('Móvil listo') : chip('Móvil sin conectar', 'mal');
+    let cuanto = '';
+    if (P.fecha && P.hora_salida) {
+      const f = new Date(P.fecha + 'T' + P.hora_salida + ':00').getTime() - ahora;
+      if (f > 0) { const m = Math.floor(f / 60000), dd = Math.floor(m / 1440), hh = Math.floor(m % 1440 / 60); cuanto = 'Sale en ' + (dd ? dd + ' d ' : '') + hh + ' h ' + (m % 60) + ' min. '; }
+    }
+    h = cab + `<p class="sub">${cuanto}${falta.length ? 'Te ' + (falta.length === 1 ? 'falta 1 cosa' : 'faltan ' + falta.length + ' cosas') + ' para dejarla lista.' : 'Todo listo.'}</p>` + red +
+      (falta.length ? '<div class="caja">' + falta.map(([t, s, b], i) => `<div class="falta"><span class="ico">!</span><div><b>${t}</b><span>${s}</span></div><button class="btn p" type="button" data-a="${i}">${b}</button></div>`).join('') + '</div>' : '') +
+      (listo.length ? `<div class="caja listo"><i>✓</i>Listo: ${listo.join(', ')}</div>` : '') +
+      `<div class="dos">${mapa(null)}<div class="caja"><h2>Compartir</h2><p class="sub" style="margin-bottom:14px">Mándales este enlace para que te sigan en directo.</p>
+        <button class="btn s" type="button" data-a="${falta.length}">Copiar el enlace</button><br>
+        <button class="enlace" type="button" data-a="${falta.length + 1}">Conectar otro móvil</button></div></div>`;
+    acciones = falta.map(x => x[3]).concat([compartir, () => abrirMovil()]);
+  }
+  $('chip').innerHTML = sinRed ? chip('Sin conexión', 'mal') : ch;
+  $('sec-hoy').innerHTML = h;
+}
+$('sec-hoy').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && acciones[+b.dataset.a]) acciones[+b.dataset.a](b); });
+
+async function compartir(b) {
+  const url = location.origin + '/';
+  try { if (navigator.share) await navigator.share({ title: 'Sígueme en directo', url }); else { await navigator.clipboard.writeText(url); toast('Enlace copiado'); } } catch (e) { /* cancelado */ }
+}
+
+// ---------- conectar el móvil (Android: app con QR · iPhone: Traccar con QR) ----------
+let tipoMovil = 'android';
+function pintarQR() {
+  const id = ultimo && ultimo.gps_id;
+  const caja = $('m-qr');
+  if (!id || typeof qrcode !== 'function') { caja.textContent = 'Sin identificador: recarga la página.'; return; }
+  const url = tipoMovil === 'android' ? location.origin + '/app.html#id=' + encodeURIComponent(id)
+    : location.origin + '/api/gps?id=' + encodeURIComponent(id) + '&accuracy=highest&interval=10&distance=0&angle=0&heartbeat=0&buffer=true&stop_detection=false';
+  const q = qrcode(0, 'M'); q.addData(url); q.make();
+  caja.innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+  caja.dataset.url = url;
+}
+function elegirMovil(t) {
+  tipoMovil = t;
+  $('m-android').setAttribute('aria-pressed', t === 'android'); $('m-iphone').setAttribute('aria-pressed', t === 'iphone');
+  $('m-txt-android').hidden = t !== 'android'; $('m-txt-iphone').hidden = t !== 'iphone';
+  pintarQR();
+}
+// mientras el cuadro está abierto se mira cada 4 s si llega posición: así sales de casa sabiendo que funciona
+let vigilaMovil = 0;
+function abrirMovil() {
+  elegirMovil(/iPhone|iPad/.test(navigator.userAgent) ? 'iphone' : 'android'); $('dlg-movil').showModal();
+  const antes = (ultimo && ultimo.live && ultimo.live.gps_t) || 0, e = $('m-estado');
+  e.className = 'aviso'; e.textContent = 'Esperando la primera posición de tu móvil… Con la app abierta (o Traccar activado) llega en unos segundos.';
+  clearInterval(vigilaMovil);
+  vigilaMovil = setInterval(async () => {
+    if (!$('dlg-movil').open) { clearInterval(vigilaMovil); return; }
+    try {
+      const d = await api({ action: 'gps_info' }); ultimo = d;
+      const t = d.live && d.live.gps_t;
+      if (t && t > antes) { e.className = 'ok2'; e.textContent = '✓ Recibido: tu móvil ya está mandando su posición.'; clearInterval(vigilaMovil); }
+    } catch (x) { /* sin red: lo intenta otra vez */ }
+  }, 4000);
+}
+$('m-android').onclick = () => elegirMovil('android');
+$('m-iphone').onclick = () => elegirMovil('iphone');
+$('m-cerrar').onclick = () => { $('dlg-movil').close(); cargar(); };
+$('m-copiar').onclick = async () => { try { await navigator.clipboard.writeText($('m-qr').dataset.url || ''); toast('Enlace copiado'); } catch (e) { toast('No se pudo copiar', true); } };
+
+// ---------- CARRERA: datos, ruta y avituallamientos, con un solo «Guardar» ----------
+async function cargarCarrera() {
+  const s = $('sec-carrera');
+  if (!CFG) s.innerHTML = '<p class="sub">Cargando…</p>';
+  try { CFG = await api({ action: 'config' }); } catch (e) { s.innerHTML = '<div class="aviso"><b>No se pudo cargar</b>' + esc(e.message) + '</div>'; return; }
+  AVIT = (CFG.avituallamientos || []).map(a => ({ ...a }));
+  pintarCarrera();
+}
+function pintarCarrera() {
+  const c = CFG.carrera || {};
+  const ruta = c.distancia_km ? km(c.distancia_km) + ' km' + (c.desnivel_m ? ' · +' + c.desnivel_m + ' m' : '') : '';
+  $('sec-carrera').innerHTML = `<p class="eb">Carrera</p><h1>${esc(c.nombre || 'Sin nombre')}</h1>
+    <div class="caja"><h2>Datos</h2><div class="campos">
+      <div><label for="c-nombre">Nombre</label><input id="c-nombre" value="${esc(c.nombre || '')}"></div>
+      <div><label for="c-lugar">Lugar</label><input id="c-lugar" value="${esc(c.lugar || '')}"></div>
+      <div><label for="c-fecha">Fecha</label><input id="c-fecha" type="date" value="${esc(c.fecha || '')}"></div>
+      <div><label for="c-hora">Hora de salida</label><input id="c-hora" type="time" value="${esc(c.hora_salida || '')}"></div></div></div>
+    <div class="caja"><h2>Ruta</h2><div class="fila"><div><b>${ruta || 'Sin ruta'}</b><br><small>${ruta ? 'El mapa, el perfil y los avisos salen de aquí.' : 'Sube el GPX de la organización, Strava, Komoot o Wikiloc.'}</small></div>
+      <button class="btn ${ruta ? 't' : 'p'}" type="button" id="c-gpx">${ruta ? 'Cambiar GPX' : 'Subir GPX'}</button></div></div>
+    <div class="caja"><h2>Avituallamientos</h2><div id="c-avit"></div>
+      <div class="nuevo" id="c-nuevo" hidden><div><label for="n-nombre">Nombre</label><input id="n-nombre" placeholder="Ej.: Avituallamiento sólido"></div><div><label for="n-km">Km</label><input id="n-km" inputmode="decimal" placeholder="12,5"></div><button class="btn p" type="button" id="n-add">Añadir</button></div>
+      <button class="btn s" type="button" id="c-anadir" style="margin-top:12px">+ Añadir avituallamiento</button></div>
+    <div class="pie"><a class="enlace" href="/admin.html#preparar">Más opciones: foto, dorsal, avisos a mano, resultado ›</a><button class="btn p" type="button" id="c-guardar">Guardar</button></div>`;
+  pintarAvit();
+  $('c-gpx').onclick = () => $('gpx').click();
+  $('c-anadir').onclick = () => { $('c-nuevo').hidden = false; $('c-anadir').hidden = true; $('n-nombre').focus(); };
+  $('n-add').onclick = () => {
+    const n = $('n-nombre').value.trim(), k = parseFloat($('n-km').value.replace(',', '.'));
+    if (!n || !(k >= 0)) { toast('Pon el nombre y el km', true); return; }
+    AVIT.push({ name: n, km: k }); AVIT.sort((a, b) => a.km - b.km);
+    $('n-nombre').value = ''; $('n-km').value = ''; $('c-nuevo').hidden = true; $('c-anadir').hidden = false;
+    pintarAvit(); toast('Añadido: pulsa «Guardar» para que quede');
+  };
+  $('c-guardar').onclick = e => ocupado(e.currentTarget, async () => {
+    const c2 = { ...(CFG.carrera || {}), nombre: $('c-nombre').value.trim(), lugar: $('c-lugar').value.trim(), fecha: $('c-fecha').value, hora_salida: $('c-hora').value };
+    await api({ action: 'guardar_carrera', carrera: c2 });
+    await api({ action: 'guardar_avituallamientos', avituallamientos: AVIT });
+    toast('Guardado'); await cargarCarrera(); cargar();
+  });
+}
+function pintarAvit() {
+  const c = $('c-avit'); c.textContent = '';
+  if (!AVIT.length) { const p = document.createElement('p'); p.className = 'sub'; p.textContent = 'Ninguno. Son opcionales.'; c.append(p); return; }
+  AVIT.forEach((a, i) => {
+    const f = document.createElement('div'); f.className = 'fila';
+    const k = document.createElement('span'); k.className = 'km'; k.textContent = 'km ' + km(a.km);
+    const n = document.createElement('div'); const b = document.createElement('b'); b.textContent = a.name; n.append(b);
+    if (a.principal || a.taller) { const s = document.createElement('small'); s.textContent = a.principal ? ' · principal' : ' · asistencia mecánica'; n.append(s); }
+    const q = document.createElement('button'); q.type = 'button'; q.className = 'quitar'; q.textContent = 'Quitar';
+    q.onclick = () => { AVIT.splice(i, 1); pintarAvit(); toast('Quitado: pulsa «Guardar» para que quede'); };
+    f.append(k, n, q); c.append(f);
+  });
+}
+$('gpx').addEventListener('change', async () => {
+  const f = $('gpx').files[0]; if (!f) return;
+  if (f.size > 20e6) { toast('El GPX tiene que pesar menos de 20 MB', true); return; }
+  await ocupado($('c-gpx'), async () => {
+    const r = await fetch('/api/gpx', { method: 'POST', headers: { 'Content-Type': 'application/gpx+xml' }, body: f });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'No se pudo subir el GPX');
+    toast('Ruta lista: ' + km(d.resumen.distancia_km) + ' km · +' + d.resumen.desnivel_m + ' m');
+    RUTA = null; cargarRuta(); await cargarCarrera(); cargar();
+  });
+  $('gpx').value = '';
+});
+
+// ---------- RUTAS E INVITADOS ----------
+async function cargarRutas() {
+  const f = $('marco-rutas'); if (!f.getAttribute('src')) f.src = '/mis-rutas.html?embebido=1';
+  try { const d = await api({ action: 'rutas_todas' }); pintarInvitados(d.invitados || []); } catch (e) { $('inv-lista').textContent = e.message; }
+}
+window.addEventListener('message', e => { if (e.origin === location.origin && e.data && e.data.altoRutas) $('marco-rutas').style.height = Math.max(300, e.data.altoRutas) + 'px'; });
+function pintarInvitados(lista) {
+  const c = $('inv-lista'); c.textContent = '';
+  if (!lista.length) { const p = document.createElement('p'); p.className = 'sub'; p.textContent = 'Aún no hay invitados.'; c.append(p); return; }
+  for (const g of lista) {
+    const f = document.createElement('div'); f.className = 'fila';
+    const t = document.createElement('div'); const n = document.createElement('b'); n.textContent = g.usuario;
+    const s = document.createElement('small'); s.textContent = ' · ' + (g.sin_caducidad ? 'sin caducidad' : (g.activo ? 'hasta el ' : 'caducó el ') + fechaEs(g.caduca)) + ' · ' + g.rutas + (g.rutas === 1 ? ' ruta' : ' rutas');
+    t.append(n, s); f.append(t);
+    const bot = (txt, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn t'; b.textContent = txt; b.onclick = () => ocupado(b, fn); f.append(b); };
+    if (!g.sin_caducidad) bot('+30 días', async () => { const d = await api({ action: 'invitado_renovar', usuario: g.usuario, dias: 30 }); pintarInvitados(d.invitados); toast('Vale hasta el ' + fechaEs(d.caduca)); });
+    bot('Código nuevo', async () => { if (!confirm('¿Código nuevo para ' + g.usuario + '? El anterior deja de valer.')) return; const d = await api({ action: 'invitado_codigo', usuario: g.usuario }); pintarInvitados(d.invitados); enseñarCodigo(d.usuario, d.codigo, g.caduca); });
+    const q = document.createElement('button'); q.type = 'button'; q.className = 'quitar'; q.textContent = 'Quitar';
+    q.onclick = () => ocupado(q, async () => { if (!confirm('¿Quitar a ' + g.usuario + ' y borrar sus rutas?')) return; const d = await api({ action: 'invitado_borrar', usuario: g.usuario }); pintarInvitados(d.invitados); toast('Quitado'); });
+    f.append(q); c.append(f);
+  }
+}
+function enseñarCodigo(usuario, codigo, caduca) {
+  $('inv-c-usuario').textContent = usuario; $('inv-c-codigo').textContent = codigo; $('inv-codigo').hidden = false;
+  $('inv-copiar').onclick = async () => {
+    const texto = 'Entra en ' + location.origin + '/mis-rutas.html con el usuario ' + usuario + ' y el código ' + codigo + (caduca ? ' (vale hasta el ' + fechaEs(caduca) + ')' : '') + '.';
+    try { await navigator.clipboard.writeText(texto); toast('Copiado: pégalo en un mensaje'); } catch (e) { toast(texto); }
+  };
+}
+$('inv-anadir').onclick = () => { $('inv-nuevo').hidden = false; $('inv-anadir').hidden = true; $('inv-usuario').focus(); };
+$('inv-crear').onclick = e => ocupado(e.currentTarget, async () => {
+  const usuario = $('inv-usuario').value.trim().toLowerCase(); if (!usuario) { toast('Pon un usuario', true); return; }
+  const d = await api({ action: 'invitado_crear', usuario, dias: 30 });
+  $('inv-usuario').value = ''; $('inv-nuevo').hidden = true; $('inv-anadir').hidden = false;
+  pintarInvitados(d.invitados); const g = d.invitados.find(x => x.usuario === d.usuario); enseñarCodigo(d.usuario, d.codigo, g && g.caduca);
+});
+
+// ---------- datos (cada 8 s; sin red, lo último guardado) ----------
+let temporizador = 0;
+async function cargar() {
+  clearTimeout(temporizador);
+  try {
+    const r = await fetch('/api/live', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'gps_info' }), signal: AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined });
+    if (r.status === 403) { location.replace('/mis-rutas.html?volver=hoy'); return; }
+    if (!r.ok) throw new Error(r.status);
+    ultimo = await r.json(); ultimo.guardado = Date.now(); sinRed = false;
+    try { localStorage.setItem(K, JSON.stringify(ultimo)); } catch (e) { /* sin almacenamiento: se enseña igual */ }
+  } catch (e) {
+    sinRed = true;
+    if (!ultimo) { try { ultimo = JSON.parse(localStorage.getItem(K)); } catch (x) { /* nada guardado */ } }
+  }
+  const enHoy = !$('sec-hoy').hidden && !$('dlg-movil').open;
+  if (ultimo && enHoy) pintarHoy(ultimo);
+  else if (!ultimo && enHoy) $('sec-hoy').innerHTML = '<div class="aviso"><b>Sin conexión</b>Aún no hay nada guardado en este móvil. Vuelve a abrir esta página con red.</div>';
+  temporizador = setTimeout(cargar, sinRed ? 15000 : 8000);
+}
+function cargarRuta() { fetch('/route.geojson?_=' + Date.now()).then(r => r.json()).then(g => { RUTA = g.features[0].geometry.coordinates; if (ultimo && !$('sec-hoy').hidden) pintarHoy(ultimo); }).catch(() => {}); }
+$('salir').addEventListener('click', () => { fetch('/api/logout', { method: 'POST' }).finally(() => location.replace('/')); });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+cargarRuta(); ver(); cargar();

@@ -23,6 +23,8 @@
   .embebido body, html.embebido { background: transparent; }
   .embebido main { padding-left: 0; padding-right: 0; }
   .embebido .propias > summary { display: none; }
+  .embebido .ayuda-q { display: none !important; }
+  .embebido main { max-width: none; }
   .propias > summary { margin-top: 16px; padding: 14px 4px; cursor: pointer; font-weight: 700; }
   label { display: block; color: var(--muted); font-size: .9rem; margin: 12px 0 4px; }
   input[type=text], input[type=password], input[type=number], input[type=file], input[type=date], input[type=time], select {
@@ -101,18 +103,18 @@
 
   <section id="vista-lista" hidden>
     <div class="tarjeta entra" id="card-directos" hidden>
-      <h2>Tus carreras en directo</h2>
+      <h2>Tus directos</h2>
       <div id="directos"></div>
     </div>
     <div class="tarjeta entra" id="card-abiertas" hidden>
-      <h2>Carreras en las que te puedes apuntar</h2>
+      <h2>Directos a los que te puedes apuntar</h2>
       <p class="sub">Carreras en directo de otros que aún no han terminado. Apúntate, configura tu móvil y saldrás en el mapa con los demás.</p>
       <div id="abiertas"></div>
     </div>
     <details id="propias" class="propias">
-    <summary>Mis propias rutas: subir un GPX y llevarlo al reloj</summary>
+    <summary>Tus rutas</summary>
     <div class="tarjeta entra">
-      <h2>Tus carreras</h2>
+      <h2>Rutas subidas</h2>
       <div id="lista"></div>
       <p class="sub" id="lista-vacia" hidden>Aún no tienes ninguna. Sube tu primer GPX aquí debajo.</p>
     </div>
@@ -214,8 +216,7 @@
 <script src="/avisos-movil.js?v=2"></script>
 <script src="/directo-movil.js?v=6"></script>
 <script src="/foto-corredor.js?v=1"></script>
-<script src="/mis-rutas.js?v=25"></script>
-<script src="/ayuda.js?v=10"></script>
-<script src="/marca-usuario.js?v=7" defer></script>
+<script src="/mis-rutas.js?v=27"></script>
+<script src="/marca-usuario.js?v=11" defer></script>
 </body>
 </html>

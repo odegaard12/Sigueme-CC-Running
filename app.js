@@ -680,6 +680,8 @@ function loadAidStations() {
       document.querySelectorAll('.leyenda [data-tipo]').forEach(el => { el.hidden = !hay[el.dataset.tipo]; });
       drawElevationMarkers();
       onMapReady();
+      const vacia = document.getElementById('lista-avit-cd');
+      if (vacia && !vacia.children.length) pintarListaAvit({}, null, false, false);     // sin carrera en curso (terminada o aún no): la lista con sus km
     })
     .catch(() => { avitusCargados = true; onMapReady(); });
 }
@@ -1409,12 +1411,7 @@ function haceTxt(t) {
 // el que hubiera quedado de versiones antiguas se desinstala (tres versiones antiguas acabaron sirviendo código viejo).
 function gestionarSW() {
   if (!('serviceWorker' in navigator) || ARCHIVADA) return;
-  if (CARRERA.modo_offline === true) {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
-  } else {
-    navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => { if (!r.scope.endsWith('/avisos/')) r.unregister(); })).catch(() => {});
-    if (window.caches) caches.keys().then(ks => ks.forEach(k => caches.delete(k))).catch(() => {});
-  }
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
 }
 
 let avisoVisto = false, avisoTimer = 0;
@@ -1696,23 +1693,17 @@ const horaCarrera = iso => new Date(iso).toLocaleTimeString('es-ES',
   { hour: '2-digit', minute: '2-digit', timeZone: CARRERA.zona_horaria });
 const fmtHM = s => Math.floor(s / 3600) + 'h ' + String(Math.floor(s % 3600 / 60)).padStart(2, '0') + 'm';
 
-// km de ruta de cada punto de la traza, siempre hacia delante
+// km de cada punto de la traza: su propia distancia recorrida, llevada a la longitud de la ruta. Antes se buscaba el
+// tramo de ruta más cercano a cada punto, y en recorridos que pasan dos veces por el mismo sitio (el 16K de Tui, 28/11)
+// enganchaba el km 15 al principio y la repetición saltaba de golpe. Así avanza siempre, seguido y sin saltos.
 function calcularKmsTraza() {
-  if (kmsTraza || !resultado || !routeLatLon.length) return;
-  let km = 0;
-  kmsTraza = (resultado.traza || []).map(([la, lo]) => {
-    let mejor = Infinity, mk = km;
-    for (const tope of [8, Infinity]) {        // tras un hueco largo, sin tope por delante
-      for (let j = 0; j < routeLatLon.length; j++) {
-        if (routeCumKm[j] < km - 0.5 || routeCumKm[j] > km + tope) continue;
-        const d = haversineKm([la, lo], routeLatLon[j]);
-        if (d < mejor) { mejor = d; mk = routeCumKm[j]; }
-      }
-      if (mejor < 0.15) break;
-    }
-    if (mejor < 0.15) km = Math.max(km, mk);
-    return Math.min(totalRouteKm, km * factorKm);
-  });
+  if (kmsTraza || !resultado) return;
+  const tr = resultado.traza || [];
+  if (tr.length < 2) return;
+  const acc = [0];
+  for (let j = 1; j < tr.length; j++) acc.push(acc[j - 1] + haversineKm([tr[j - 1][0], tr[j - 1][1]], [tr[j][0], tr[j][1]]));
+  const tot = acc[acc.length - 1] || 1, fin = totalRouteKm || resultado.distancia_km || tot;
+  kmsTraza = acc.map(a => a / tot * fin);
 }
 
 // cabecera con lo REAL y, entre paréntesis, lo previsto (carrera.json)

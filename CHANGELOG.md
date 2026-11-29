@@ -4,6 +4,17 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.0.0 · 2026-11-29
+- **Panel nuevo, sin submenús**: tres apartados (Hoy · Carrera · Rutas e invitados) con la misma cabecera de toda la web y «Cerrar sesión». En «Hoy» solo sale lo que falta, cada cosa con su botón (crear avisos, conectar el móvil, renovar el identificador, archivar); «Carrera» junta datos, ruta y avituallamientos con un solo «Guardar» y «+ Añadir»; lo poco habitual queda en «Más opciones». En el móvil, pestañas abajo.
+- **Conectar el móvil en un paso**: código QR para Android (app) o iPhone (Traccar) y comprobación en vivo hasta que llega la primera posición («Recibido ✓»).
+- **Web que se abre sin cobertura**: el directo, la portada y el panel salen de la copia del móvil con un aviso de la hora de lo guardado y se actualizan solos al volver la red.
+- **«● En directo» en el menú** de todas las páginas mientras hay carrera (una carrera sin cerrar deja de anunciarse a las 12 h) y punto rojo en «Mi panel» si falta algo por preparar.
+- **Página de la carrera a pantalla completa**: barra fina arriba, mapa hasta abajo con el perfil dibujado dentro, botones y leyenda sobre el mapa, avituallamientos también en las carreras terminadas.
+- **Repetición sin saltos**: avanza con la distancia del propio GPS; antes, en recorridos que pasan dos veces por el mismo sitio, saltaba de golpe al final.
+- **Directo más claro**: dos botones (compartir y avisos), el GPX al pie, mapa más grande y «última posición hace X» en la ficha del corredor; en el móvil, aviso para añadirla a la pantalla de inicio.
+- **Menos texto**: fuera los «?» y los avisos de primera vez de la página de la carrera y de la del invitado; las mismas palabras en toda la web (carrera, ruta, directo).
+- **App de Android**: el estado de envío en grande y con color: «Enviando ✓» o «Sin red · N puntos guardados · se mandan solos al volver la red».
+
 ## v1.76.0 · 2026-11-27
 - **Kilómetros bien en rutas con ida y vuelta o vueltas**: el punto de la ruta se elige por tiempo y velocidad posible, no solo por cercanía, así que el corredor ya no salta de km cuando la ruta pasa dos veces por el mismo sitio; tampoco cuenta una llegada antes de tiempo ni una salida falsa por el ruido del GPS.
 - **Salida y llegada de verdad**: el tiempo cuenta desde que el corredor empieza a correr (aunque salga del fondo del cajón) y la meta se da sola al llegar y pararse; si deja de llegar señal, la última posición decide. Lo de antes de la carrera, lo de días después y lo de después de la meta no se guarda.

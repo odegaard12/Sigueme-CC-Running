@@ -321,3 +321,6 @@ main p a:not(.boton):not(.boton-hero), main dd a, main li a { padding-block: 12p
 /* portada: el título grande ya es el nombre; sin logo pequeño arriba */
 body.portada .barra .marca { display: none; }
 body.portada .barra { justify-content: flex-end; }
+
+/* el directo (/d/…): el mapa es lo principal, más grande */
+.cab-fila ~ main .mapa { height: min(72vh, 780px); }

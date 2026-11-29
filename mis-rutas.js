@@ -62,7 +62,7 @@ async function lista() {
   $('volver').textContent = d.dueno ? '‹ Tus rutas' : '‹ Mis carreras';
   if (d.dueno && !EMBEBIDO) {                                                     // el dueño tiene todo en su panel (pestaña «Rutas»)
     const ok = await fetch('/api/sesion', { credentials: 'same-origin' }).then(r => r.json()).catch(() => ({}));
-    if (ok.sesion) { location.replace(new URLSearchParams(location.search).get('volver') === 'admin' ? '/admin.html' : '/admin.html#rutas'); return; }
+    if (ok.sesion) { const v = new URLSearchParams(location.search).get('volver'); location.replace(v === 'hoy' ? '/hoy.html' : v === 'admin' ? '/admin.html' : '/admin.html#rutas'); return; }
     try { await post('/logout', {}); } catch (e) { /* da igual */ }                     // sesión a medias de antes: se limpia y se recarga limpia
     location.reload(); return;
   }
@@ -111,7 +111,7 @@ async function cargarDirectos(abierta) {
   $('card-directos').hidden = false;
   if (!d.directos.length) {
     const p = document.createElement('p'); p.className = 'sub';
-    p.textContent = 'Aún no tienes ninguna carrera en directo. Abre una ruta y, en el paso 6, pon el día y la hora: ahí es donde se configura tu móvil (app o Traccar) y se invita a quien corra contigo. Una carrera que ya pasó no se repite: crea otra con la fecha nueva.';
+    p.textContent = 'Aún no tienes ningún directo. Abre una de tus rutas y ponle día y hora.';
     cont.append(p);
   }
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt) e.textContent = txt; return e; };
@@ -344,7 +344,7 @@ $('borrar').addEventListener('click', async () => {
 });
 
 // si ya hay sesión (cookie), se entra directo
-const entrarAviso = () => { ver('login'); if (new URLSearchParams(location.search).get('volver') === 'admin') aviso('msg-login', 'Entra con tu usuario y tu clave para abrir tu panel.', 'ok'); };
+const entrarAviso = () => { ver('login'); if (new URLSearchParams(location.search).get('volver') !== null) aviso('msg-login', 'Entra con tu usuario y tu clave para abrir tu panel.', 'ok'); };
 api('/yo').then(d => d.sesion ? lista() : entrarAviso()).catch(entrarAviso);
 
 // (el enlace de arriba a la derecha —«Entrar», el nombre o «Mi panel»— lo pone marca-usuario.js, igual que en el resto de la web)
