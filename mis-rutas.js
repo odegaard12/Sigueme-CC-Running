@@ -115,15 +115,18 @@ async function cargarDirectos(abierta) {
     cont.append(p);
   }
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt) e.textContent = txt; return e; };
+  const peso = x => x.estado === 'en_directo' ? 0 : x.estado === 'terminada' ? 2 : 1;
+  d.directos.sort((a, b) => peso(a) - peso(b));
   for (const c of d.directos) {
     if (c.ident) { try { localStorage.setItem('directo.' + c.id, c.ident); localStorage.setItem('directo.' + c.id + '.cuenta', '1'); } catch (e) { /* da igual */ } }
     const item = el('div', 'dir-item');
     if (c.id === abierta) item.append(el('p', 'listo-cab', '✓ Tu carrera está lista'));
-    item.append(el('b', '', c.nombre), el('span', 'sub', fecha(c.fecha) + ' · salida ' + c.hora_salida + ' · ' + c.corredores.join(', ')));
-    const ver = el('a', 'btn principal', 'Ver el directo'); ver.href = '/d/' + c.id; item.append(ver);
+    const fin = c.estado === 'terminada';          // ya pasó: sin invitar, ni configurar el móvil, ni retirarse
+    item.append(el('b', '', c.nombre), el('span', 'sub', (fin ? 'Terminada · ' : c.estado === 'en_directo' ? 'En directo ahora · ' : '') + fecha(c.fecha) + ' · salida ' + c.hora_salida + ' · ' + c.corredores.join(', ')));
+    const ver = el('a', 'btn principal', fin ? 'Ver la carrera' : 'Ver el directo'); ver.href = '/d/' + c.id; item.append(ver);
     // orden: ver, invitar (lo que hace falta para correr juntos), mi móvil y mi foto, y abajo retirarse o borrar
     const movil = el('div'), msg = el('div', 'msg');
-    if (c.invitacion) {
+    if (c.invitacion && !fin) {
       const inv = el('button', 'btn', 'Invitar a quien corra contigo'); inv.type = 'button';
       inv.addEventListener('click', async () => {
         const url = location.origin + '/d/' + c.id + '#unirse=' + c.invitacion;
@@ -132,7 +135,7 @@ async function cargarDirectos(abierta) {
       });
       item.append(inv, el('p', 'sub', 'Le llega un enlace para apuntarse y salir en el mapa contigo. Para que solo te sigan, manda el enlace de «Ver el directo».'), msg);
     }
-    if (c.ident) {
+    if (c.ident && !fin) {
       const conf = el('button', 'btn', 'Mi móvil y mi foto'); conf.type = 'button';
       const abrir = () => {
         window.pintarMovil(movil, c.ident);

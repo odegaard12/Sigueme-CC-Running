@@ -250,6 +250,9 @@ ok(any(x['id'] == ID2 for x in ab['abiertas']), 'una carrera sin empezar sí sal
 http('POST', '/api/invitado/retirarme', {'ident': IDENT2})
 st, ab, _ = http('GET', '/api/invitado/abiertas', cookie=galleta)
 ok(not any(x['id'] == ID2 for x in ab['abiertas']), 'terminada (su único corredor se retiró): ya no sale como abierta')
+st, mias_l, _ = http('GET', '/api/invitado/directos', None, galleta_luis)
+ok(st == 200 and all('estado' in x for x in mias_l['directos']) and next(x for x in mias_l['directos'] if x['id'] == ID2)['estado'] == 'terminada',
+   'su lista («Mis carreras») trae el estado: la terminada llega como terminada, no como próxima (v2.4.1)')
 st, _, _ = http('POST', '/api/invitado/apuntarme', {'id': ID2, 'nombre': 'Ana'}, galleta)
 ok(st == 400, 'y no se puede apuntar')
 st, _, _ = http('POST', '/api/invitado/unirse', {'id': ID2, 'token': TOKEN2, 'nombre': 'Tarde'})

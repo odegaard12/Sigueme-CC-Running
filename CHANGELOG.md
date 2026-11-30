@@ -4,6 +4,13 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.4.1 · 2026-11-30
+- **Carreras pasadas ya no salen como próximas**: la lista de «Mis carreras» (panel y invitado) no traía el estado de cada carrera y la página daba por próxima cualquiera, también las de días ya pasados; ahora el servidor manda el mismo estado que la portada. Prueba nueva que lo vigila.
+- El invitado ve sus carreras terminadas como «Terminada», con «Ver la carrera» y sin invitar, configurar el móvil ni retirarse; primero las que vienen.
+- **«Ver la carrera» sin saltos**: la cámara se queda quieta con la ruta entera a la vista y solo se mueven la foto y la línea (perseguir al corredor redibujaba el relieve 3D en cada fotograma); «Seguir» sigue disponible.
+- El aviso «Cargando el mapa…» desaparece del todo al cargar (antes solo se volvía transparente).
+- Revisión completa de la web en tres estados (sin carrera, próxima y en marcha), sin sesión, como dueño y como invitado, en PC y en móvil: sin errores, enlaces rotos, desbordes ni fechas pasadas como próximas.
+
 ## v2.4.0 · 2026-11-30
 - **Portada y «Rutas y relojes» en recuadros**: carreras y rutas en tarjetas con su trazado, sus cifras y el GPX; los relojes ya caben en la primera pantalla.
 - **Sin carreras repetidas**: la carrera del dueño ya archivada no sale otra vez en «Carreras en directo»; en la portada esa sección solo enseña las que están en marcha o por venir.

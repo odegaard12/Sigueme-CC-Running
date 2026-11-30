@@ -563,7 +563,9 @@ def mias(raiz, usuario):
         yo = next((x for x in c["corredores"] if x.get("usuario") == usuario), None)
         if c.get("creador") != usuario and not yo:
             continue
+        pub = publico(raiz, id_)      # el mismo estado que la portada: próxima, en directo o terminada (también si ya pasó el límite)
         out.append({"id": id_, "nombre": c["nombre"], "fecha": c["fecha"], "hora_salida": c["hora_salida"],
+                    "estado": pub["estado"] if pub else "terminada",
                     "creador": c.get("creador") == usuario, "invitacion": c["invitacion"] if c.get("creador") == usuario else None,
                     "ident": yo["ident"] if yo else None, "corredores": [x["nombre"] for x in c["corredores"]],
                     "retirado": bool(yo and estado(raiz, id_, yo["cid"]).get("retirado"))})

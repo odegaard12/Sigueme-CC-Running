@@ -98,7 +98,7 @@ a { color: inherit; }
 .maplibregl-map { font: inherit; }
 .cargando { position: absolute; inset: 0; z-index: 10; display: grid; place-content: center; justify-items: center; gap: 10px;
   background: #131c18; color: var(--suave); font-size: 0.85rem; transition: opacity 0.4s; }
-.cargando.fuera { opacity: 0; pointer-events: none; }
+.cargando.fuera { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity .3s, visibility 0s linear .3s; }   /* fuera de verdad (antes solo transparente: seguía en el texto de la página) */
 .rueda { width: 34px; height: 34px; border: 3px solid var(--linea); border-top-color: var(--acento); border-radius: 50%; animation: girar 0.9s linear infinite; }
 /* marcas del mapa (OJO: MapLibre mueve el marcador con transform en el elemento; el pulso va en el hijo) */
 .aid-pin { filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.5)); }

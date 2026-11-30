@@ -1809,10 +1809,13 @@ function repetirCarrera() {
   boton.setAttribute('aria-label', 'Parar la repetición');
   const tr = resultado.traza, total = tr[tr.length - 1][2];
   const salida = new Date(resultado.salida).getTime();
+  // la cámara se queda QUIETA con la ruta entera a la vista y solo se mueven la foto y la línea: perseguir al corredor
+  // obligaba a redibujar el relieve 3D y a cargar teselas en cada fotograma, y en el móvil iba a saltos. Quien quiera
+  // seguirle de cerca pulsa «Seguir».
   if (mapReady) {
-    map3d.easeTo({ center: [tr[0][1], tr[0][0]], zoom: 12.5, duration: QUIETO ? 0 : 800 });
-    marcarSiguiendo(true);
-    ultimoSeguimiento = performance.now() + 800;
+    marcarSiguiendo(false);
+    if (routeBounds) map3d.fitBounds([[routeBounds[0], routeBounds[1]], [routeBounds[2], routeBounds[3]]],
+      { padding: 40, pitch: vista3d ? 45 : 0, bearing: vista3d ? -20 : 0, duration: QUIETO ? 0 : 700 });
   }
   idxRecorridoPintado = -1; pixelPerfilPintado = null;
   const items = [...document.querySelectorAll('#pasos li')];
