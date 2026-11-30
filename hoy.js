@@ -37,7 +37,7 @@ function ver() {
   const s = SECS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'hoy';
   SECS.forEach(x => { $('sec-' + x).hidden = x !== s; });
   document.querySelectorAll('[data-sec]').forEach(a => { a.classList.toggle('on', a.dataset.sec === s); if (a.dataset.sec === s) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
-  if (s === 'carrera') { vistaCarrera = 'lista'; cargarCarrera(); }
+  if (s === 'carrera') { if (vistaCarrera !== 'detalle') vistaCarrera = 'lista'; cargarCarrera(); }
   if (s === 'rutas') cargarRutas();
   if (s === 'hoy' && ultimo) pintarHoy(ultimo);
   window.scrollTo(0, 0);
@@ -78,9 +78,9 @@ function pintarHoy(d) {
   let h, ch;
   acciones = [];
   if (fin) {
-    ch = chip('Terminada');
+    ch = chip('Terminada'); acciones = [() => { vistaCarrera = 'detalle'; location.hash = 'carrera'; setTimeout(() => { const m = $('c-mas'); if (m) { m.open = true; m.scrollIntoView(); } }, 900); }];
     h = cab + red + `<div class="cifras"><div><small>Tiempo</small><b>${hms(seg)}</b></div><div><small>Distancia</small><b>${km(kmHecho)} <small>km</small></b></div><div><small>Ritmo medio</small><b>${ritmo(seg, kmHecho)} <small>/km</small></b></div><div><small>Llegada</small><b>${hhmm(L.finished_at)}</b></div></div>
-      <div class="dos">${mapa(L)}<div class="caja"><h2>Resultado</h2><p class="sub" style="margin-bottom:14px">Guárdalo para que quede en «Carreras».</p><a class="btn p" href="/admin.html#mas">Guardar el resultado</a></div></div>`;
+      <div class="dos">${mapa(L)}<div class="caja"><h2>Resultado</h2><p class="sub" style="margin-bottom:14px">Guárdalo para que quede en «Carreras».</p><button class="btn p" type="button" data-a="0">Guardar el resultado</button></div></div>`;
   } else if (vivo) {
     ch = sin ? chip('Sin señal', 'mal') : chip('En directo', 'vivo');
     const eta = kmHecho >= 1 && rkm > kmHecho ? hhmm(t0 + seg / kmHecho * rkm * 1000) : '—';
@@ -211,9 +211,31 @@ function pintarCarrera() {
     <div class="caja"><h2>Avituallamientos</h2><div id="c-avit"></div>
       <div class="nuevo" id="c-nuevo" hidden><div><label for="n-nombre">Nombre</label><input id="n-nombre" placeholder="Ej.: Avituallamiento sólido"></div><div><label for="n-km">Km</label><input id="n-km" inputmode="decimal" placeholder="12,5"></div><button class="btn p" type="button" id="n-add">Añadir</button></div>
       <button class="btn s" type="button" id="c-anadir" style="margin-top:12px">+ Añadir avituallamiento</button></div>
-    <div class="pie"><a class="enlace" href="/admin.html#preparar">Más: foto, dorsal, avisos a mano, resultado, archivar ›</a><button class="btn p" type="button" id="c-guardar">Guardar</button></div>`;
+    <details class="caja mas-opc" id="c-mas"><summary><h2 style="display:inline">Más</h2> <small>foto, dorsal, datos oficiales, día de la carrera, resultado</small></summary>
+      <h3>Corredor</h3>
+      <div class="fila"><img class="foto-yo" src="/rider.png?v=${Number(c.avatar_v) || 0}" alt=""><div><b>Tu foto</b><br><small>Sale en el mapa y en la ficha. Se recorta cuadrada.</small></div><button class="btn t" type="button" id="c-foto-b">Cambiar la foto</button></div>
+      <div class="campos3" style="margin-top:10px"><div><label for="c-dorsal">Dorsal</label><input id="c-dorsal" value="${esc((c.corredor || {}).dorsal || '')}"></div>
+        <div><label for="c-club">Club o equipo</label><input id="c-club" value="${esc((c.corredor || {}).club || '')}"></div>
+        <div><label for="c-cat">Categoría</label><input id="c-cat" value="${esc((c.corredor || {}).categoria || '')}"></div></div>
+      <h3>Datos oficiales</h3>
+      <div class="campos3"><div><label for="c-dist">Distancia (km)</label><input id="c-dist" inputmode="decimal" value="${esc(c.distancia_km ?? '')}"></div>
+        <div><label for="c-desn">Desnivel + (m)</label><input id="c-desn" inputmode="numeric" value="${esc(c.desnivel_m ?? '')}"></div>
+        <div><label for="c-lim">Límite (horas)</label><input id="c-lim" inputmode="decimal" value="${esc(c.limite_h ?? '')}"></div></div>
+      <p class="sub" style="margin-top:6px">Se guardan con el botón «Guardar» de abajo.</p>
+      <h3>Día de la carrera</h3>
+      <div class="botones"><button class="btn t" type="button" id="c-empezar">Empezar a seguir ahora</button>
+        <button class="btn t" type="button" id="c-terminar">Dar por terminada</button><button class="btn t" type="button" id="c-cero">Dejar a cero</button></div>
+      <p class="sub" style="margin-top:6px">Con la app de Android la carrera empieza y termina sola; esto es por si hace falta a mano.</p>
+      <h3>Resultado</h3>
+      <div class="botones"><button class="btn t" type="button" id="c-fit-b">Subir el FIT o GPX del reloj</button><button class="btn t" type="button" id="c-archivar">Archivar en «Carreras»</button></div>
+      <h3>Móvil y avisos</h3>
+      <div class="botones"><button class="btn t" type="button" id="c-rotar">Identificador nuevo</button><button class="btn t" type="button" id="c-avisos">Rehacer los avisos</button></div>
+      <input type="file" id="c-foto" accept="image/*" hidden><input type="file" id="c-fit" accept=".fit,.gpx,application/octet-stream" hidden>
+    </details>
+    <div class="pie"><span></span><button class="btn p" type="button" id="c-guardar">Guardar</button></div>`;
   pintarAvit();
   $('c-volver').onclick = () => { vistaCarrera = 'lista'; pintarListaCarreras(); window.scrollTo(0, 0); };
+  masOpciones();
   $('c-movil').onclick = () => abrirMovil();
   $('c-compartir').onclick = e => compartir(e.currentTarget);
   $('c-gpx').onclick = () => $('gpx').click();
@@ -227,12 +249,57 @@ function pintarCarrera() {
   };
   $('c-guardar').onclick = e => ocupado(e.currentTarget, async () => {
     const c2 = { ...(CFG.carrera || {}), nombre: $('c-nombre').value.trim(), lugar: $('c-lugar').value.trim(), fecha: $('c-fecha').value, hora_salida: $('c-hora').value,
-      corredor: { ...((CFG.carrera || {}).corredor || {}), nombre: $('c-corredor').value.trim() } };
+      corredor: { ...((CFG.carrera || {}).corredor || {}), nombre: $('c-corredor').value.trim(), dorsal: $('c-dorsal').value.trim(), club: $('c-club').value.trim(), categoria: $('c-cat').value.trim() } };
+    const num = (id, f) => { const v = $(id).value.trim().replace(',', '.'); return v === '' ? undefined : f(v); };
+    const dist = num('c-dist', parseFloat), desn = num('c-desn', x => Math.round(parseFloat(x))), lim = num('c-lim', parseFloat);
+    if (dist !== undefined) c2.distancia_km = dist; if (desn !== undefined) c2.desnivel_m = desn; if (lim !== undefined) c2.limite_h = lim;
     await api({ action: 'guardar_carrera', carrera: c2 });
     await api({ action: 'guardar_avituallamientos', avituallamientos: AVIT });
     toast('Guardado'); await cargarCarrera(); cargar();
   });
 }
+// ---------- «Más» de una carrera (antes en el panel antiguo) ----------
+async function subir(url, tipo, cuerpo) {
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': tipo }, body: cuerpo });
+  if (r.status === 403) { location.replace('/mis-rutas.html?volver=hoy'); throw new Error('Tu sesión ha caducado'); }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || 'No se pudo subir');
+  return d;
+}
+function masOpciones() {
+  const pide = (texto, b, cuerpo, hecho) => ocupado(b, async () => { if (!confirm(texto)) return; await api(cuerpo); toast(hecho); await cargarCarrera(); cargar(); });
+  $('c-foto-b').onclick = () => $('c-foto').click();
+  // la foto se recorta cuadrada y se reduce a 256 px en el navegador: al servidor llega un PNG pequeño, sin los datos de la cámara
+  $('c-foto').onchange = () => {
+    const f = $('c-foto').files[0]; if (!f) return;
+    const img = new Image();
+    img.onload = () => {
+      const lado = Math.min(img.width, img.height), cv = document.createElement('canvas'); cv.width = cv.height = 256;
+      cv.getContext('2d').drawImage(img, (img.width - lado) / 2, (img.height - lado) / 2, lado, lado, 0, 0, 256, 256);
+      URL.revokeObjectURL(img.src);
+      cv.toBlob(bl => ocupado($('c-foto-b'), async () => { await subir('/api/avatar', 'image/png', bl); toast('Foto cambiada'); await cargarCarrera(); }), 'image/png');
+    };
+    img.onerror = () => toast('No se pudo abrir esa imagen', true);
+    img.src = URL.createObjectURL(f); $('c-foto').value = '';
+  };
+  $('c-empezar').onclick = e => pide('¿Empezar la carrera ahora?\n\nLa web seguirá el GPS de tu móvil y el crono contará desde la hora de salida. Borra los datos de la carrera anterior.', e.currentTarget, { action: 'empezar', hora_salida: $('c-hora').value }, 'Carrera en marcha');
+  $('c-terminar').onclick = e => pide('¿Dar la carrera por TERMINADA?\n\nLa web pasará a «En meta».', e.currentTarget, { action: 'stop', hora_llegada: '' }, 'Carrera terminada');
+  $('c-cero').onclick = e => pide('¿Dejar TODO a cero?\n\nSe borran la hora de inicio y los datos del directo.', e.currentTarget, { action: 'reset' }, 'Puesta a cero');
+  $('c-archivar').onclick = e => pide('¿Archivar la carrera en «Carreras»?\n\nHace falta haber subido antes el resultado.', e.currentTarget, { action: 'archivar' }, 'Archivada en «Carreras»');
+  $('c-rotar').onclick = e => pide('¿Identificador nuevo?\n\nTendrás que volver a escanear el código en el móvil.', e.currentTarget, { action: 'rotar_gps' }, 'Identificador nuevo: vuelve a conectar el móvil');
+  $('c-avisos').onclick = e => pide('¿Rehacer los avisos a partir de la ruta?', e.currentTarget, { action: 'generar_avisos' }, 'Avisos rehechos');
+  $('c-fit-b').onclick = () => $('c-fit').click();
+  $('c-fit').onchange = () => {
+    const f = $('c-fit').files[0]; if (!f) return;
+    ocupado($('c-fit-b'), async () => {
+      const d = await subir('/api/fit', 'application/octet-stream', f);
+      toast('Resultado listo: ' + hm(d.resultado.tiempo_oficial_s) + ' · ' + km(d.resultado.distancia_km) + ' km. Ahora puedes archivarla.');
+      cargar();
+    });
+    $('c-fit').value = '';
+  };
+}
+
 function pintarAvit() {
   const c = $('c-avit'); c.textContent = '';
   if (!AVIT.length) { const p = document.createElement('p'); p.className = 'sub'; p.textContent = 'Ninguno. Son opcionales.'; c.append(p); return; }

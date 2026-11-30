@@ -4,6 +4,11 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.3.0 · 2026-11-30
+- **Panel antiguo retirado**: todo está en Mi panel. Al final de cada carrera, «Más» junta la foto, el dorsal, el club y la categoría, la distancia, el desnivel y el límite oficiales, empezar o dar por terminada la carrera a mano, dejarla a cero, subir el FIT y archivar, el identificador nuevo y rehacer los avisos. `/admin.html` lleva a Mi panel.
+- Al terminar la carrera, «Guardar el resultado» abre la carrera en el panel.
+- README y guía sin referencias al panel antiguo; fuera la prueba del panel antiguo.
+
 ## v2.2.0 · 2026-11-30
 - **Portada nueva**: la carrera en grande (la próxima, la que está en marcha o, si no hay ninguna, la última con su resultado), sus cifras, el mapa y qué se puede hacer; debajo, las últimas carreras.
 - **Mi panel ordenado en tres pestañas**: **Hoy** (solo lo que falta), **Mis carreras** (próximas y terminadas; al abrir una, «Correr en directo» arriba con día, hora, tu nombre, conectar el móvil y compartir) y **Mis rutas** (tus GPX y tus invitados).

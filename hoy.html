@@ -53,6 +53,9 @@ input{width:100%;background:var(--fondo);border:1px solid var(--linea);border-ra
 .ok2{background:#1d2615;border-radius:14px;padding:14px 16px;color:#b9c79a}.ok2 b{display:block;color:var(--acento)}
 .big{font:400 3rem/1 var(--display)}
 .caja.destacada{border:2px solid var(--acento)}
+.mas-opc summary{cursor:pointer;list-style:none}.mas-opc summary::-webkit-details-marker{display:none}.mas-opc summary small{color:var(--suave)}
+.mas-opc h3{font:700 .8rem var(--cuerpo);letter-spacing:.08em;text-transform:uppercase;color:var(--suave);margin:20px 0 10px}
+.foto-yo{width:48px;height:48px;border-radius:50%;object-fit:cover;flex:none}
 .campos3{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:14px}
 .pasos{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.pasos span{font-size:.85rem;font-weight:700;color:var(--suave);background:var(--sup2);padding:6px 10px;border-radius:8px}.pasos span.ok{color:var(--acento)}
 .botones{display:flex;gap:10px;flex-wrap:wrap}
@@ -93,7 +96,6 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(-
     <a href="#hoy" data-sec="hoy"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Hoy</a>
     <a href="#carrera" data-sec="carrera"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V4h11l-2 4 2 4H4"/></svg>Mis carreras</a>
     <a href="#rutas" data-sec="rutas"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19c4 0 3-7 8-7s4-7 8-7"/><circle cx="4" cy="19" r="1.5"/><circle cx="20" cy="5" r="1.5"/></svg>Mis rutas</a>
-    <a class="mas" href="/admin.html#preparar">Más opciones ›</a>
   </aside>
   <main>
     <section id="sec-hoy"><p class="sub">Cargando…</p></section>
@@ -128,5 +130,5 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(-
 <div id="toast" role="status" hidden></div>
 <script src="/lib/qrcode-generator-1.4.4.js"></script>
 <script src="/marca-usuario.js?v=4" defer></script>
-<script src="/hoy.js?v=5"></script>
+<script src="/hoy.js?v=6"></script>
 </body></html>

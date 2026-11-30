@@ -1,6 +1,6 @@
 # Preparar una carrera, paso a paso
 
-Todo se hace desde **Mi panel** (`/hoy.html`; lo poco habitual, en **Más opciones**, `/admin.html`), con cobertura y antes de la
+Todo se hace desde **Mi panel** (`/hoy.html`; lo poco habitual, en **Más**, al final de cada carrera), con cobertura y antes de la
 carrera. Arriba, la lista «Preparar la carrera» enseña en todo momento qué está
 listo y qué falta:
 
@@ -96,7 +96,7 @@ En casa, con cobertura:
    Sígueme CC viene desactivada**: en los ajustes de la pulsera →
    notificaciones de apps, actívala (si no sale en la lista, prueba antes el
    aviso una vez: la lista solo enseña las apps que ya han avisado). El panel
-   lo resume en **Más opciones**, pestaña **Móvil**:
+   lo comprueba la app en su paso «Prueba el aviso en la pulsera»:
 
 <p align="center"><img src="capturas/pulsera.jpg" width="380" alt="Tarjeta «Que los avisos lleguen a la pulsera» del panel"></p>
 
@@ -119,8 +119,7 @@ posición».
 
 Para que el reloj te guíe por la ruta, sin móvil y sin cobertura:
 
-1. En Mi panel (**Mis carreras** → abre la carrera → Ruta) pulsa **Al reloj** (o en Más opciones, «Ruta (GPX)» → **Descargar GPX
-   para el reloj**). Lleva la altitud y, como puntos de control, los
+1. En Mi panel (**Mis carreras** → abre la carrera → Ruta) pulsa **Al reloj**. Lleva la altitud y, como puntos de control, los
    avituallamientos y el principio y la cima de cada subida.
 2. **Huawei** (Watch Fit 4, GT…): en **Huawei Health** → Yo → Mi ruta → Importar
    ruta, elige el fichero y, dentro de la ruta, «Enviar al reloj». En el reloj:

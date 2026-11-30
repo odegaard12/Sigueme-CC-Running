@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <img alt="versión" src="https://img.shields.io/badge/versión-v2.2.0-1f8a4c">
+  <img alt="versión" src="https://img.shields.io/badge/versión-v2.3.0-1f8a4c">
   <img alt="Python" src="https://img.shields.io/badge/servidor-Python%203%20·%20stdlib-3776ab">
   <img alt="MapLibre" src="https://img.shields.io/badge/mapa-MapLibre%204.7-396cb2">
   <img alt="Zepp OS" src="https://img.shields.io/badge/reloj-Zepp%20OS%203-ff6a00">
@@ -68,15 +68,13 @@ python3 server.py --hash-clave             # pide una clave y escribe ADMIN_HASH
 ADMIN_USER=tu_usuario ADMIN_HASH='scrypt:…' python3 server.py 8710
 ```
 
-- La web queda en `http://localhost:8710` y el **panel** en `/admin.html`
+- La web queda en `http://localhost:8710` y **Mi panel** en `/hoy.html`
   (usuario y clave del paso anterior; el servidor solo guarda el hash).
 - Sin `curl_cffi` funciona todo menos iGPSPORT; sin `fitdecode`, todo menos el
   resultado desde el FIT. En Raspberry Pi OS:
   `pip install --user --break-system-packages curl_cffi fitdecode`.
 - El **identificador** de los móviles y relojes se crea solo al primer arranque.
-  Para cambiarlo (recomendable en cada carrera): Mi panel → **Hoy** → «Conectar» (o Más opciones → Móvil) → «Sin la app:
-  iPhone, Traccar o reloj» → **Ver la configuración** → **Generar identificador
-  nuevo**, y vuelve a escanear el código en la app.
+  Para cambiarlo (recomendable en cada carrera): Mi panel → **Mis carreras** → abre la carrera → **Más** → «Identificador nuevo», y vuelve a conectar el móvil («Conectar el móvil»).
 - Para dejarlo como servicio, y para tener **dos Raspberry** con una de
   respaldo, sigue [`despliegue/README.md`](despliegue/README.md).
 
@@ -85,8 +83,8 @@ ADMIN_USER=tu_usuario ADMIN_HASH='scrypt:…' python3 server.py 8710
 Todo desde **Mi panel** (`/hoy.html`), con tres pestañas: **Hoy** (solo lo que falta,
 cada cosa con su botón), **Mis carreras** (al abrir una, «Correr en directo» arriba:
 día, hora, conectar el móvil y compartir) y **Mis rutas** (tus GPX y tus invitados).
-Lo poco habitual (foto, dorsal, avisos a mano, resultado y archivar) está en
-**Más opciones** (`/admin.html`).
+Lo poco habitual (foto, dorsal, datos oficiales, empezar o terminar a mano,
+resultado y archivar) está al final de cada carrera, en **Más**.
 La guía con capturas: **[Preparar una carrera, paso a paso](docs/GUIA-CARRERA.md)**.
 
 1. **Datos de la carrera:** nombre, fecha, hora de salida, límite, corredor…
@@ -118,7 +116,7 @@ Todo queda en ficheros de la raíz que puedes editar a mano si prefieres
 | `ocultar_m` | Si la salida o la meta son en tu casa: a menos de estos metros no se publica tu posición | `500` |
 | `slug` | Dirección de la carrera al archivarla (opcional) | `"2027-mi-carrera"` |
 
-Tu **foto** se sube en **Más opciones** (Datos de la carrera → «Cambiar la foto»): se
+Tu **foto** se sube en Mi panel → Mis carreras → la carrera → **Más** → «Cambiar la foto»: se
 recorta cuadrada en el navegador y sale en el mapa y en la ficha (`rider.png`).
 
 Sin panel, las mismas herramientas desde la consola:
@@ -151,9 +149,9 @@ ves todo lo publicado y puedes quitarlo.
 Desde **Mis carreras** (el panel o el acceso de un invitado) se crea una **carrera en directo** a partir de
 una ruta: día y hora de salida, y sale sola en la portada y en `/d/<id>`, con el mapa y cada corredor
 (posición, km y tiempo, cada 10 s). Cada uno corre con **su** identificador, en su móvil:
-**Android** con la app Sígueme CC y **iPhone** con Traccar Client («Mi móvil y mi foto» lo deja listo de un toque).
+**Android** con la app Sígueme CC y **iPhone** con Traccar Client («Conectar el móvil» lo deja listo con un código QR).
 
-- **Apuntarse**: con el enlace de invitación («Invitar») o, con cuenta, desde «Carreras en las que te puedes apuntar».
+- **Apuntarse**: con el enlace de invitación («Invitar») o, con cuenta, desde «Directos a los que te puedes apuntar».
   Una carrera terminada (todos llegaron o se retiraron) ya no admite a nadie.
 - **Retirarme**: quita al corredor del mapa y deja de contar sus puntos; los demás siguen.
 - **Salida real**: el tiempo cuenta desde que el corredor se mueve a más de 5 km/h tres puntos seguidos; la llegada, en el
@@ -198,8 +196,8 @@ callan; el **pulso** del reloj manda sobre el de iGPSPORT.
    hora antes. Baja el plan al día y pone la carrera en marcha en la web; hasta
    la hora oficial la web dice «En la salida», el crono no corre y no hay
    avisos. Guarda el móvil: sigue solo con la pantalla apagada.
-2. Sin la app (Traccar, reloj o iGPSPORT): en **Más opciones**, pestaña **Carrera**, pulsa
-   **Empezar a seguir** y arranca Traccar o el reloj antes de salir.
+2. Sin la app (Traccar, reloj o iGPSPORT): en Mi panel, la carrera → **Más** →
+   «Empezar a seguir ahora» y arranca Traccar o el reloj antes de salir.
 3. Comparte el enlace con el botón de la cabecera de la web: en WhatsApp sale
    con su vista previa (con tu dominio; la imagen es `og.jpg`, cámbiala por la tuya).
    Con la carrera preparada para hoy, la portada ya es esa carrera.
@@ -207,21 +205,21 @@ callan; el **pulso** del reloj manda sobre el de iGPSPORT.
    una marca transparente avanza por la ruta a tu ritmo medio y salen las horas
    previstas al próximo avituallamiento y a meta. Al volver la cobertura llegan
    los puntos guardados en el móvil.
-5. La **llegada se detecta sola**. Si el directo se cortó antes de meta, pon la
-   hora de llegada en el panel y pulsa **Finalizar seguimiento**.
+5. La **llegada se detecta sola**. Si el directo se cortó antes de meta, pulsa
+   «Dar por terminada» en Mi panel (la carrera → **Más**).
 
 Si algo falla, el panel lo dice: identificador mal copiado, enlace de iGPSPORT
 caducado, sin datos desde hace X minutos…
 
 ## 6. Después de la carrera
 
-En **Más opciones**, pestaña **Resultado**, sube el **FIT** de tu reloj o ciclocomputador (en
+En Mi panel, la carrera → **Más** → «Subir el FIT o GPX del reloj», sube el **FIT** de tu reloj o ciclocomputador (en
 Garmin Connect, Strava o la app del reloj: exportar el original). La web pasa a
 **modo resultado**: tiempo oficial, paso por cada avituallamiento y repetición de
 la carrera. Desde la consola hace lo mismo
 `python herramientas/generar_resultado.py actividad.fit`.
 
-Después, en el panel (pestaña **Resultado**), **Archivar la carrera terminada**: se guarda en
+Después, en el mismo **Más**, **«Archivar en «Carreras»»**: se guarda en
 `carreras/<año-nombre>/` y queda en su propia dirección (`/2026-mi-carrera/`),
 con el mismo diseño en modo resultado, y en el índice **`/carreras/`**. La
 portada queda a cero para la siguiente: mientras no haya otra en marcha, lleva
@@ -237,14 +235,14 @@ La dirección sale de `slug` en `carrera.json` o, si no hay, del año y el lugar
  App Sígueme CC (Android) ──── /api/plan + /api/gps ─┐
  Ciclocomputador ── app iGPSPORT ── nube iGPSPORT ───┤  (el servidor lo consulta cada 15 s)
  Móvil con Traccar Client ───────────────────────────┼──► server.py ──► live.json ──► web (app.js)
- Reloj Amazfit ── app Zepp del móvil ────────────────┘    (/api/gps)                 └► panel (admin.html)
+ Reloj Amazfit ── app Zepp del móvil ────────────────┘    (/api/gps)                 └► Mi panel (hoy.html)
 ```
 
 | Fichero | Qué es |
 |---|---|
 | `server.py` | Servidor (biblioteca estándar; `curl_cffi` solo para iGPSPORT): web, `/api/gps`, `/api/plan`, panel, login, lector de iGPSPORT |
 | `index.html` · `app.js` · `directo.css` | La web pública (MapLibre servido desde `lib/`) |
-| `admin.html` | Panel de control |
+| `hoy.html` · `hoy.js` | Mi panel (`admin.html` solo redirige ahí) |
 | `carrera.json` · `route.geojson` · `elevation.json` · `aid_stations.json` | Tu carrera (paso 2) |
 | `herramientas/` | `preparar_ruta.py` (GPX → ruta), `plan_avisos.py` (perfil → avisos; los dos los usa también el panel) y `generar_resultado.py` (FIT → resultado) |
 | `android/` | App Android (Kotlin, sin librerías): GPS con la pantalla apagada, avisos locales y cola de posiciones. La compila GitHub Actions y sube el APK a cada release |

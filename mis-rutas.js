@@ -62,7 +62,7 @@ async function lista() {
   $('volver').textContent = d.dueno ? '‹ Tus rutas' : '‹ Mis carreras';
   if (d.dueno && !EMBEBIDO) {                                                     // el dueño tiene todo en su panel (pestaña «Rutas»)
     const ok = await fetch('/api/sesion', { credentials: 'same-origin' }).then(r => r.json()).catch(() => ({}));
-    if (ok.sesion) { const v = new URLSearchParams(location.search).get('volver'); location.replace(v === 'hoy' ? '/hoy.html' : v === 'admin' ? '/admin.html' : '/admin.html#rutas'); return; }
+    if (ok.sesion) { const v = new URLSearchParams(location.search).get('volver'); location.replace(v === 'hoy' ? '/hoy.html' : v === 'admin' ? '/hoy.html' : '/hoy.html#rutas'); return; }
     try { await post('/logout', {}); } catch (e) { /* da igual */ }                     // sesión a medias de antes: se limpia y se recarga limpia
     location.reload(); return;
   }
