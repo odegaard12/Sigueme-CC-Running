@@ -1006,7 +1006,12 @@ function seguirCorredor(pos) {
   // en el mismo fotograma que la foto: la foto queda quieta en pantalla y el mapa se desliza por debajo, sin los
   // tirones de un easeTo por segundo que se reiniciaba a mitad de camino
   if (performance.now() < ultimoSeguimiento) return;     // el botón 🎯 acaba de lanzar su propio viaje
-  map3d.jumpTo({ center: [pos[1], pos[0]] });
+  // antes: un salto de cámara en CADA fotograma (60/s), y el mapa 3D no daba abasto. Ahora un viaje corto y lineal cada
+  // 300 ms: la cámara se mueve seguida y MapLibre hace los fotogramas intermedios él solo.
+  const t = performance.now();
+  if (t - (seguirCorredor.ultima || 0) < 300) return;
+  seguirCorredor.ultima = t;
+  map3d.easeTo({ center: [pos[1], pos[0]], duration: 320, easing: x => x });
 }
 
 function recenterOnRider() {
@@ -1218,7 +1223,7 @@ let ultimaCola = 0;
 function pintarCometa(km, pos) {
   if (!mapReady || !routeLatLon.length) return;
   const ahora = performance.now();
-  if (ahora - ultimaCola < 33) return;
+  if (ahora - ultimaCola < 80) return;          // ~12/s: la cola sigue pegada a la foto y el mapa respira
   ultimaCola = ahora;
   const cometa = map3d.getSource('cometa'); if (!cometa) return;
   const f = factorKm || 1, a = traveledIndex(Math.max(0, km - 1) / f), b = traveledIndex(km / f);

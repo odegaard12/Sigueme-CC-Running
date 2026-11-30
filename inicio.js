@@ -118,7 +118,7 @@ async function json(url) { try { const r = await fetch(url); return r.ok ? await
   }
   // carreras en directo de varios corredores (v1.54): en directo, próximas y terminadas
   const ESTADO = { en_directo: 'En directo', proxima: 'Próxima', terminada: 'Terminada' };
-  const dirs = dirsTodas.filter(c => c !== heroDir);
+  const dirs = dirsTodas.filter(c => c !== heroDir && c.estado !== 'terminada');      // las terminadas ya están en «Carreras»
   if (dirs.length) {
     $('directos-sec').hidden = false;
     dirs.slice(0, 6).forEach((c, i) => {

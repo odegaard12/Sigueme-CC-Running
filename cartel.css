@@ -315,7 +315,7 @@ main p a:not(.boton):not(.boton-hero), main dd a, main li a { padding-block: 12p
   html body.cartel .barra + .pestanas-sitio { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); width: auto; max-width: none; margin: 0; padding: 0; background: none; gap: 28px; }
   html body.cartel .barra + .pestanas-sitio a { flex: none; min-height: 40px; padding: 0 2px; border-radius: 0; background: none; color: var(--suave); }
   html body.cartel .barra + .pestanas-sitio a:hover { color: var(--texto); }
-  html body.cartel .barra + .pestanas-sitio a[aria-current="page"] { background: none; color: var(--texto); box-shadow: inset 0 -2px 0 var(--acento, #d9f24a); }
+  html body.cartel .barra + .pestanas-sitio a[aria-current="page"] { background: none; color: var(--texto); box-shadow: none; font-weight: 800; }
 }
 
 /* portada: el título grande ya es el nombre; sin logo pequeño arriba */
@@ -340,3 +340,23 @@ body.portada .barra { justify-content: flex-end; }
 .hero-accion .hero-botones { display: flex; gap: 10px; flex-wrap: wrap; }
 body.portada main > section:not(.hero-nuevo) { max-width: 1160px; margin-left: auto; margin-right: auto; }
 @media (max-width: 760px) { .hero-dos { grid-template-columns: 1fr; } .hero-nuevo .hero-traza, .hero-accion { min-height: 0; } .hero-nuevo .hero-traza svg { max-height: 220px; } }
+
+/* ---------- (v2.4) recuadros: carreras, directos y rutas en rejilla de tarjetas ---------- */
+body.portada #carreras, body.portada #directos, body.portada #rutas { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+body.portada #carreras > *, body.portada #directos > *, body.portada #rutas > * { display: flex; flex-direction: column; margin: 0; background: var(--sup); border-radius: 14px; overflow: hidden; }
+body.portada .item-gpx .fila, body.portada #directos > .fila { display: grid; grid-template-columns: 1fr 1fr; grid-template-areas: "traza traza" "nombre nombre"; gap: 10px 14px; margin: 0; padding: 16px; background: none; border-radius: 0; }
+body.portada .fila .traza { grid-area: traza; height: 130px; display: block; background: var(--sup2); border-radius: 10px; padding: 8px; }
+body.portada .fila .traza svg { width: 100%; height: 100%; color: var(--acento); }
+body.portada .fila .nombre { grid-area: nombre; font: 400 1.15rem/1.15 var(--display); text-transform: uppercase; }
+body.portada .fila .nombre small { display: block; margin-top: 4px; font: 400 .85rem var(--cuerpo); text-transform: none; color: var(--suave); }
+body.portada .item-gpx .mini-gpx { padding: 0 16px 14px; margin-top: auto; }
+#rutas.rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+#rutas.rejilla .ficha-grande { display: flex; flex-direction: column; margin: 0; padding: 18px; }
+#rutas.rejilla .ficha-grande .hero-traza { order: -1; height: 150px; margin: 0 0 12px; }
+#rutas.rejilla .ficha-grande .hero-titulo { font-size: 1.45rem; }
+#rutas.rejilla .ficha-grande .perfil, #rutas.rejilla .ficha-grande svg.perfil { max-height: 60px; }
+#rutas.rejilla .acciones { display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto; }
+#rutas.rejilla .ficha-grande .hero-traza { display: block; overflow: hidden; padding: 10px; background: var(--sup2); border-radius: 10px; }
+#rutas.rejilla .ficha-grande .hero-traza svg { width: 100%; height: 100%; display: block; }
+#rutas.rejilla .hero-cifras { display: flex; gap: 22px; flex-wrap: wrap; }
+#rutas.rejilla .hero-cifras .cifra b { font-size: 1.9rem; }

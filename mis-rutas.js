@@ -62,7 +62,7 @@ async function lista() {
   $('volver').textContent = d.dueno ? '‹ Tus rutas' : '‹ Mis carreras';
   if (d.dueno && !EMBEBIDO) {                                                     // el dueño tiene todo en su panel (pestaña «Rutas»)
     const ok = await fetch('/api/sesion', { credentials: 'same-origin' }).then(r => r.json()).catch(() => ({}));
-    if (ok.sesion) { const v = new URLSearchParams(location.search).get('volver'); location.replace(v === 'hoy' ? '/hoy.html' : v === 'admin' ? '/hoy.html' : '/hoy.html#rutas'); return; }
+    if (ok.sesion) { const v = new URLSearchParams(location.search).get('volver'); location.replace('/hoy.html'); return; }
     try { await post('/logout', {}); } catch (e) { /* da igual */ }                     // sesión a medias de antes: se limpia y se recarga limpia
     location.reload(); return;
   }
@@ -437,4 +437,18 @@ window.addEventListener('resize', guiaRepintar);
   nav.addEventListener('click', e => { const b = e.target.closest('button[data-p]'); if (b) poner(b.dataset.p); });
   let ini = 'carreras'; try { ini = localStorage.getItem('pest.invitado') || 'carreras'; } catch (e) { /* da igual */ }
   poner(document.documentElement.classList.contains('embebido') ? 'rutas' : ini);
+})();
+
+// sin sesión, la página es la de entrar: título «Entrar», sin el «Entrar» de la cabecera (confundía) ni la tarjeta repetida
+(function () {
+  const h1 = document.querySelector('.topbar h1'), v = document.getElementById('vista-login');
+  if (!h1 || !v) return;
+  const mira = () => {
+    const fuera = !v.hidden;
+    h1.textContent = fuera ? 'Entrar' : 'Mis carreras';
+    const cab = document.querySelector('.barra-cartel nav a[href="/mis-rutas.html"], .barra nav a[href="/mis-rutas.html"]');
+    if (cab) cab.style.visibility = fuera ? 'hidden' : '';
+    const t = v.querySelector('h2'); if (t) t.hidden = fuera;
+  };
+  new MutationObserver(mira).observe(v, { attributes: true, attributeFilter: ['hidden'] }); mira(); setTimeout(mira, 800);
 })();

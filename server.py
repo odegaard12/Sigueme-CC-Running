@@ -2154,7 +2154,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         live = read_live()          # «en directo» solo si de verdad corre (una carrera preparada para otro día no lo está)
         en_marcha = '<a class="aviso" href="/">En directo ahora<small>Sigue la carrera</small></a>' if live.get("started_at") and not live.get("finished_at") else ""
         dm, filas_dir = herramienta("directos"), []
-        terminadas = [p for p in (dm.publico(ROOT, i) for i in dm._ids(ROOT)) if p and p["estado"] == "terminada"]
+        archivadas_fechas = {str(c.get("fecha") or "") for _, c, _ in carreras_archivadas()}     # la del dueño ya sale arriba, archivada
+        terminadas = [p for p in (dm.publico(ROOT, i) for i in dm._ids(ROOT))
+                      if p and p["estado"] == "terminada" and str(p.get("fecha") or "") not in archivadas_fechas]
         for p in sorted(terminadas, key=lambda x: -x["salida_ts"]):
             f = str(p.get("fecha") or "")
             fecha = (f"{int(f[8:10])} {'ene feb mar abr may jun jul ago sep oct nov dic'.split()[int(f[5:7]) - 1]} {f[:4]}"
@@ -2177,7 +2179,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                              f'<a class="hero-traza" href="{enlace}" tabindex="-1" aria-hidden="true">{traza_svg("", p.get("ruta"))}</a></article>')
         n = len(filas) + len(filas_dir)
         if filas_dir:
-            filas += ['<h2 class="sec-tit">Carreras en directo</h2>'] + filas_dir
+            filas += ['<h2 class="sec-tit">Carreras con varios corredores</h2>'] + filas_dir
         bajo = (f'{n} {"carrera" if n == 1 else "carreras"} con su recorrido, su tiempo y la repetición.' if n
                 else 'Aquí quedan las carreras terminadas, con su recorrido, su tiempo y la repetición.')
         html = ('<!doctype html><html lang="es"><head><meta charset="utf-8">'

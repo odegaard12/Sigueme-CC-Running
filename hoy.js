@@ -91,6 +91,14 @@ function pintarHoy(d) {
       `<div class="caja"><button class="btn s ancho" type="button" data-a="0">Compartir el directo</button></div></div></div>`;
     acciones.push(compartir);
   } else {
+    // sin carrera preparada (la última ya está en «Carreras»): nada que preparar todavía
+    if (P.archivada || (P.fecha && P.fecha < new Date().toISOString().slice(0, 10))) {
+      $('chip').innerHTML = sinRed ? chip('Sin conexión', 'mal') : '';
+      $('sec-hoy').innerHTML = `<h1>Hoy</h1><p class="sub">No tienes ninguna carrera preparada.${P.archivada ? ' La última, «' + esc(P.nombre || '') + '», ya está en «Carreras».' : ''}</p>` + red +
+        '<div class="caja"><h2>Preparar la siguiente</h2><p class="sub" style="margin-bottom:14px">Elige una de tus rutas (o sube un GPX) y ponle día y hora.</p><button class="btn p" type="button" data-a="0">+ Nueva carrera</button></div>';
+      acciones = [() => { location.hash = 'rutas'; toast('Abre una ruta y ponle día y hora'); }];
+      return;
+    }
     // antes de la carrera: SOLO lo que falta, cada cosa con su botón
     const falta = [], listo = [];
     const conMovil = !!(L.gps_t || P.app_at);
@@ -182,14 +190,15 @@ async function cargarCarrera() {
 function pintarListaCarreras() {
   const c = CFG.carrera || {}, P = CFG.preparacion || {};
   const prox = [];
-  if (c.nombre && !P.archivada) prox.push(`<div class="fila"><span class="chip-dia">${esc(diaCorto(c.fecha) || 'sin fecha')}</span><div><b>${esc(c.nombre)}</b><br><small>${esc([c.distancia_km ? km(c.distancia_km) + ' km' : '', c.hora_salida, c.lugar].filter(Boolean).join(' · '))}</small></div><button class="btn t" type="button" data-abrir="1">Abrir</button></div>`);
+  if (c.nombre && !P.archivada && !(c.fecha && c.fecha < new Date().toISOString().slice(0, 10))) prox.push(`<div class="fila"><span class="chip-dia">${esc(diaCorto(c.fecha) || 'sin fecha')}</span><div><b>${esc(c.nombre)}</b><br><small>${esc([c.distancia_km ? km(c.distancia_km) + ' km' : '', c.hora_salida, c.lugar].filter(Boolean).join(' · '))}</small></div><button class="btn t" type="button" data-abrir="1">Abrir</button></div>`);
   const hoyIso = new Date().toISOString().slice(0, 10);
   // próximas: las que están en marcha o con fecha de hoy en adelante (una pasada sin correr no es «próxima»)
   DIRS.filter(d => d.estado === 'en_directo' || (d.estado !== 'terminada' && String(d.fecha || '') >= hoyIso)).forEach(d => prox.push(`<div class="fila"><span class="chip-dia">${esc(diaCorto(d.fecha))}</span><div><b>${esc(d.nombre)}</b><br><small>${esc([d.hora_salida, d.estado === 'en_directo' ? 'en directo ahora' : 'directo con invitados'].filter(Boolean).join(' · '))}</small></div><a class="btn t" href="/d/${encodeURIComponent(d.id)}">Abrir</a></div>`));
   const term = ARCH.slice().sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
-  $('sec-carrera').innerHTML = `<h1>Mis carreras</h1>
+  $('sec-carrera').innerHTML = `<h1>Mis carreras</h1><button class="btn p" type="button" id="c-nueva" style="margin-top:6px">+ Nueva carrera</button>
     <div class="caja"><h2>Próximas</h2>${prox.length ? prox.join('') : '<p class="sub">Ninguna. Para una nueva: abre una ruta en «Mis rutas» y ponle día y hora.</p>'}</div>
     <div class="caja"><h2>Terminadas</h2>${term.length ? term.map(a => `<div class="fila"><span class="km">${a.tiempo_s ? hm(a.tiempo_s) : ''}</span><div><b>${esc(a.nombre || a.slug)}</b><br><small>${esc([diaCorto(a.fecha), a.distancia_km ? km(a.distancia_km) + ' km' : ''].filter(Boolean).join(' · '))}</small></div><a class="btn t" href="/${encodeURIComponent(a.slug)}/">Ver</a></div>`).join('') : '<p class="sub">Ninguna todavía.</p>'}</div>`;
+  $('c-nueva').onclick = () => { location.hash = 'rutas'; toast('Abre una ruta y ponle día y hora'); };
   $('sec-carrera').querySelectorAll('[data-abrir]').forEach(b => { b.onclick = () => { vistaCarrera = 'detalle'; pintarCarrera(); window.scrollTo(0, 0); }; });
 }
 function pintarCarrera() {

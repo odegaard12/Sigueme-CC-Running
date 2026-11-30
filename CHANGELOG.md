@@ -4,6 +4,14 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.4.0 · 2026-11-30
+- **Portada y «Rutas y relojes» en recuadros**: carreras y rutas en tarjetas con su trazado, sus cifras y el GPX; los relojes ya caben en la primera pantalla.
+- **Sin carreras repetidas**: la carrera del dueño ya archivada no sale otra vez en «Carreras en directo»; en la portada esa sección solo enseña las que están en marcha o por venir.
+- **Entrar más claro**: la página dice «Entrar» (no «Mis carreras») y no repite el «Entrar» de la cabecera; el dueño entra directo a «Hoy».
+- **«Hoy» sin carrera preparada**: ya no enseña una carrera pasada ni «Móvil listo»; ofrece «+ Nueva carrera». «Mis carreras» lleva también «+ Nueva carrera».
+- **Menú de arriba sin raya** bajo la página actual (blanco y en negrita).
+- **Mapa más ligero**: la cámara sigue al corredor con viajes cortos cada 300 ms en vez de un salto por fotograma, y la cola se repinta menos.
+
 ## v2.3.0 · 2026-11-30
 - **Panel antiguo retirado**: todo está en Mi panel. Al final de cada carrera, «Más» junta la foto, el dorsal, el club y la categoría, la distancia, el desnivel y el límite oficiales, empezar o dar por terminada la carrera a mano, dejarla a cero, subir el FIT y archivar, el identificador nuevo y rehacer los avisos. `/admin.html` lleva a Mi panel.
 - Al terminar la carrera, «Guardar el resultado» abre la carrera en el panel.
