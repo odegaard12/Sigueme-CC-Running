@@ -422,3 +422,19 @@ document.addEventListener('keydown', e => {
 const guiaRepintar = () => { if (guiaPaso >= 0) guiaFoco(guiaElemento(GUIA[guiaPaso])); };
 window.addEventListener('scroll', guiaRepintar, { passive: true });
 window.addEventListener('resize', guiaRepintar);
+
+// panel del invitado con dos pestañas (Mis carreras · Mis rutas), como el del dueño. Dentro del panel del dueño
+// (embebido) solo hacen falta las rutas: sus carreras ya están en su pestaña «Mis carreras».
+(function () {
+  const v = document.getElementById('vista-lista'), nav = document.getElementById('pest-panel');
+  if (!v || !nav) return;
+  const poner = p => {
+    v.dataset.pest = p;
+    nav.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.p === p)));
+    if (p === 'rutas') { const d = document.getElementById('propias'); if (d) d.open = true; }
+    try { localStorage.setItem('pest.invitado', p); } catch (e) { /* da igual */ }
+  };
+  nav.addEventListener('click', e => { const b = e.target.closest('button[data-p]'); if (b) poner(b.dataset.p); });
+  let ini = 'carreras'; try { ini = localStorage.getItem('pest.invitado') || 'carreras'; } catch (e) { /* da igual */ }
+  poner(document.documentElement.classList.contains('embebido') ? 'rutas' : ini);
+})();

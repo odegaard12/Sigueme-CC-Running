@@ -4,6 +4,14 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.2.0 · 2026-11-30
+- **Portada nueva**: la carrera en grande (la próxima, la que está en marcha o, si no hay ninguna, la última con su resultado), sus cifras, el mapa y qué se puede hacer; debajo, las últimas carreras.
+- **Mi panel ordenado en tres pestañas**: **Hoy** (solo lo que falta), **Mis carreras** (próximas y terminadas; al abrir una, «Correr en directo» arriba con día, hora, tu nombre, conectar el móvil y compartir) y **Mis rutas** (tus GPX y tus invitados).
+- **El invitado, con el mismo esquema**: pestañas «Mis carreras» y «Mis rutas».
+- **El directo sigue el trazado**: con varios corredores, cada marca avanza por la ruta desde su km anterior; antes iba a la posición GPS en línea recta y cortaba las curvas.
+- **Ficha de una ruta más corta**: sin el menú lateral repetido ni párrafos largos.
+- Capturas, README y guía al día con el panel nuevo.
+
 ## v2.1.0 · 2026-11-30
 - **Toda la web sin cobertura**: la portada, «Carreras», «Rutas», «Relojes» y cada carrera terminada se abren sin red (antes solo el directo y el panel); el service worker se instala desde la cabecera común y guarda cualquier página.
 - **Un solo estilo en toda la web**: los botones de los dos paneles, la carrera y la parte pública miden lo mismo y llevan la misma letra; títulos y cabecera del panel igualados; «Mi ficha» como píldora con la foto redonda.

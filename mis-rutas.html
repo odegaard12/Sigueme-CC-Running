@@ -61,6 +61,14 @@
   .dir-item b { display: block; font: 400 1.5rem/1.05 var(--display); text-transform: uppercase; overflow-wrap: anywhere; }
   .dir-item .listo-cab { color: var(--accent); font: 400 1.2rem/1 var(--display); text-transform: uppercase; margin: 0 0 6px; }
   .menu-ruta[hidden] { display: none !important; }
+  /* pestañas del panel del invitado: las mismas que el del dueño */
+  .pest-panel { display: flex; gap: 4px; padding: 4px; margin: 0 0 16px; background: var(--sup); border-radius: 14px; }
+  .pest-panel button { flex: 1; min-height: 44px; border: 0; border-radius: 10px; background: none; color: var(--suave); font: 700 .95rem var(--cuerpo, system-ui); cursor: pointer; }
+  .pest-panel button[aria-pressed="true"] { background: var(--acento); color: var(--tinta); }
+  #vista-lista[data-pest="carreras"] #propias { display: none; }
+  #vista-lista[data-pest="rutas"] #card-directos, #vista-lista[data-pest="rutas"] #card-abiertas { display: none !important; }
+  #vista-lista[data-pest="rutas"] #propias > summary { display: none; }
+  .embebido .pest-panel { display: none; }
   .tarjeta h2 { font-size: 1.25rem; }
   .volver-txt { background: none; border: 0; color: var(--suave); font: 700 .95rem var(--cuerpo, system-ui); padding: 8px 0; cursor: pointer; }
   .volver-txt:hover { color: var(--texto); }
@@ -105,7 +113,8 @@
     <div class="msg" id="msg-login" role="status"></div>
   </section>
 
-  <section id="vista-lista" hidden>
+  <section id="vista-lista" hidden data-pest="carreras">
+    <nav class="pest-panel" id="pest-panel" aria-label="Mi panel"><button type="button" data-p="carreras" aria-pressed="true">Mis carreras</button><button type="button" data-p="rutas" aria-pressed="false">Mis rutas</button></nav>
     <div class="tarjeta entra" id="card-directos" hidden>
       <h2>Tus directos</h2>
       <div id="directos"></div>
@@ -220,7 +229,7 @@
 <script src="/avisos-movil.js?v=2"></script>
 <script src="/directo-movil.js?v=6"></script>
 <script src="/foto-corredor.js?v=1"></script>
-<script src="/mis-rutas.js?v=27"></script>
+<script src="/mis-rutas.js?v=28"></script>
 <script src="/marca-usuario.js?v=12" defer></script>
 </body>
 </html>

@@ -162,14 +162,53 @@ function deslizar(m, destino) {
   };
   m._anim = requestAnimationFrame(paso);
 }
+// la marca de cada corredor va POR EL TRAZADO: con su km (lo calcula el servidor sobre la ruta) se busca el punto de la
+// ruta y se avanza por ella desde el km anterior. Antes iba a la posición GPS en bruto y, entre dato y dato, en línea
+// recta: cortaba las curvas y parecía que no seguía el camino. Si se aparta de la ruta (>120 m), va a su posición real.
+let cumRuta = null;
+function rad(x) { return x * Math.PI / 180; }
+function distKm(a, b) { const dl = rad(b[1] - a[1]), dn = rad(b[0] - a[0]), q = Math.sin(dl / 2) ** 2 + Math.cos(rad(a[1])) * Math.cos(rad(b[1])) * Math.sin(dn / 2) ** 2; return 12742 * Math.asin(Math.sqrt(q)); }
+function posEnKm(k) {
+  const r = datos && datos.ruta; if (!r || r.length < 2) return null;
+  if (!cumRuta || cumRuta.length !== r.length) { cumRuta = [0]; for (let i = 1; i < r.length; i++) cumRuta.push(cumRuta[i - 1] + distKm(r[i - 1], r[i])); }
+  const tot = cumRuta[cumRuta.length - 1], obj = Math.max(0, Math.min(tot, k / (datos.distancia_km || tot) * tot));
+  let lo = 0, hi = cumRuta.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (cumRuta[m] < obj) lo = m; else hi = m; }
+  const e = cumRuta[hi] > cumRuta[lo] ? (obj - cumRuta[lo]) / (cumRuta[hi] - cumRuta[lo]) : 0;
+  return [r[lo][0] + (r[hi][0] - r[lo][0]) * e, r[lo][1] + (r[hi][1] - r[lo][1]) * e];
+}
+// dónde va la marca: en el trazado si corre y está cerca de él; si no, su posición real
+function sitio(g) {
+  const real = [g.lon, g.lat];
+  if (g.situacion !== 'corriendo' || !(g.km > 0)) return { pos: real, km: null };
+  const p = posEnKm(g.km);
+  return p && distKm(p, real) < 0.12 ? { pos: p, km: g.km } : { pos: real, km: null };
+}
+function deslizarRuta(m, k0, k1) {
+  if (QUIETO || !(k1 > k0) || k1 - k0 > 3) { m.setLngLat(posEnKm(k1)); m._km = k1; return; }
+  if (m._anim) cancelAnimationFrame(m._anim);
+  const t0 = performance.now(), T = 1500;
+  const paso = t => {
+    const e = Math.min(1, (t - t0) / T), k = k0 + (k1 - k0) * (e < .5 ? 2 * e * e : 1 - Math.pow(-2 * e + 2, 2) / 2);
+    m.setLngLat(posEnKm(k)); m._km = k;
+    if (e < 1) m._anim = requestAnimationFrame(paso); else { m._anim = 0; desolapar(); }
+  };
+  m._anim = requestAnimationFrame(paso);
+}
 function pintarMarcas() {
   const pu = puestos(datos);
   for (const g of datos.corredores) {
     if (g.lat == null) { if (marcas[g.cid]) { marcas[g.cid].remove(); delete marcas[g.cid]; } continue; }
     if (!marcas[g.cid]) {
       const el = document.createElement('div'); el.className = 'corredor-dir' + (g.situacion === 'en_meta' ? ' meta' : ''); el.textContent = iniciales(g.nombre); el.title = g.nombre; el.style.setProperty('--c', color(g));
-      marcas[g.cid] = new maplibregl.Marker({ element: el }).setLngLat([g.lon, g.lat]).setPopup(new maplibregl.Popup({ offset: 16, closeButton: false }).setText(g.nombre)).addTo(mapa);
-    } else deslizar(marcas[g.cid], [g.lon, g.lat]);
+      const s0 = sitio(g);
+      marcas[g.cid] = new maplibregl.Marker({ element: el }).setLngLat(s0.pos).setPopup(new maplibregl.Popup({ offset: 16, closeButton: false }).setText(g.nombre)).addTo(mapa);
+      marcas[g.cid]._km = s0.km;
+    } else {
+      const s1 = sitio(g), m = marcas[g.cid];
+      if (s1.km != null && m._km != null) deslizarRuta(m, m._km, s1.km);    // por el camino
+      else { deslizar(m, s1.pos); m._km = s1.km; }                           // fuera de la ruta o sin km: a su sitio real
+    }
     marcas[g.cid].getPopup().setText((pu[g.cid] ? pu[g.cid] + 'º · ' : '') + g.nombre);
     marcas[g.cid].getElement().style.zIndex = elegido === g.cid ? '20' : String(pu[g.cid] ? 10 - Math.min(pu[g.cid], 9) : 1);
     marcas[g.cid].getElement().classList.toggle('elegido', elegido === g.cid);

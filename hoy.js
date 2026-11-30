@@ -37,7 +37,7 @@ function ver() {
   const s = SECS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'hoy';
   SECS.forEach(x => { $('sec-' + x).hidden = x !== s; });
   document.querySelectorAll('[data-sec]').forEach(a => { a.classList.toggle('on', a.dataset.sec === s); if (a.dataset.sec === s) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
-  if (s === 'carrera') cargarCarrera();
+  if (s === 'carrera') { vistaCarrera = 'lista'; cargarCarrera(); }
   if (s === 'rutas') cargarRutas();
   if (s === 'hoy' && ultimo) pintarHoy(ultimo);
   window.scrollTo(0, 0);
@@ -164,29 +164,58 @@ $('m-cerrar').onclick = () => { $('dlg-movil').close(); cargar(); };
 $('m-copiar').onclick = async () => { try { await navigator.clipboard.writeText($('m-qr').dataset.url || ''); toast('Enlace copiado'); } catch (e) { toast('No se pudo copiar', true); } };
 
 // ---------- CARRERA: datos, ruta y avituallamientos, con un solo «Guardar» ----------
+let vistaCarrera = 'lista', DIRS = [], ARCH = [];
+const hm = s => Math.floor(s / 3600) + 'h ' + String(Math.floor(s % 3600 / 60)).padStart(2, '0') + 'm';
+const diaCorto = iso => iso ? new Date(String(iso).slice(0, 10) + 'T12:00:00').toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' }) : '';
 async function cargarCarrera() {
   const s = $('sec-carrera');
   if (!CFG) s.innerHTML = '<p class="sub">Cargando…</p>';
-  try { CFG = await api({ action: 'config' }); } catch (e) { s.innerHTML = '<div class="aviso"><b>No se pudo cargar</b>' + esc(e.message) + '</div>'; return; }
+  try {
+    const [cfg, dir, arch] = await Promise.all([api({ action: 'config' }),
+      fetch('/api/invitado/directos', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : {}).catch(() => ({})),
+      fetch('/api/carreras').then(r => r.ok ? r.json() : {}).catch(() => ({}))]);
+    CFG = cfg; DIRS = (dir && dir.directos) || []; ARCH = (arch && arch.carreras) || [];
+  } catch (e) { s.innerHTML = '<div class="aviso"><b>No se pudo cargar</b>' + esc(e.message) + '</div>'; return; }
   AVIT = (CFG.avituallamientos || []).map(a => ({ ...a }));
-  pintarCarrera();
+  if (vistaCarrera === 'detalle') pintarCarrera(); else pintarListaCarreras();
+}
+function pintarListaCarreras() {
+  const c = CFG.carrera || {}, P = CFG.preparacion || {};
+  const prox = [];
+  if (c.nombre && !P.archivada) prox.push(`<div class="fila"><span class="chip-dia">${esc(diaCorto(c.fecha) || 'sin fecha')}</span><div><b>${esc(c.nombre)}</b><br><small>${esc([c.distancia_km ? km(c.distancia_km) + ' km' : '', c.hora_salida, c.lugar].filter(Boolean).join(' · '))}</small></div><button class="btn t" type="button" data-abrir="1">Abrir</button></div>`);
+  const hoyIso = new Date().toISOString().slice(0, 10);
+  // próximas: las que están en marcha o con fecha de hoy en adelante (una pasada sin correr no es «próxima»)
+  DIRS.filter(d => d.estado === 'en_directo' || (d.estado !== 'terminada' && String(d.fecha || '') >= hoyIso)).forEach(d => prox.push(`<div class="fila"><span class="chip-dia">${esc(diaCorto(d.fecha))}</span><div><b>${esc(d.nombre)}</b><br><small>${esc([d.hora_salida, d.estado === 'en_directo' ? 'en directo ahora' : 'directo con invitados'].filter(Boolean).join(' · '))}</small></div><a class="btn t" href="/d/${encodeURIComponent(d.id)}">Abrir</a></div>`));
+  const term = ARCH.slice().sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
+  $('sec-carrera').innerHTML = `<h1>Mis carreras</h1>
+    <div class="caja"><h2>Próximas</h2>${prox.length ? prox.join('') : '<p class="sub">Ninguna. Para una nueva: abre una ruta en «Mis rutas» y ponle día y hora.</p>'}</div>
+    <div class="caja"><h2>Terminadas</h2>${term.length ? term.map(a => `<div class="fila"><span class="km">${a.tiempo_s ? hm(a.tiempo_s) : ''}</span><div><b>${esc(a.nombre || a.slug)}</b><br><small>${esc([diaCorto(a.fecha), a.distancia_km ? km(a.distancia_km) + ' km' : ''].filter(Boolean).join(' · '))}</small></div><a class="btn t" href="/${encodeURIComponent(a.slug)}/">Ver</a></div>`).join('') : '<p class="sub">Ninguna todavía.</p>'}</div>`;
+  $('sec-carrera').querySelectorAll('[data-abrir]').forEach(b => { b.onclick = () => { vistaCarrera = 'detalle'; pintarCarrera(); window.scrollTo(0, 0); }; });
 }
 function pintarCarrera() {
-  const c = CFG.carrera || {};
+  const c = CFG.carrera || {}, P = CFG.preparacion || {};
+  const L = (ultimo && ultimo.live) || {}, movilOk = !!(L.gps_t || P.app_at);
   const ruta = c.distancia_km ? km(c.distancia_km) + ' km' + (c.desnivel_m ? ' · +' + c.desnivel_m + ' m' : '') : '';
-  $('sec-carrera').innerHTML = `<p class="eb">Carrera</p><h1>${esc(c.nombre || 'Sin nombre')}</h1>
-    <div class="caja"><h2>Datos</h2><div class="campos">
+  $('sec-carrera').innerHTML = `<button class="volver-txt" type="button" id="c-volver">‹ Mis carreras</button><h1>${esc(c.nombre || 'Sin nombre')}</h1><p class="sub">${esc([ruta, c.lugar].filter(Boolean).join(' · '))}</p>
+    <div class="caja destacada"><h2>Correr en directo</h2><div class="campos3">
+      <div><label for="c-fecha">Día</label><input id="c-fecha" type="date" value="${esc(c.fecha || '')}"></div>
+      <div><label for="c-hora">Hora de salida</label><input id="c-hora" type="time" value="${esc(c.hora_salida || '')}"></div>
+      <div><label for="c-corredor">Tu nombre en el directo</label><input id="c-corredor" value="${esc((c.corredor || {}).nombre || '')}"></div></div>
+      <div class="pasos"><span class="${c.fecha && c.hora_salida ? 'ok' : ''}">${c.fecha && c.hora_salida ? '✓' : '·'} Día y hora</span><span class="${movilOk ? 'ok' : ''}">${movilOk ? '✓' : '·'} Móvil conectado</span><span class="${ruta ? 'ok' : ''}">${ruta ? '✓' : '·'} Ruta</span></div>
+      <div class="botones"><button class="btn p" type="button" id="c-movil">${movilOk ? 'Volver a conectar el móvil' : 'Conectar el móvil'}</button><button class="btn s" type="button" id="c-compartir">Compartir el enlace</button></div></div>
+    <div class="caja"><h2>Datos</h2><div class="campos" style="grid-template-columns:2fr 1.3fr">
       <div><label for="c-nombre">Nombre</label><input id="c-nombre" value="${esc(c.nombre || '')}"></div>
-      <div><label for="c-lugar">Lugar</label><input id="c-lugar" value="${esc(c.lugar || '')}"></div>
-      <div><label for="c-fecha">Fecha</label><input id="c-fecha" type="date" value="${esc(c.fecha || '')}"></div>
-      <div><label for="c-hora">Hora de salida</label><input id="c-hora" type="time" value="${esc(c.hora_salida || '')}"></div></div></div>
+      <div><label for="c-lugar">Lugar</label><input id="c-lugar" value="${esc(c.lugar || '')}"></div></div></div>
     <div class="caja"><h2>Ruta</h2><div class="fila"><div><b>${ruta || 'Sin ruta'}</b><br><small>${ruta ? 'El mapa, el perfil y los avisos salen de aquí.' : 'Sube el GPX de la organización, Strava, Komoot o Wikiloc.'}</small></div>
-      <button class="btn ${ruta ? 't' : 'p'}" type="button" id="c-gpx">${ruta ? 'Cambiar GPX' : 'Subir GPX'}</button></div></div>
+      ${ruta ? '<a class="btn t" href="/ruta-carrera.gpx" download>Al reloj</a>' : ''}<button class="btn ${ruta ? 't' : 'p'}" type="button" id="c-gpx">${ruta ? 'Cambiar GPX' : 'Subir GPX'}</button></div></div>
     <div class="caja"><h2>Avituallamientos</h2><div id="c-avit"></div>
       <div class="nuevo" id="c-nuevo" hidden><div><label for="n-nombre">Nombre</label><input id="n-nombre" placeholder="Ej.: Avituallamiento sólido"></div><div><label for="n-km">Km</label><input id="n-km" inputmode="decimal" placeholder="12,5"></div><button class="btn p" type="button" id="n-add">Añadir</button></div>
       <button class="btn s" type="button" id="c-anadir" style="margin-top:12px">+ Añadir avituallamiento</button></div>
-    <div class="pie"><a class="enlace" href="/admin.html#preparar">Más opciones: foto, dorsal, avisos a mano, resultado ›</a><button class="btn p" type="button" id="c-guardar">Guardar</button></div>`;
+    <div class="pie"><a class="enlace" href="/admin.html#preparar">Más: foto, dorsal, avisos a mano, resultado, archivar ›</a><button class="btn p" type="button" id="c-guardar">Guardar</button></div>`;
   pintarAvit();
+  $('c-volver').onclick = () => { vistaCarrera = 'lista'; pintarListaCarreras(); window.scrollTo(0, 0); };
+  $('c-movil').onclick = () => abrirMovil();
+  $('c-compartir').onclick = e => compartir(e.currentTarget);
   $('c-gpx').onclick = () => $('gpx').click();
   $('c-anadir').onclick = () => { $('c-nuevo').hidden = false; $('c-anadir').hidden = true; $('n-nombre').focus(); };
   $('n-add').onclick = () => {
@@ -197,7 +226,8 @@ function pintarCarrera() {
     pintarAvit(); toast('Añadido: pulsa «Guardar» para que quede');
   };
   $('c-guardar').onclick = e => ocupado(e.currentTarget, async () => {
-    const c2 = { ...(CFG.carrera || {}), nombre: $('c-nombre').value.trim(), lugar: $('c-lugar').value.trim(), fecha: $('c-fecha').value, hora_salida: $('c-hora').value };
+    const c2 = { ...(CFG.carrera || {}), nombre: $('c-nombre').value.trim(), lugar: $('c-lugar').value.trim(), fecha: $('c-fecha').value, hora_salida: $('c-hora').value,
+      corredor: { ...((CFG.carrera || {}).corredor || {}), nombre: $('c-corredor').value.trim() } };
     await api({ action: 'guardar_carrera', carrera: c2 });
     await api({ action: 'guardar_avituallamientos', avituallamientos: AVIT });
     toast('Guardado'); await cargarCarrera(); cargar();

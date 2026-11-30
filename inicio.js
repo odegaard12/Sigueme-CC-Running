@@ -93,16 +93,18 @@ async function json(url) { try { const r = await fetch(url); return r.ok ? await
   } else {
     partes = ['Todavía no hay carreras'];
   }
-  pill.textContent = estado; pill.hidden = !estado;
+  // arriba, en pequeño: el estado y cuándo/dónde; abajo, junto al mapa, qué puede hacer quien entra
+  pill.textContent = [estado].concat(partes).filter(Boolean).join(' · '); pill.hidden = !pill.textContent;
   titulo.textContent = nombre;
-  linea.textContent = partes.filter(Boolean).join(' · ');
+  $('hero-accion-tit').textContent = datos && datos.en_marcha ? 'Está corriendo ahora' : ultima ? 'Resultado' : estado ? 'Síguelo en directo' : 'Sígueme CC';
+  linea.textContent = datos && datos.en_marcha ? 'Mira dónde va, su km y a qué hora llega.'
+    : ultima ? 'Terminada en ' + (tiempo(ultima.tiempo_s) || '—') + '. Mírala entera en un minuto, con el mapa y el perfil.'
+    : estado ? 'El día de la carrera verás aquí su posición, su km y a qué hora llega.' : 'Todavía no hay carreras.';
   cifras = cifras.filter(c => c[0]);
   if (cifras.length) { $('hero-cifras').append(...cifras.map(c => cifra(...c))); $('hero-cifras').hidden = false; }
   if (puntos && puntos.length > 1) { $('hero-traza').append(traza(puntos)); $('hero-traza').hidden = false; }
   if (texto) { boton.textContent = texto; boton.href = href; boton.hidden = false; }
   if (gpx) { $('hero-gpx').href = gpx; $('hero-gpx').hidden = false; }
-  $('n-carreras').textContent = cuenta(lista.length, 'carrera', 'carreras');
-  $('n-rutas').textContent = cuenta(rutas.length, 'ruta', 'rutas');
 
   const resto = lista.filter(c => c !== ultima);
   if (resto.length) {

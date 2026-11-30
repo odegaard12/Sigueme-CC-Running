@@ -52,6 +52,12 @@ input{width:100%;background:var(--fondo);border:1px solid var(--linea);border-ra
 .aviso{background:#2b2417;border-radius:14px;padding:14px 16px;color:#e7c98f}.aviso b{display:block;color:#ffe3a8}
 .ok2{background:#1d2615;border-radius:14px;padding:14px 16px;color:#b9c79a}.ok2 b{display:block;color:var(--acento)}
 .big{font:400 3rem/1 var(--display)}
+.caja.destacada{border:2px solid var(--acento)}
+.campos3{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:14px}
+.pasos{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.pasos span{font-size:.85rem;font-weight:700;color:var(--suave);background:var(--sup2);padding:6px 10px;border-radius:8px}.pasos span.ok{color:var(--acento)}
+.botones{display:flex;gap:10px;flex-wrap:wrap}
+.volver-txt{background:none;border:0;color:var(--suave);font:700 .95rem var(--cuerpo);padding:4px 0;cursor:pointer}.volver-txt:hover{color:var(--texto)}
+.chip-dia{flex:none;font-size:.75rem;font-weight:800;padding:5px 10px;border-radius:99px;background:var(--acento);color:var(--tinta);text-transform:uppercase;letter-spacing:.04em}
 .marco-rutas{display:block;width:100%;height:600px;border:0;background:transparent}
 .codigo{font:400 1.8rem var(--display);letter-spacing:.06em;color:var(--acento)}
 dialog{background:var(--sup);color:var(--texto);border:1px solid var(--linea);border-radius:16px;padding:22px;width:min(460px,calc(100% - 32px))}
@@ -68,7 +74,7 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(-
 @media (max-width:899px){
   .cab{padding:12px 16px;gap:12px}.cab nav{display:none}.cab .der{margin-left:auto}
   .marco{display:block;padding:16px 16px 100px}.lado{display:none}
-  .dos,.campos{grid-template-columns:1fr}.cifras{grid-template-columns:1fr 1fr}
+  .dos,.campos,.campos3{grid-template-columns:1fr}.cifras{grid-template-columns:1fr 1fr}
   .falta{flex-wrap:wrap}.falta .btn{width:100%}
   .cab #chip{display:none}
   .nuevo{grid-template-columns:1fr 1fr}.nuevo .btn{grid-column:1/-1}
@@ -85,27 +91,27 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(-
 <div class="marco">
   <aside class="lado" aria-label="Mi panel">
     <a href="#hoy" data-sec="hoy"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Hoy</a>
-    <a href="#carrera" data-sec="carrera"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V4h11l-2 4 2 4H4"/></svg>Carrera</a>
-    <a href="#rutas" data-sec="rutas"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19c4 0 3-7 8-7s4-7 8-7"/><circle cx="4" cy="19" r="1.5"/><circle cx="20" cy="5" r="1.5"/></svg>Rutas e invitados</a>
+    <a href="#carrera" data-sec="carrera"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V4h11l-2 4 2 4H4"/></svg>Mis carreras</a>
+    <a href="#rutas" data-sec="rutas"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19c4 0 3-7 8-7s4-7 8-7"/><circle cx="4" cy="19" r="1.5"/><circle cx="20" cy="5" r="1.5"/></svg>Mis rutas</a>
     <a class="mas" href="/admin.html#preparar">Más opciones ›</a>
   </aside>
   <main>
     <section id="sec-hoy"><p class="sub">Cargando…</p></section>
     <section id="sec-carrera" hidden></section>
     <section id="sec-rutas" hidden>
-      <h1>Rutas e invitados</h1>
+      <h1>Mis rutas</h1>
+      <iframe class="marco-rutas" id="marco-rutas" title="Tus rutas"></iframe>
       <div class="caja"><h2>Invitados</h2><div id="inv-lista"><p class="sub">Cargando…</p></div>
         <div id="inv-nuevo" hidden class="nuevo" style="grid-template-columns:2fr auto"><div><label for="inv-usuario">Usuario</label><input id="inv-usuario" placeholder="nombre en minúsculas" autocomplete="off"></div><button class="btn p" id="inv-crear" type="button">Crear</button></div>
         <div id="inv-codigo" hidden class="ok2" style="margin-top:14px"><b>Código de <span id="inv-c-usuario"></span>: <span class="codigo" id="inv-c-codigo"></span></b><button class="enlace" id="inv-copiar" type="button">Copiar el mensaje para mandárselo</button></div>
         <button class="btn s" id="inv-anadir" type="button" style="margin-top:14px">+ Añadir invitado</button>
       </div>
-      <div class="caja"><h2>Tus rutas</h2><iframe class="marco-rutas" id="marco-rutas" title="Tus rutas"></iframe></div>
     </section>
   </main>
 </div>
 <nav class="tabs" aria-label="Mi panel">
   <a href="#hoy" data-sec="hoy"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Hoy</a>
-  <a href="#carrera" data-sec="carrera"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V4h11l-2 4 2 4H4"/></svg>Carrera</a>
+  <a href="#carrera" data-sec="carrera"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V4h11l-2 4 2 4H4"/></svg>Carreras</a>
   <a href="#rutas" data-sec="rutas"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19c4 0 3-7 8-7s4-7 8-7"/><circle cx="4" cy="19" r="1.5"/><circle cx="20" cy="5" r="1.5"/></svg>Rutas</a>
 </nav>
 <dialog id="dlg-movil" aria-labelledby="dlg-t">
@@ -122,5 +128,5 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(-
 <div id="toast" role="status" hidden></div>
 <script src="/lib/qrcode-generator-1.4.4.js"></script>
 <script src="/marca-usuario.js?v=4" defer></script>
-<script src="/hoy.js?v=4"></script>
+<script src="/hoy.js?v=5"></script>
 </body></html>

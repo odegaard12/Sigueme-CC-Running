@@ -319,8 +319,24 @@ main p a:not(.boton):not(.boton-hero), main dd a, main li a { padding-block: 12p
 }
 
 /* portada: el título grande ya es el nombre; sin logo pequeño arriba */
-body.portada .barra .marca { display: none; }
+/* (v2.2) la portada ya no lleva el título gigante: vuelve el logo de la cabecera */
+body.portada .barra { justify-content: space-between; }
+body.portada .barra .marca { order: -1; margin-right: auto; }
 body.portada .barra { justify-content: flex-end; }
 
 /* el directo (/d/…): el mapa es lo principal, más grande */
 .cab-fila ~ main .mapa { height: min(72vh, 780px); }
+
+/* ---------- portada nueva (v2.2): la carrera en grande, sus cifras, el mapa y lo que se puede hacer ---------- */
+.hero-nuevo { padding: 28px var(--m) 8px; max-width: 1160px; margin: 0 auto; }
+.hero-eb { margin: 0; font-size: .78rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--suave); }
+.hero-nuevo .hero-titulo { font: 400 clamp(2.6rem, 7vw, 5.5rem)/0.98 var(--display); text-transform: uppercase; margin: 6px 0 10px; overflow-wrap: anywhere; }
+.hero-nuevo .hero-cifras { display: flex; gap: 28px; margin: 0 0 18px; }
+.hero-dos { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.hero-nuevo .hero-traza, .hero-accion { background: var(--sup); border-radius: 14px; padding: 18px 20px; min-height: 260px; }
+.hero-nuevo .hero-traza svg { width: 100%; height: 100%; max-height: 320px; display: block; }
+.hero-accion h2 { font: 400 1.25rem/1.1 var(--display); text-transform: uppercase; margin: 0 0 10px; }
+.hero-accion .hero-linea { color: var(--suave); margin: 0 0 16px; }
+.hero-accion .hero-botones { display: flex; gap: 10px; flex-wrap: wrap; }
+body.portada main > section:not(.hero-nuevo) { max-width: 1160px; margin-left: auto; margin-right: auto; }
+@media (max-width: 760px) { .hero-dos { grid-template-columns: 1fr; } .hero-nuevo .hero-traza, .hero-accion { min-height: 0; } .hero-nuevo .hero-traza svg { max-height: 220px; } }
