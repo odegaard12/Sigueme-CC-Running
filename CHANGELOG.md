@@ -4,6 +4,14 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.1.0 · 2026-11-30
+- **Toda la web sin cobertura**: la portada, «Carreras», «Rutas», «Relojes» y cada carrera terminada se abren sin red (antes solo el directo y el panel); el service worker se instala desde la cabecera común y guarda cualquier página.
+- **Un solo estilo en toda la web**: los botones de los dos paneles, la carrera y la parte pública miden lo mismo y llevan la misma letra; títulos y cabecera del panel igualados; «Mi ficha» como píldora con la foto redonda.
+- **Mapa más fluido**: la cola del recorrido se repinta a 30 fps y acaba en la foto del corredor; en el directo con varios, cada marca se desliza hasta su posición nueva en vez de saltar.
+- **Ficha de una ruta más corta**: fuera el menú lateral repetido, el botón enorme de volver y los párrafos largos de cada paso.
+- **HEAD como GET**: las páginas que arma el servidor ya no contestan 404 a HEAD.
+- **Avisos en relojes Huawei**: los avisos de la app se ven también con el móvil bloqueado y la guía dice dónde activarlos en Huawei Health.
+
 ## v2.0.0 · 2026-11-29
 - **Panel nuevo, sin submenús**: tres apartados (Hoy · Carrera · Rutas e invitados) con la misma cabecera de toda la web y «Cerrar sesión». En «Hoy» solo sale lo que falta, cada cosa con su botón (crear avisos, conectar el móvil, renovar el identificador, archivar); «Carrera» junta datos, ruta y avituallamientos con un solo «Guardar» y «+ Añadir»; lo poco habitual queda en «Más opciones». En el móvil, pestañas abajo.
 - **Conectar el móvil en un paso**: código QR para Android (app) o iPhone (Traccar) y comprobación en vivo hasta que llega la primera posición («Recibido ✓»).

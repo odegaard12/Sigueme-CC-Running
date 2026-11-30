@@ -890,12 +890,6 @@ function drawTraveledLine(doneKm) {
         type: 'Feature',
         geometry: { type: 'LineString', coordinates: traveledPts.map(p => [p[1], p[0]]) }
       });
-      const cometa = map3d.getSource('cometa');
-      if (cometa) {
-        const desde = traveledIndex(Math.max(0, doneKm - 1) / (factorKm || 1));
-        const cola = routeLatLon.slice(desde, idx + 1).map(p => [p[1], p[0]]);
-        cometa.setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: cola.length > 1 ? cola : [] } });
-      }
     }
   }
 }
@@ -1218,6 +1212,21 @@ function ponerTexto(id, texto) {
   if (el && el.textContent !== texto) el.textContent = texto;
 }
 
+// la cola brillante (el último km) se repinta a ~30 fps y acaba en la foto: antes iba con la línea entera (5/s) y la
+// punta avanzaba a saltos detrás del corredor. Son pocos puntos, así que es barato.
+let ultimaCola = 0;
+function pintarCometa(km, pos) {
+  if (!mapReady || !routeLatLon.length) return;
+  const ahora = performance.now();
+  if (ahora - ultimaCola < 33) return;
+  ultimaCola = ahora;
+  const cometa = map3d.getSource('cometa'); if (!cometa) return;
+  const f = factorKm || 1, a = traveledIndex(Math.max(0, km - 1) / f), b = traveledIndex(km / f);
+  const cola = routeLatLon.slice(a, b + 1).map(p => [p[1], p[0]]);
+  if (pos) cola.push([pos[1], pos[0]]);
+  cometa.setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: cola.length > 1 ? cola : [] } });
+}
+
 function pintarProgreso(km, pos) {
   currentKm = km;
   ponerTexto('m-dist', num(km));
@@ -1226,6 +1235,7 @@ function pintarProgreso(km, pos) {
   if (barra && totalRouteKm) barra.style.width = Math.min(100, km / totalRouteKm * 100).toFixed(1) + '%';
   if (pos) placeRiderMarker(pos[0], pos[1]);
   seguirCorredor(pos);
+  pintarCometa(km, pos);
   // la línea recorrida y el perfil son caros de repintar (miles de puntos):
   // la foto va a 60 fps, esto a 5 veces por segundo, que no se nota
   const ahora = performance.now();

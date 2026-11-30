@@ -282,6 +282,9 @@
   .inv-nuevo p { margin: 0 0 6px; }
   .inv-nuevo .btn { margin-top: 8px; }
   .inv-codigo { font: 700 1.5rem/1.3 ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.06em; color: #d9f24a; user-select: all; margin: 8px 0; }
+  /* mismo sistema que la parte pública: botón 48 px, esquinas 8 px, Anton 18,4 px; títulos 44,8 / 20 px; cabecera 56 px */
+  .btn, .save-btn, a.btn { min-height: 48px; border-radius: 8px; font: 400 1.15rem/1 "Anton", Impact, sans-serif; text-transform: uppercase; letter-spacing: .03em; }
+  .fila-avit .btn { min-height: 44px; }
 </style>
 <link rel="stylesheet" href="/cartel-panel.css?v=17">
 </head>
@@ -1530,6 +1533,6 @@ fetch('/api/sesion', { credentials: 'same-origin' }).then(r => r.ok ? r.json() :
 })();
 </script>
 <script src="/ayuda.js?v=10"></script>
-<script src="/marca-usuario.js?v=11" defer></script>
+<script src="/marca-usuario.js?v=12" defer></script>
 </body>
 </html>

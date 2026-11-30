@@ -218,7 +218,7 @@ class Seguimiento : Service(), LocationListener {
         fun notificar(c: Context, titulo: String, cuerpo: String) {
             val n = Notification.Builder(c, CANAL_AVISOS).setSmallIcon(R.drawable.ic_noti).setContentTitle(titulo)
                 .setContentText(cuerpo.replace('\n', ' ')).setStyle(Notification.BigTextStyle().bigText(cuerpo))
-                .setSubText("Sígueme CC")
+                .setSubText("Sígueme CC").setVisibility(Notification.VISIBILITY_PUBLIC).setShowWhen(true)
                 .setCategory(Notification.CATEGORY_MESSAGE).setAutoCancel(true).setTimeoutAfter(10 * 60 * 1000L).build()
             (c.getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(nAviso++, n)
         }

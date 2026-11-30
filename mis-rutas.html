@@ -60,6 +60,10 @@
   .dir-item { padding: 14px 0; border-top: 1px solid var(--border); } .dir-item:first-of-type { border-top: 0; }
   .dir-item b { display: block; font: 400 1.5rem/1.05 var(--display); text-transform: uppercase; overflow-wrap: anywhere; }
   .dir-item .listo-cab { color: var(--accent); font: 400 1.2rem/1 var(--display); text-transform: uppercase; margin: 0 0 6px; }
+  .menu-ruta[hidden] { display: none !important; }
+  .tarjeta h2 { font-size: 1.25rem; }
+  .volver-txt { background: none; border: 0; color: var(--suave); font: 700 .95rem var(--cuerpo, system-ui); padding: 8px 0; cursor: pointer; }
+  .volver-txt:hover { color: var(--texto); }
   /* menú de saltos de una ruta: chips fijos arriba en el móvil, columna a la izquierda en pantallas anchas */
   html { scroll-behavior: smooth; }
   #vista-ruta .tarjeta { scroll-margin-top: 76px; }
@@ -133,12 +137,12 @@
   </section>
 
   <section id="vista-ruta" hidden>
-    <button class="btn" type="button" id="volver">‹ Mis carreras</button>
-    <nav class="menu-ruta" id="r-menu" aria-label="Pasos de esta ruta">
+    <button class="volver-txt" type="button" id="volver">‹ Mis carreras</button>
+    <nav class="menu-ruta" id="r-menu" aria-label="Pasos de esta ruta" hidden>
       <a href="#card-datos">Datos</a><a href="#card-avit">Avituallamientos</a><a href="#card-subidas">Subidas</a><a href="#card-reloj">Reloj</a><a href="#card-publicar">Publicar</a><a href="#card-directo" class="directo">Correr en directo</a>
     </nav>
     <div class="tarjeta entra" id="card-datos">
-      <div class="paso"><span class="n">1</span><span><b>Tu ruta.</b> Comprueba el nombre y el perfil; los pasos siguientes son opcionales.</span></div>
+      <div class="paso"><span class="n">1</span><span><b>Tu ruta</b></span></div>
       <h2 id="r-titulo">Ruta</h2>
       <p class="sub" id="r-datos"></p>
       <svg id="r-perfil" viewBox="0 0 320 110" role="img" aria-label="Perfil de la ruta"></svg>
@@ -146,18 +150,18 @@
       <input type="text" id="r-nombre" maxlength="60">
     </div>
     <div class="tarjeta entra" id="card-avit">
-      <div class="paso"><span class="n">2</span><span><b>Avituallamientos</b> (opcional). Aparecerán en el reloj como puntos de control.</span></div>
+      <div class="paso"><span class="n">2</span><span><b>Avituallamientos</b> (opcional)</span></div>
       <div id="avits"></div>
       <button class="btn" type="button" id="mas-avit">+ Añadir avituallamiento</button>
       <button class="btn principal" type="button" id="guardar">Guardar</button>
       <div class="msg" id="msg-ruta" role="status"></div>
     </div>
     <div class="tarjeta entra" id="card-subidas">
-      <div class="paso"><span class="n">3</span><span><b>Subidas</b> detectadas en tu ruta. Se llevan al reloj como puntos de control.</span></div>
+      <div class="paso"><span class="n">3</span><span><b>Subidas</b> (salen solas)</span></div>
       <ul class="subidas" id="subidas"></ul>
     </div>
     <div class="tarjeta entra" id="card-reloj">
-      <div class="paso"><span class="n">4</span><span><b>Llévatela al reloj.</b> Descarga el fichero y súbelo con la app de tu reloj.</span></div>
+      <div class="paso"><span class="n">4</span><span><b>Al reloj</b></span></div>
       <a class="btn principal" id="bajar" href="#" download>Descargar GPX para el reloj</a>
       <details>
         <summary>Cómo meterla en mi reloj</summary>
@@ -166,7 +170,7 @@
       </details>
     </div>
     <div class="tarjeta entra" id="card-publicar">
-      <div class="paso"><span class="n">5</span><span><b>Publicar la ruta</b> (opcional). Su mapa y su GPX salen en «Rutas y relojes» para que cualquiera se la lleve al reloj. Para que te sigan mientras corres, usa el paso 6.</span></div>
+      <div class="paso"><span class="n">5</span><span><b>Publicarla</b> (opcional) para que otros se la lleven al reloj</span></div>
       <div id="pub-no">
         <label for="pub-ocultar">Ocultar el principio y el final</label>
         <select id="pub-ocultar">
@@ -175,7 +179,7 @@
           <option value="500">500 m</option>
           <option value="1000">1 km</option>
         </select>
-        <p class="sub" style="margin-top:6px">Si tu ruta sale de tu casa, puedes ocultar dónde empieza y dónde acaba (la distancia pública será menor).</p>
+        <p class="sub" style="margin-top:6px">Útil si sale de tu casa.</p>
         <label for="pub-autor">Firmar como (opcional)</label>
         <input type="text" id="pub-autor" maxlength="30" placeholder="Tu nombre o apodo">
         <button class="btn principal" type="button" id="publicar">Publicar esta ruta</button>
@@ -189,7 +193,7 @@
       <div class="msg" id="msg-pub" role="status"></div>
     </div>
     <div class="tarjeta entra" id="card-directo">
-      <div class="paso"><span class="n">6</span><span><b>Correrla en directo</b> (opcional). Pon el día y la hora: tu móvil sale en un mapa en directo con tu tiempo, y la carrera <b>sale sola en la portada</b> de la web (no hace falta publicar nada). Puedes invitar a quien corra contigo.</span></div>
+      <div class="paso"><span class="n">6</span><span><b>Correrla en directo</b>: pon día y hora y te siguen en un mapa</span></div>
       <label for="d-fecha">Día de la carrera</label>
       <input type="date" id="d-fecha">
       <label for="d-hora">Hora de salida</label>
@@ -217,6 +221,6 @@
 <script src="/directo-movil.js?v=6"></script>
 <script src="/foto-corredor.js?v=1"></script>
 <script src="/mis-rutas.js?v=27"></script>
-<script src="/marca-usuario.js?v=11" defer></script>
+<script src="/marca-usuario.js?v=12" defer></script>
 </body>
 </html>

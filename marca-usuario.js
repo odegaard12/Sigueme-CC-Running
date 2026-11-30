@@ -80,3 +80,6 @@ window.marcaUsuario();
   if (ios) setTimeout(() => poner('Ponla en tu iPhone: toca Compartir y «Añadir a pantalla de inicio».'), 4000);
   else window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); poner('Ponla en tu móvil para seguir la carrera con un toque.', () => { e.prompt(); cerrar(); }); });
 })();
+
+// la web sin cobertura: el service worker se instala desde aquí porque esta cabecera está en todas las páginas
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});

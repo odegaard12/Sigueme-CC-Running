@@ -1,7 +1,7 @@
 // Service worker de la web en directo. Con la cobertura cortada (un túnel, el monte, el avión) la página se abre
 // igual: el esqueleto, la ruta, el perfil y las teselas del mapa que ya se vieron salen de la caché, y app.js pinta el
 // último estado guardado en el móvil. NUNCA se toca /live.json ni /api/: lo vivo siempre va a la red.
-const V = 'sigueme-v2';
+const V = 'sigueme-v3';
 const DATOS = V + '-datos', TESELAS = V + '-teselas';
 const MAX_TESELAS = 700;          // unas decenas de MB como mucho
 const SIN_RED = '<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
@@ -24,7 +24,8 @@ async function pagina(r, u) {
     const g = await c.match(clave);
     if (g) return g;
     const l = u.pathname === '/' && await c.match('/__ultimo');
-    return l ? Response.redirect(u.origin + await l.text(), 302) : null;
+    if (l) return Response.redirect(u.origin + await l.text(), 302);
+    return u.pathname === '/' ? c.match(u.origin + '/inicio') : null;
   };
   try {
     const resp = await conTope(fetch(r), 5000);
@@ -112,7 +113,7 @@ self.addEventListener('fetch', e => {
   if (p === '/api/directo') { e.respondWith(estado(r, u)); return; }
   if (p.startsWith('/api/') || p === '/live.json' || p.startsWith('/admin') || p === '/sw.js') return;
   if (r.mode === 'navigate') {
-    if (/^\/(index\.html|d\/[0-9a-f]{10}|r\/[0-9a-f]+|rutas|inicio|hoy\.html|carreras\/?)?$/.test(p)) e.respondWith(pagina(r, u));
+    if (!/\.(gpx|png|jpg|svg|json|geojson)$/.test(p)) e.respondWith(pagina(r, u));      // cualquier página de la web (no /api/ ni /admin, que salen antes)
     return;
   }
   if (/\.(json|geojson)$/.test(p)) e.respondWith(datos(r, u));

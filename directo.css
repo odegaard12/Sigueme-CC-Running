@@ -29,8 +29,8 @@ a { color: inherit; }
 .cd-nav .ayuda-btn { font: 400 1.25rem/1 var(--display); }
 .cd-nav .campana.activo { background: var(--acento); color: var(--tinta); }
 .cd-nav .compartir.hecho { background: var(--acento); color: var(--tinta); }
-.cd-nav .ver-ficha { width: auto; display: inline-flex; gap: 8px; padding: 0 10px 0 4px; font-size: 0.85rem; }
-.cd-nav .ver-ficha img { width: 32px; height: 32px; border-radius: 6px; object-fit: cover; display: block; }
+.cd-nav .ver-ficha { width: auto; display: inline-flex; align-items: center; gap: 8px; padding: 0 14px 0 5px; border-radius: 999px; background: var(--sup2); color: var(--texto); font: 700 .9rem var(--cuerpo); }
+.cd-nav .ver-ficha img { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; display: block; }
 .cd-nav .ver-ficha span { display: none; }
 @media (min-width: 460px) { .cd-nav .ver-ficha span { display: inline; } }
 .pestanas-sitio { display: flex; gap: 4px; max-width: 560px; margin: 0 var(--m); padding: 4px; background: var(--sup); border-radius: var(--r2); }
@@ -266,3 +266,7 @@ footer p { margin: 0 0 6px; }
 
 /* menos ruido: fuera el «?» y el aviso de primera vez (la página se explica sola) */
 #ayuda-btn, #ayuda-cd { display: none !important; }
+
+/* mismo sistema que la parte pública: botón 48 px, esquinas 8 px, Anton 18,4 px; títulos 44,8 / 20 px; cabecera 56 px */
+.btn-repeticion { font: 400 1.15rem/1 var(--display) !important; text-transform: uppercase; letter-spacing: .03em; border-radius: 8px; }
+.cd-sec { font-size: 1.25rem; }

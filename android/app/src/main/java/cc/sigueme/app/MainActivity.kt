@@ -420,7 +420,8 @@ class MainActivity : Activity() {
                 if (pruebaOk) "Aviso de prueba recibido en la pulsera" else "Aviso de prueba pendiente",
                 "Prueba el aviso en la pulsera",
                 "Pulsa el botón, bloquea el móvil y mira la pulsera." +
-                    (if (pb != null) " Si no llega, falta activar Sígueme CC dentro de ${pb.second}: viene desactivada." else ""),
+                    (if (pb != null && pb.second == "Huawei Health") " Si no llega: en Huawei Health, Dispositivos › tu reloj › Notificaciones › activa Sígueme CC (viene desactivada)."
+                     else if (pb != null) " Si no llega, falta activar Sígueme CC dentro de ${pb.second}: viene desactivada." else ""),
                 "Probar el aviso") { probarAviso() })
     }
 

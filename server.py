@@ -2234,10 +2234,15 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.wfile.write(cuerpo)
 
     def do_HEAD(self):
-        if not self._ruta_publica():
-            self.send_error(404, "Not Found")
-            return
-        super().do_HEAD()
+        """Igual que GET (mismo estado y cabeceras) pero sin cuerpo: antes las páginas que arma el servidor
+        (/d/…, /inicio, cada carrera) contestaban 404 a HEAD y los comprobadores de enlaces las daban por rotas."""
+        real = self.wfile
+        self._solo_cabeceras = True
+        try:
+            self.do_GET()
+        finally:
+            self._solo_cabeceras = False
+            self.wfile = real
 
     def end_headers(self):
         # El navegador se quedaba con el css/js viejo y el usuario veía la web
@@ -2271,6 +2276,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if ruta == "/mis-rutas.html":
             self.send_header("X-Robots-Tag", "noindex, nofollow")   # el espacio de invitados no sale en Google
         super().end_headers()
+        if getattr(self, "_solo_cabeceras", False):
+            import io
+            self.wfile = io.BytesIO()       # HEAD: lo que venga detrás de las cabeceras no sale
 
     def _send_json(self, status, payload, cookie=None, cache="no-store", galleta="adm", extras=()):
         body = json.dumps(payload).encode("utf-8")

@@ -8,7 +8,7 @@
 :root{--fondo:#0e1110;--sup:#161b18;--sup2:#1f2622;--linea:rgba(238,241,234,.1);--texto:#eef1ea;--suave:#9aa596;--acento:#d9f24a;--tinta:#0e1110;--aviso:#ffd27a;--display:"Anton",Impact,sans-serif;--cuerpo:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 *{box-sizing:border-box}body{margin:0;background:var(--fondo);color:var(--texto);font:16px/1.45 var(--cuerpo)}
 a{color:inherit}[hidden]{display:none!important}
-.cab{display:flex;align-items:center;gap:24px;padding:12px 32px;border-bottom:1px solid var(--linea)}
+.cab{display:flex;align-items:center;gap:24px;padding:9px 32px;border-bottom:1px solid var(--linea)}
 .cab .logo{font-weight:800;font-size:.85rem;letter-spacing:.06em;text-transform:uppercase;text-decoration:none}
 .cab nav{display:flex;gap:26px;margin:0 auto}.cab nav a{text-decoration:none;color:var(--suave);font-weight:700;font-size:.92rem;padding:8px 0}.cab nav a:hover{color:var(--texto)}
 .cab .der{display:flex;align-items:center;gap:16px}
@@ -22,14 +22,15 @@ a{color:inherit}[hidden]{display:none!important}
 .lado a:hover{color:var(--texto)}.lado a.on{background:var(--sup);color:var(--texto)}.lado a.on svg{color:var(--acento)}
 .lado .mas{margin-top:20px;font-size:.88rem;font-weight:600}
 .eb{font-size:.78rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--suave);margin:0}
-h1{font:400 clamp(2rem,4vw,2.5rem)/1.02 var(--display);text-transform:uppercase;margin:4px 0 6px;overflow-wrap:anywhere}
-h2{font:400 1.3rem/1.1 var(--display);text-transform:uppercase;margin:0 0 12px}
+h1{font:400 clamp(2rem,4vw,2.8rem)/1.02 var(--display);text-transform:uppercase;margin:4px 0 6px;overflow-wrap:anywhere}
+h2{font:400 1.25rem/1.1 var(--display);text-transform:uppercase;margin:0 0 12px}
 .sub{color:var(--suave);margin:0}
 .caja{background:var(--sup);border-radius:14px;padding:18px 20px;margin-top:16px}
 .falta{display:flex;align-items:center;gap:14px;padding:14px 0;border-top:1px solid var(--linea)}.falta:first-child{border-top:0;padding-top:0}.falta:last-child{padding-bottom:0}
 .falta .ico{flex:none;width:26px;height:26px;border-radius:50%;border:2px solid var(--aviso);color:var(--aviso);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.85rem}
 .falta b{display:block}.falta span{color:var(--suave);font-size:.92rem}.falta>div{flex:1}
-.btn{display:inline-flex;align-items:center;justify-content:center;padding:11px 18px;border-radius:10px;font:400 1.05rem/1 var(--display);text-transform:uppercase;letter-spacing:.03em;text-decoration:none;border:0;cursor:pointer;white-space:nowrap}
+/* mismo sistema que la parte pública: botón 48 px, esquinas 8 px, Anton 18,4 px; títulos 44,8 / 20 px; cabecera 56 px */
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 20px;border-radius:8px;font:400 1.15rem/1 var(--display);text-transform:uppercase;letter-spacing:.03em;text-decoration:none;border:0;cursor:pointer;white-space:nowrap}
 .btn.p{background:var(--acento);color:var(--tinta)}.btn.s{background:transparent;border:2px solid var(--acento);color:var(--acento)}.btn.t{background:var(--sup2);color:var(--texto)}
 .btn:disabled{opacity:.5;cursor:wait}.btn.ancho{width:100%}
 .listo{display:flex;align-items:center;gap:10px;color:var(--suave);font-weight:600}
@@ -120,6 +121,6 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(-
 <input type="file" id="gpx" accept=".gpx,application/gpx+xml" hidden>
 <div id="toast" role="status" hidden></div>
 <script src="/lib/qrcode-generator-1.4.4.js"></script>
-<script src="/marca-usuario.js?v=3" defer></script>
+<script src="/marca-usuario.js?v=4" defer></script>
 <script src="/hoy.js?v=4"></script>
 </body></html>

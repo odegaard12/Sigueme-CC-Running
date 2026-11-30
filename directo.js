@@ -148,6 +148,20 @@ function desolapar() {
     grupo.forEach((h, i) => marcas[h.cid].setOffset(fig[i % fig.length]));      // la lista viene ordenada: el primero, el primero del abanico
   });
 }
+// deslizar una marca hasta su sitio nuevo: entre dos datos (cada 10 s) la marca saltaba; ahora va suave
+const QUIETO = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function deslizar(m, destino) {
+  const o = m.getLngLat(), d = { lng: destino[0], lat: destino[1] };
+  if (QUIETO || (Math.abs(o.lng - d.lng) < 1e-7 && Math.abs(o.lat - d.lat) < 1e-7)) { m.setLngLat(destino); return; }
+  if (m._anim) cancelAnimationFrame(m._anim);
+  const t0 = performance.now(), T = 1500;
+  const paso = t => {
+    const e = Math.min(1, (t - t0) / T), k = e < .5 ? 2 * e * e : 1 - Math.pow(-2 * e + 2, 2) / 2;
+    m.setLngLat([o.lng + (d.lng - o.lng) * k, o.lat + (d.lat - o.lat) * k]);
+    if (e < 1) m._anim = requestAnimationFrame(paso); else { m._anim = 0; desolapar(); }
+  };
+  m._anim = requestAnimationFrame(paso);
+}
 function pintarMarcas() {
   const pu = puestos(datos);
   for (const g of datos.corredores) {
@@ -155,7 +169,7 @@ function pintarMarcas() {
     if (!marcas[g.cid]) {
       const el = document.createElement('div'); el.className = 'corredor-dir' + (g.situacion === 'en_meta' ? ' meta' : ''); el.textContent = iniciales(g.nombre); el.title = g.nombre; el.style.setProperty('--c', color(g));
       marcas[g.cid] = new maplibregl.Marker({ element: el }).setLngLat([g.lon, g.lat]).setPopup(new maplibregl.Popup({ offset: 16, closeButton: false }).setText(g.nombre)).addTo(mapa);
-    } else marcas[g.cid].setLngLat([g.lon, g.lat]);
+    } else deslizar(marcas[g.cid], [g.lon, g.lat]);
     marcas[g.cid].getPopup().setText((pu[g.cid] ? pu[g.cid] + 'º · ' : '') + g.nombre);
     marcas[g.cid].getElement().style.zIndex = elegido === g.cid ? '20' : String(pu[g.cid] ? 10 - Math.min(pu[g.cid], 9) : 1);
     marcas[g.cid].getElement().classList.toggle('elegido', elegido === g.cid);
