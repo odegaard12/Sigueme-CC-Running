@@ -360,3 +360,6 @@ body.portada .item-gpx .mini-gpx { padding: 0 16px 14px; margin-top: auto; }
 #rutas.rejilla .ficha-grande .hero-traza svg { width: 100%; height: 100%; display: block; }
 #rutas.rejilla .hero-cifras { display: flex; gap: 22px; flex-wrap: wrap; }
 #rutas.rejilla .hero-cifras .cifra b { font-size: 1.9rem; }
+
+/* (v2.4.2) aire entre la línea de arriba y el título gigante: la tilde de la Ñ la rozaba */
+.hero-nuevo .hero-titulo { margin-top: 14px; line-height: 1.04; }

@@ -4,6 +4,9 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.4.2 · 2026-12-05
+- Las tildes de las mayúsculas (la Ñ de «Camiños») ya no se cortan en la barra de la carrera ni rozan la línea de encima en la portada.
+
 ## v2.4.1 · 2026-11-30
 - **Carreras pasadas ya no salen como próximas**: la lista de «Mis carreras» (panel y invitado) no traía el estado de cada carrera y la página daba por próxima cualquiera, también las de días ya pasados; ahora el servidor manda el mismo estado que la portada. Prueba nueva que lo vigila.
 - El invitado ve sus carreras terminadas como «Terminada», con «Ver la carrera» y sin invitar, configurar el móvil ni retirarse; primero las que vienen.

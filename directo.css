@@ -270,3 +270,6 @@ footer p { margin: 0 0 6px; }
 /* mismo sistema que la parte pública: botón 48 px, esquinas 8 px, Anton 18,4 px; títulos 44,8 / 20 px; cabecera 56 px */
 .btn-repeticion { font: 400 1.15rem/1 var(--display) !important; text-transform: uppercase; letter-spacing: .03em; border-radius: 8px; }
 .cd-sec { font-size: 1.25rem; }
+
+/* (v2.4.2) que no se corten las tildes de las mayúsculas (la Ñ de «Camiños») en la barra fina */
+@media (min-width: 900px) { .cd-titulo { line-height: 1.25; padding-top: 4px; } }
