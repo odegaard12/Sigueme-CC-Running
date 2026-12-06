@@ -65,7 +65,7 @@ input{width:100%;background:var(--fondo);border:1px solid var(--linea);border-ra
 .codigo{font:400 1.8rem var(--display);letter-spacing:.06em;color:var(--acento)}
 dialog{background:var(--sup);color:var(--texto);border:1px solid var(--linea);border-radius:16px;padding:22px;width:min(460px,calc(100% - 32px))}
 dialog::backdrop{background:rgba(0,0,0,.6)}
-.selector{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 16px}
+.selector{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 16px}
 .selector button{padding:12px;border-radius:10px;border:2px solid var(--linea);background:var(--fondo);color:var(--texto);font:700 1rem var(--cuerpo);cursor:pointer}
 .selector button[aria-pressed=true]{border-color:var(--acento);color:var(--acento)}
 .qr{background:#fff;border-radius:12px;padding:12px;width:220px;margin:12px auto}.qr svg{display:block;width:100%;height:auto}
@@ -119,9 +119,12 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(-
 <dialog id="dlg-movil" aria-labelledby="dlg-t">
   <h2 id="dlg-t">Conectar el móvil</h2>
   <p class="paso">¿Qué móvil llevas?</p>
-  <div class="selector"><button type="button" id="m-android" aria-pressed="true">Android</button><button type="button" id="m-iphone" aria-pressed="false">iPhone</button></div>
+  <div class="selector"><button type="button" id="m-android" aria-pressed="true">Android</button><button type="button" id="m-iphone" aria-pressed="false">iPhone</button><button type="button" id="m-igps" aria-pressed="false">iGPSPORT</button></div>
   <div id="m-txt-android"><p class="paso">1. Instala la app Sígueme CC. 2. Escanea este código con la cámara del móvil: la app queda conectada.</p></div>
   <div id="m-txt-iphone" hidden><p class="paso">1. Instala <b>Traccar Client</b> (gratis, App Store). 2. Ábrela, toca el icono del código QR y escanea este código.</p></div>
+  <div id="m-txt-igps" hidden><p class="paso">1. En la app de iGPSPORT, comparte el <b>seguimiento en directo</b> de tu ruta. 2. Pega aquí el enlace que te da y pulsa «Empezar». Sale en la web con tu pulso, cadencia y distancia.</p>
+    <label for="m-igps-url">Enlace de iGPSPORT</label><input id="m-igps-url" inputmode="url" placeholder="https://…" autocomplete="off">
+    <button class="btn p" type="button" id="m-igps-ok" style="margin-top:12px;width:100%">Empezar con este enlace</button></div>
   <div class="qr" id="m-qr" aria-label="Código QR para conectar el móvil"></div>
   <p class="aviso" id="m-estado" role="status" style="margin:0">Esperando la primera posición de tu móvil…</p>
   <div class="pie" style="margin-top:8px"><button class="enlace" id="m-copiar" type="button">Copiar el enlace</button><button class="btn p" id="m-cerrar" type="button">Hecho</button></div>
@@ -130,5 +133,5 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(-
 <div id="toast" role="status" hidden></div>
 <script src="/lib/qrcode-generator-1.4.4.js"></script>
 <script src="/marca-usuario.js?v=4" defer></script>
-<script src="/hoy.js?v=7"></script>
+<script src="/hoy.js?v=8"></script>
 </body></html>

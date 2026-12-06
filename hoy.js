@@ -147,8 +147,10 @@ function pintarQR() {
 function elegirMovil(t) {
   tipoMovil = t;
   $('m-android').setAttribute('aria-pressed', t === 'android'); $('m-iphone').setAttribute('aria-pressed', t === 'iphone');
-  $('m-txt-android').hidden = t !== 'android'; $('m-txt-iphone').hidden = t !== 'iphone';
-  pintarQR();
+  $('m-igps').setAttribute('aria-pressed', t === 'igps');
+  $('m-txt-android').hidden = t !== 'android'; $('m-txt-iphone').hidden = t !== 'iphone'; $('m-txt-igps').hidden = t !== 'igps';
+  const sinQR = t === 'igps'; $('m-qr').hidden = sinQR; $('m-estado').hidden = sinQR; $('m-copiar').hidden = sinQR;
+  if (!sinQR) pintarQR();
 }
 // mientras el cuadro está abierto se mira cada 4 s si llega posición: así sales de casa sabiendo que funciona
 let vigilaMovil = 0;
@@ -168,6 +170,14 @@ function abrirMovil() {
 }
 $('m-android').onclick = () => elegirMovil('android');
 $('m-iphone').onclick = () => elegirMovil('iphone');
+$('m-igps').onclick = () => elegirMovil('igps');
+// el ciclocomputador iGPSPORT: se pega su enlace de seguimiento y la web lo consulta cada 15 s (como en el panel antiguo)
+$('m-igps-ok').onclick = e => ocupado(e.currentTarget, async () => {
+  const url = $('m-igps-url').value.trim();
+  if (!/^https:\/\//i.test(url)) throw new Error('Pega el enlace completo (empieza por https://)');
+  await api({ livetrack_url: url, hora_salida: ((CFG && CFG.carrera) || {}).hora_salida || '' });
+  toast('Seguimiento de iGPSPORT en marcha'); $('dlg-movil').close(); $('m-igps-url').value = ''; cargar();
+});
 $('m-cerrar').onclick = () => { $('dlg-movil').close(); cargar(); };
 $('m-copiar').onclick = async () => { try { await navigator.clipboard.writeText($('m-qr').dataset.url || ''); toast('Enlace copiado'); } catch (e) { toast('No se pudo copiar', true); } };
 

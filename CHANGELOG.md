@@ -4,6 +4,9 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.4.3 · 2026-12-06
+- **Vuelve el enlace de iGPSPORT** al panel nuevo: en «Conectar el móvil» hay ahora tres opciones (Android, iPhone e iGPSPORT); con la última se pega el enlace de seguimiento del ciclocomputador y se empieza. Se había quitado al retirar el panel antiguo.
+
 ## v2.4.2 · 2026-12-05
 - Las tildes de las mayúsculas (la Ñ de «Camiños») ya no se cortan en la barra de la carrera ni rozan la línea de encima en la portada.
 
