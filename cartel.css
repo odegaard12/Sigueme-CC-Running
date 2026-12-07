@@ -25,6 +25,8 @@ a { color: inherit; }
 .barra nav { display: flex; gap: 16px; }
 .barra nav a { color: var(--suave); font-weight: 700; font-size: 0.9rem; }
 .barra nav a:hover { color: var(--texto); }
+.barra nav a:last-child { border: 1.5px solid var(--acento); border-radius: 999px; padding: 0 18px; min-height: 40px !important; color: var(--acento) !important; font-weight: 800 !important; }
+.barra nav a:last-child:hover { background: var(--acento); color: var(--tinta) !important; }
 .pestanas-sitio { display: flex; gap: 4px; max-width: 560px; margin: 0 var(--m); padding: 4px; background: var(--sup); border-radius: var(--r2); }
 .pestanas-sitio a { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 6px; border-radius: 10px;
   color: var(--suave); font-weight: 700; font-size: clamp(0.8rem, 3.4vw, 0.92rem); white-space: nowrap; text-decoration: none; }
@@ -328,7 +330,7 @@ body.portada .barra { justify-content: flex-end; }
 .cab-fila ~ main .mapa { height: min(72vh, 780px); }
 
 /* ---------- portada nueva (v2.2): la carrera en grande, sus cifras, el mapa y lo que se puede hacer ---------- */
-.hero-nuevo { padding: 28px var(--m) 8px; max-width: 1160px; margin: 0 auto; }
+.hero-nuevo { padding: 28px var(--m) 8px; }
 .hero-eb { margin: 0; font-size: .78rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--suave); }
 .hero-nuevo .hero-titulo { font: 400 clamp(2.6rem, 7vw, 5.5rem)/0.98 var(--display); text-transform: uppercase; margin: 6px 0 10px; overflow-wrap: anywhere; }
 .hero-nuevo .hero-cifras { display: flex; gap: 28px; margin: 0 0 18px; }
@@ -338,7 +340,7 @@ body.portada .barra { justify-content: flex-end; }
 .hero-accion h2 { font: 400 1.25rem/1.1 var(--display); text-transform: uppercase; margin: 0 0 10px; }
 .hero-accion .hero-linea { color: var(--suave); margin: 0 0 16px; }
 .hero-accion .hero-botones { display: flex; gap: 10px; flex-wrap: wrap; }
-body.portada main > section:not(.hero-nuevo) { max-width: 1160px; margin-left: auto; margin-right: auto; }
+body.portada main > section:not(.hero-nuevo) { margin-left: 0; margin-right: 0; }
 @media (max-width: 760px) { .hero-dos { grid-template-columns: 1fr; } .hero-nuevo .hero-traza, .hero-accion { min-height: 0; } .hero-nuevo .hero-traza svg { max-height: 220px; } }
 
 /* ---------- (v2.4) recuadros: carreras, directos y rutas en rejilla de tarjetas ---------- */

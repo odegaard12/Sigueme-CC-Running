@@ -4,6 +4,12 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.4.8 · 7 dic 2026
+
+- Cabecera igual en todas las páginas del ordenador: «Sígueme CC» a la izquierda, el menú (En directo, Inicio, Carreras, Rutas y relojes) siempre en el mismo sitio del centro y, a la derecha, **Entrar** como botón visible (antes era un texto gris pequeño; en la página de la carrera ni aparecía). Con sesión pone «Mi panel» o tu usuario.
+- La página de la carrera pasa de llevar el título en la barra y el menú a un lado a la misma cabecera que el resto, con el título debajo.
+- Inicio y Mis carreras con los mismos márgenes que Carreras y Rutas (antes empezaban en otro punto).
+
 ## v2.4.7 · 7 dic 2026
 
 - Cabecera de la página de la carrera: la campana, compartir y el perfil son del mismo tamaño y están alineados; en el móvil sale «Sígueme CC» a la izquierda como en el resto de páginas y el perfil queda en círculo solo con la foto (en el ordenador, con «Mi ficha»).

@@ -30,6 +30,8 @@ a { color: var(--acento); }
 .barra-cartel nav { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 16px; }
 .barra-cartel nav a { color: var(--suave); font-weight: 700; font-size: 0.9rem; text-decoration: none; }
 .barra-cartel nav a:hover { color: var(--texto); }
+.barra-cartel nav a:last-child { border: 1.5px solid var(--acento); border-radius: 999px; padding: 0 18px; min-height: 40px !important; color: var(--acento) !important; font-weight: 800 !important; }
+.barra-cartel nav a:last-child:hover { background: var(--acento); color: var(--tinta) !important; }
 /* el menú de la web (como en cartel.css), en Mis rutas */
 .pestanas-sitio { display: flex; gap: 4px; width: calc(100% - 2 * var(--m)); max-width: calc(680px - 2 * var(--m)); margin: 0 auto 8px; padding: 4px; background: var(--sup); border-radius: 14px; }
 .pestanas-sitio a { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 6px; border-radius: 10px;

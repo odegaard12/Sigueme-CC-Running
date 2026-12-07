@@ -3,7 +3,7 @@
 'use strict';
 window.marcaUsuario = function () {
   fetch('/api/invitado/yo', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : {}).then(d => {
-    const entrar = document.querySelector('.barra nav a[href="/mis-rutas.html"], .barra-cartel nav a[href="/mis-rutas.html"]');
+    const entrar = document.querySelector('.barra nav a[href="/mis-rutas.html"], .barra-cartel nav a[href="/mis-rutas.html"], .cd-entrar-w a[href="/mis-rutas.html"]');
     if (d && d.dueno) {                     // el dueño: «Mi panel» (sus rutas están dentro del panel)
       if (entrar) {
         const nav = entrar.parentElement, aqui = location.pathname;
