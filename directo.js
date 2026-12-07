@@ -17,7 +17,8 @@ let mapa = null, marcas = {}, datos = null, elegido = null;
 
 const acabada = () => !!(datos && datos.estado === 'terminada');
 // con la carrera acabada, quien siguió «corriendo» (no se le detectó la llegada) sale «Sin llegada», no «Corriendo»
-const etiqueta = g => acabada() && (g.situacion === 'corriendo' || g.situacion === 'en_la_salida') ? 'Sin llegada' : (SITUACION[g.situacion] || '');
+const etiqueta = g => acabada() && (g.situacion === 'corriendo' || g.situacion === 'en_la_salida') ? 'Sin llegada'
+  : acabada() && g.situacion === 'sin_empezar' ? 'No salió' : (SITUACION[g.situacion] || '');
 function guardado() { try { return localStorage.getItem(clave); } catch (e) { return null; } }
 // ritmo medio desde la salida real, en min/km (hace falta 300 m para que valga algo)
 // en carrera: «sin señal desde las 12:03» si lleva más de 3 min sin mandar posición; «batería baja» por debajo del 20 %
@@ -57,6 +58,9 @@ function pintar(d) {
   datos = d;
   const pu = puestos(d);
   if (d.estado === 'terminada') $('sec-unirse').hidden = true;      // una carrera terminada ya no admite a nadie
+  // terminada: ya no hay directo que compartir ni salidas/llegadas que avisar
+  $('compartir').textContent = d.estado === 'terminada' ? 'Compartir la carrera' : 'Compartir el directo';
+  const av = document.getElementById('btn-avisos'); if (av) av.hidden = d.estado === 'terminada';
   const e = $('estado'); e.textContent = ESTADO[d.estado] || ''; e.hidden = false; e.classList.toggle('vivo', d.estado === 'en_directo');
   $('linea').textContent = [fecha(d.fecha) + ' · salida ' + d.hora_salida, d.distancia_km ? km(d.distancia_km) + '\u00a0km' : '',
     d.desnivel_m ? '+' + miles(d.desnivel_m) + '\u00a0m' : ''].filter(Boolean).join(' · ');
@@ -67,7 +71,7 @@ function pintar(d) {
     f.style.setProperty('--c', color(g));
     const s = document.createElement('small'); s.textContent = [etiqueta(g), g.situacion === 'retirado' ? '' : ritmo(g), distanciaAlPrimero(g, d, pu), prevista(g), alerta(g)].filter(Boolean).join(' · '); if (alerta(g)) s.classList.add('alerta'); n.append(s);
     const c1 = document.createElement('div'); c1.className = 'cifra'; const b1 = document.createElement('b'); b1.textContent = km(g.km); const u1 = document.createElement('span'); u1.textContent = 'KM'; c1.append(b1, u1);
-    const c2 = document.createElement('div'); c2.className = 'cifra'; const b2 = document.createElement('b'); b2.textContent = g.tiempo_s != null ? tiempo(g.tiempo_s) : '–'; const u2 = document.createElement('span'); u2.textContent = g.situacion === 'en_meta' ? 'TIEMPO' : 'EN CARRERA'; c2.append(b2, u2);
+    const c2 = document.createElement('div'); c2.className = 'cifra'; const b2 = document.createElement('b'); b2.textContent = g.tiempo_s != null ? tiempo(g.tiempo_s) : '–'; const u2 = document.createElement('span'); u2.textContent = g.situacion === 'en_meta' || acabada() ? 'TIEMPO' : 'EN CARRERA'; c2.append(b2, u2);
     f.append(n, c1, c2); lista.append(f);
     f.tabIndex = 0; f.setAttribute('role', 'button'); f.setAttribute('aria-pressed', String(elegido === g.cid));
     f.classList.toggle('sel', elegido === g.cid);
@@ -323,7 +327,7 @@ fetch('/api/invitado/yo', { credentials: 'same-origin' }).then(r => r.ok ? r.jso
   const puede = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const instalada = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
-  const b = document.createElement('button'); b.type = 'button'; b.className = 'boton claro';
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'boton claro'; b.id = 'btn-avisos'; b.hidden = acabada();
   const nota = document.createElement('p'); nota.className = 'autor'; nota.hidden = true;
   const marca = 'sigo.' + ID; let activo = false; try { activo = localStorage.getItem(marca) === '1'; } catch (e) { /* da igual */ }
   const pinta = () => { b.textContent = activo ? 'Avisos activados · quitar' : 'Avisarme de salidas y llegadas'; };

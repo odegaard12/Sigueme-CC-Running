@@ -4,6 +4,11 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.4.6 · 7 dic 2026
+
+- Entrar: en el iPhone el campo de la clave ya no pone mayúsculas solas (rompía la clave del dueño; los códigos de invitado valen en mayúsculas o minúsculas). Casilla «Mostrar», texto más corto y, si fallas, la clave queda seleccionada para reescribirla.
+- Carrera con varios corredores ya terminada: sin «Avisarme de salidas y llegadas», «Compartir la carrera» en vez de «el directo», y quien no salió pone «No salió» en vez de «Aún sin salir».
+
 ## v2.4.5 · 7 dic 2026
 
 - Vuelve la opción **Amazfit** al conectar el directo (se había perdido con el panel nuevo): pasos numerados y botón «Copiar enlace de configuración» para pegarlo en la miniapp de Zepp.

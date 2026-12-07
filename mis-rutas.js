@@ -38,6 +38,7 @@ async function api(ruta, opciones = {}) {
 const post = (ruta, cuerpo) => api(ruta, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) });
 
 // ---- entrar / salir
+$('ver-codigo').addEventListener('change', e => { $('codigo').type = e.target.checked ? 'text' : 'password'; });
 $('form-login').addEventListener('submit', async e => {
   e.preventDefault();
   const b = $('entrar'); b.disabled = true; aviso('msg-login', 'Entrando…');
@@ -46,7 +47,7 @@ $('form-login').addEventListener('submit', async e => {
     $('codigo').value = '';
     aviso('msg-login', '');
     await lista();
-  } catch (err) { aviso('msg-login', err.message === 'sesion' ? '' : err.message, 'err'); }
+  } catch (err) { aviso('msg-login', err.message === 'sesion' ? '' : err.message, 'err'); $('codigo').select(); }
   finally { b.disabled = false; }
 });
 $('salir').addEventListener('click', async () => { try { await post('/logout', {}); } catch (e) { /* da igual */ }

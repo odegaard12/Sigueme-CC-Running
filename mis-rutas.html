@@ -91,6 +91,7 @@
   @media (prefers-reduced-motion: reduce) { .entra { animation: none; } .btn { transition: none; } }
 </style>
 <link rel="stylesheet" href="/cartel-panel.css?v=18">
+<style>.ver-clave{display:flex;gap:8px;align-items:center;margin:8px 0 4px;font-size:.95rem;color:var(--suave,#aab)}.ver-clave input{width:20px;height:20px;margin:0}.nota-acceso{margin:18px 0 0;font-size:.85rem;opacity:.7}</style>
 </head>
 <body class="mis">
 <div class="campo-cartel">
@@ -102,15 +103,17 @@
 <main>
   <section class="tarjeta entra" id="vista-login">
     <h2>Entrar</h2>
-    <p class="sub">Entra con el usuario y el código que te dieron. Tu acceso caduca en la fecha que te dijeron: pasada, se borra todo lo tuyo y hay que pedir otro.</p>
+    <p class="sub">Con tu usuario y tu código (o tu clave, si eres el dueño).</p>
     <form id="form-login" autocomplete="on">
       <label for="usuario">Usuario</label>
       <input type="text" id="usuario" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
       <label for="codigo">Código o clave</label>
-      <input type="password" id="codigo" name="password" autocomplete="current-password" autocapitalize="characters" spellcheck="false" required>
+      <input type="password" id="codigo" name="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+      <label class="ver-clave"><input type="checkbox" id="ver-codigo"> Mostrar</label>
       <button class="btn principal" type="submit" id="entrar">Entrar</button>
     </form>
     <div class="msg" id="msg-login" role="status"></div>
+    <p class="nota-acceso">Los accesos de invitado caducan: pasada la fecha, se borra lo suyo y hay que pedir otro.</p>
   </section>
 
   <section id="vista-lista" hidden data-pest="carreras">
@@ -229,7 +232,7 @@
 <script src="/avisos-movil.js?v=2"></script>
 <script src="/directo-movil.js?v=6"></script>
 <script src="/foto-corredor.js?v=1"></script>
-<script src="/mis-rutas.js?v=31"></script>
+<script src="/mis-rutas.js?v=32"></script>
 <script src="/marca-usuario.js?v=12" defer></script>
 </body>
 </html>

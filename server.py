@@ -2431,7 +2431,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if not (es_dueno or inv.comprobar(ROOT, usuario, d.get("codigo", ""))):
                 fallo_de(ip)
                 print(f"[invitado] acceso incorrecto desde {self.ip_cliente()}", flush=True)
-                self._send_json(403, {"error": "usuario o código incorrecto, o el acceso ha caducado"})
+                self._send_json(403, {"error": "Usuario o código incorrecto, o el acceso ha caducado"})
                 return
             acierto_de(ip)
             purgar_invitados()
