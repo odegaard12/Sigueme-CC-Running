@@ -138,7 +138,7 @@ function pintarQR() {
   const id = ultimo && ultimo.gps_id;
   const caja = $('m-qr');
   if (!id || typeof qrcode !== 'function') { caja.textContent = 'Sin identificador: recarga la página.'; return; }
-  const url = tipoMovil === 'android' ? location.origin + '/app.html#id=' + encodeURIComponent(id)
+  const url = (tipoMovil === 'android' || tipoMovil === 'amazfit') ? location.origin + '/app.html#id=' + encodeURIComponent(id)
     : location.origin + '/api/gps?id=' + encodeURIComponent(id) + '&accuracy=highest&interval=10&distance=0&angle=0&heartbeat=0&buffer=true&stop_detection=false';
   const q = qrcode(0, 'M'); q.addData(url); q.make();
   caja.innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
@@ -147,30 +147,32 @@ function pintarQR() {
 function elegirMovil(t) {
   tipoMovil = t;
   $('m-android').setAttribute('aria-pressed', t === 'android'); $('m-iphone').setAttribute('aria-pressed', t === 'iphone');
-  $('m-igps').setAttribute('aria-pressed', t === 'igps');
-  $('m-txt-android').hidden = t !== 'android'; $('m-txt-iphone').hidden = t !== 'iphone'; $('m-txt-igps').hidden = t !== 'igps';
+  $('m-igps').setAttribute('aria-pressed', t === 'igps'); $('m-amazfit').setAttribute('aria-pressed', t === 'amazfit');
+  $('m-txt-android').hidden = t !== 'android'; $('m-txt-iphone').hidden = t !== 'iphone'; $('m-txt-igps').hidden = t !== 'igps'; $('m-txt-amazfit').hidden = t !== 'amazfit';
   const sinQR = t === 'igps'; $('m-qr').hidden = sinQR; $('m-estado').hidden = sinQR; $('m-copiar').hidden = sinQR;
   if (!sinQR) pintarQR();
+  if (t === 'amazfit') { $('m-qr').hidden = true; $('m-copiar').hidden = true; } // Zepp no escanea: se pega el enlace
 }
 // mientras el cuadro está abierto se mira cada 4 s si llega posición: así sales de casa sabiendo que funciona
 let vigilaMovil = 0;
 function abrirMovil() {
   elegirMovil(/iPhone|iPad/.test(navigator.userAgent) ? 'iphone' : 'android'); $('dlg-movil').showModal();
   const antes = (ultimo && ultimo.live && ultimo.live.gps_t) || 0, e = $('m-estado');
-  e.className = 'aviso'; e.textContent = 'Esperando la primera posición de tu móvil… Con la app abierta (o Traccar activado) llega en unos segundos.';
+  e.className = 'aviso'; e.textContent = 'Esperando la primera posición… Llega en unos segundos cuando empieces en el móvil o el reloj.';
   clearInterval(vigilaMovil);
   vigilaMovil = setInterval(async () => {
     if (!$('dlg-movil').open) { clearInterval(vigilaMovil); return; }
     try {
       const d = await api({ action: 'gps_info' }); ultimo = d;
       const t = d.live && d.live.gps_t;
-      if (t && t > antes) { e.className = 'ok2'; e.textContent = '✓ Recibido: tu móvil ya está mandando su posición.'; clearInterval(vigilaMovil); }
+      if (t && t > antes) { e.className = 'ok2'; e.textContent = '✓ Recibido: ya está llegando tu posición.'; clearInterval(vigilaMovil); }
     } catch (x) { /* sin red: lo intenta otra vez */ }
   }, 4000);
 }
 $('m-android').onclick = () => elegirMovil('android');
 $('m-iphone').onclick = () => elegirMovil('iphone');
 $('m-igps').onclick = () => elegirMovil('igps');
+$('m-amazfit').onclick = () => elegirMovil('amazfit');
 // el ciclocomputador iGPSPORT: se pega su enlace de seguimiento y la web lo consulta cada 15 s (como en el panel antiguo)
 $('m-igps-ok').onclick = e => ocupado(e.currentTarget, async () => {
   const url = $('m-igps-url').value.trim();
@@ -179,6 +181,7 @@ $('m-igps-ok').onclick = e => ocupado(e.currentTarget, async () => {
   toast('Seguimiento de iGPSPORT en marcha'); $('dlg-movil').close(); $('m-igps-url').value = ''; cargar();
 });
 $('m-cerrar').onclick = () => { $('dlg-movil').close(); cargar(); };
+$('m-amazfit-copiar').onclick = () => $('m-copiar').click();
 $('m-copiar').onclick = async () => { try { await navigator.clipboard.writeText($('m-qr').dataset.url || ''); toast('Enlace copiado'); } catch (e) { toast('No se pudo copiar', true); } };
 
 // ---------- CARRERA: datos, ruta y avituallamientos, con un solo «Guardar» ----------

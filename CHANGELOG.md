@@ -4,6 +4,11 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.4.5 · 7 dic 2026
+
+- Vuelve la opción **Amazfit** al conectar el directo (se había perdido con el panel nuevo): pasos numerados y botón «Copiar enlace de configuración» para pegarlo en la miniapp de Zepp.
+- Las cuatro opciones (Android, iPhone, iGPSPORT, Amazfit) explican la configuración paso a paso y terminan con el «Recibido ✓».
+
 ## v2.4.4 · 2026-12-06
 - En el móvil, la fila de cada invitado en «Mis rutas» ya no se sale de la pantalla («Quitar» cortado): los botones pasan a una segunda línea.
 - Revisión automática de textos fuera de su recuadro en todas las páginas, en PC y en dos tamaños de móvil, como dueño, invitado y sin sesión: sin ningún caso más.
