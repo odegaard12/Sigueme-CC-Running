@@ -4,6 +4,11 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.4.9 · 7 dic 2026
+
+- Mi panel (el del dueño) con la misma cabecera que el resto de la web: marca a la izquierda, menú centrado y «Cerrar sesión» como botón visible, con los mismos márgenes.
+- Relojes y pulseras: la caja de búsqueda ya no se estira a todo el ancho en el ordenador.
+
 ## v2.4.8 · 7 dic 2026
 
 - Cabecera igual en todas las páginas del ordenador: «Sígueme CC» a la izquierda, el menú (En directo, Inicio, Carreras, Rutas y relojes) siempre en el mismo sitio del centro y, a la derecha, **Entrar** como botón visible (antes era un texto gris pequeño; en la página de la carrera ni aparecía). Con sesión pone «Mi panel» o tu usuario.

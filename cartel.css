@@ -365,3 +365,6 @@ body.portada .item-gpx .mini-gpx { padding: 0 16px 14px; margin-top: auto; }
 
 /* (v2.4.2) aire entre la línea de arriba y el título gigante: la tilde de la Ñ la rozaba */
 .hero-nuevo .hero-titulo { margin-top: 14px; line-height: 1.04; }
+
+/* (v2.4.9) la búsqueda de reloj no se estira a todo el ancho del ordenador */
+.busca, .busca-resultado { max-width: 640px; }
