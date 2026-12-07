@@ -112,5 +112,12 @@ aw.enviar = enviar_original
 quedan = [s['endpoint'] for s in aw._leer(raiz8, dm.SEGUIDORES, {}).get(c8['id'], [])]
 ok(quedan == [SUB2['endpoint']], f'quien se apunta mientras se mandan los avisos no se pierde (quedan {len(quedan)})')
 
+# el aviso de un avituallamiento sin nombre propio no repite la palabra («AVITUALLAMIENTO en 300 m · Avituallamiento»)
+import plan_avisos as pa
+perfil = [{'d': i * 0.25, 'ele': 10.0} for i in range(50)]
+pl = pa.calcular(perfil, [{'name': 'Avituallamiento', 'km': 5.0}, {'name': 'Escaño', 'km': 8.0}])
+tx = [a['texto'] for a in pl['avisos'] if a['tipo'] == 'avituallamiento']
+ok(tx == ['AVITUALLAMIENTO {dist}', 'AVITUALLAMIENTO {dist} · Escaño'], f'avisos de avituallamiento sin nombre repetido ({tx})')
+
 print('\nTODO BIEN' if not malos else f'\nFALLOS: {len(malos)}')
 sys.exit(1 if malos else 0)

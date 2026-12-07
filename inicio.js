@@ -100,6 +100,21 @@ async function json(url) { try { const r = await fetch(url); return r.ok ? await
   linea.textContent = datos && datos.en_marcha ? 'Mira dónde va, su km y a qué hora llega.'
     : ultima ? 'Terminada en ' + (tiempo(ultima.tiempo_s) || '—') + '. Mírala entera en un minuto, con el mapa y el perfil.'
     : estado ? 'El día de la carrera verás aquí su posición, su km y a qué hora llega.' : 'Todavía no hay carreras.';
+  // cuenta atrás hasta la salida (hora de la web: la del que mira; vale para saber cuánto falta, no al segundo)
+  const salida = datos && !datos.en_marcha && datos.proxima && datos.proxima.fecha && datos.proxima.hora_salida
+    ? new Date(datos.proxima.fecha + 'T' + datos.proxima.hora_salida + ':00') : null;
+  if (salida && !isNaN(salida)) {
+    const cuenta = $('hero-cuenta');
+    const pinta = () => {
+      const m = Math.floor((salida - Date.now()) / 60000);
+      if (m <= 0) { cuenta.hidden = true; return; }
+      const d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60), mi = m % 60;
+      cuenta.textContent = 'Faltan ' + (d ? d + (d === 1 ? ' día' : ' días') + (h ? ' y ' + h + ' h' : '')
+        : h ? h + ' h' + (mi ? ' ' + mi + ' min' : '') : mi + ' min');
+      cuenta.hidden = false;
+    };
+    pinta(); setInterval(pinta, 30000);
+  }
   cifras = cifras.filter(c => c[0]);
   if (cifras.length) { $('hero-cifras').append(...cifras.map(c => cifra(...c))); $('hero-cifras').hidden = false; }
   if (puntos && puntos.length > 1) { $('hero-traza').append(traza(puntos)); $('hero-traza').hidden = false; }

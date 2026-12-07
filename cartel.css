@@ -368,3 +368,6 @@ body.portada .item-gpx .mini-gpx { padding: 0 16px 14px; margin-top: auto; }
 
 /* (v2.4.9) la búsqueda de reloj no se estira a todo el ancho del ordenador */
 .busca, .busca-resultado { max-width: 640px; }
+
+/* (v2.4.10) cuenta atrás de la próxima carrera en la portada */
+.hero-cuenta { margin: 0 0 18px; font: 400 clamp(1.8rem, 4vw, 2.6rem)/1.05 var(--display); text-transform: uppercase; color: var(--acento); }

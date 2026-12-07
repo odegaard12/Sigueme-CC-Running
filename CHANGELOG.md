@@ -4,6 +4,11 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.4.10 · 7 dic 2026
+
+- Los avisos de avituallamiento ya no repiten la palabra (antes «AVITUALLAMIENTO km 5 · Avituallamiento»); se añade el nombre solo si aporta algo.
+- Inicio: cuenta atrás hasta la salida de la próxima carrera («Faltan 5 días y 20 h») en la tarjeta principal.
+
 ## v2.4.9 · 7 dic 2026
 
 - Mi panel (el del dueño) con la misma cabecera que el resto de la web: marca a la izquierda, menú centrado y «Cerrar sesión» como botón visible, con los mismos márgenes.

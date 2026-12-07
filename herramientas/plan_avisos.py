@@ -158,7 +158,7 @@ def calcular(perfil, avitus=(), oficial=None, antes=0.3, cada=None):
             poner(s["fin"], "cima", f"CIMA · bajada {km_txt(s['bajada_km'])} · -{s['bajada_m']}m · quedan +{round(dplus_desde(s['fin']))}m",
                   s["fin"] + 0.3, 2)
     for av in avitus:
-        poner(max(0, av["km"] - antes), "avituallamiento", f"AVITUALLAMIENTO {{dist}} · {av['name']}", av["km"] + 0.2, 1, av["km"])
+        poner(max(0, av["km"] - antes), "avituallamiento", f"AVITUALLAMIENTO {{dist}}" + ("" if av["name"].strip().lower() in ("avituallamiento", "avituallamiento aprox.") else f" · {av['name']}"), av["km"] + 0.2, 1, av["km"])
     k = cada
     while k < total - 1.5:
         poner(k, "resumen", f"KM {k:.0f} · faltan {km_txt(total - k)} · +{round(dplus_desde(k))}m", k + 0.8, 3)
