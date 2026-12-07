@@ -4,6 +4,11 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.4.7 · 7 dic 2026
+
+- Cabecera de la página de la carrera: la campana, compartir y el perfil son del mismo tamaño y están alineados; en el móvil sale «Sígueme CC» a la izquierda como en el resto de páginas y el perfil queda en círculo solo con la foto (en el ordenador, con «Mi ficha»).
+- README: cómo conectar el móvil, iPhone, iGPSPORT y Amazfit desde «Conectar el móvil».
+
 ## v2.4.6 · 7 dic 2026
 
 - Entrar: en el iPhone el campo de la clave ya no pone mayúsculas solas (rompía la clave del dueño; los códigos de invitado valen en mayúsculas o minúsculas). Casilla «Mostrar», texto más corto y, si fallas, la clave queda seleccionada para reescribirla.

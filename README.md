@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <img alt="versión" src="https://img.shields.io/badge/versión-v2.4.6-1f8a4c">
+  <img alt="versión" src="https://img.shields.io/badge/versión-v2.4.7-1f8a4c">
   <img alt="Python" src="https://img.shields.io/badge/servidor-Python%203%20·%20stdlib-3776ab">
   <img alt="MapLibre" src="https://img.shields.io/badge/mapa-MapLibre%204.7-396cb2">
   <img alt="Zepp OS" src="https://img.shields.io/badge/reloj-Zepp%20OS%203-ff6a00">
@@ -196,8 +196,10 @@ callan; el **pulso** del reloj manda sobre el de iGPSPORT.
    hora antes. Baja el plan al día y pone la carrera en marcha en la web; hasta
    la hora oficial la web dice «En la salida», el crono no corre y no hay
    avisos. Guarda el móvil: sigue solo con la pantalla apagada.
-2. Sin la app (Traccar, reloj o iGPSPORT): en Mi panel, la carrera → **Más** →
-   «Empezar a seguir ahora» y arranca Traccar o el reloj antes de salir.
+2. Sin la app (iPhone con Traccar, reloj Amazfit o ciclocomputador iGPSPORT): en
+   Mi panel, la carrera → **Conectar el móvil**, elige Android, iPhone,
+   iGPSPORT o Amazfit y sigue los pasos; el cuadro avisa con «Recibido ✓» cuando
+   llega la primera posición. Después arranca Traccar o el reloj antes de salir.
 3. Comparte el enlace con el botón de la cabecera de la web: en WhatsApp sale
    con su vista previa (con tu dominio; la imagen es `og.jpg`, cámbiala por la tuya).
    Con la carrera preparada para hoy, la portada ya es esa carrera.
