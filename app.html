@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#0e1110">
 <title>La app · {{SITIO}}</title>
 <link rel="icon" type="image/png" href="favicon.png?v=4">
-<link rel="stylesheet" href="/cartel.css?v=36">
+<link rel="stylesheet" href="/cartel.css?v=37">
 </head>
 <body class="cartel">
 <div class="campo">
@@ -17,6 +17,7 @@
   <div class="bajo"><p>Sigue tu carrera con el GPS del móvil, aunque no haya cobertura, y lleva los avisos a tu pulsera.</p></div>
 </div>
 <main class="app">
+<div class="app-ppal">
   <p id="sin-id" hidden>Este enlace no trae identificador: escanea el código QR del panel.</p>
   <p id="sin-android" hidden>La app es para Android. En un iPhone usa <b>Traccar Client</b> con la dirección de abajo y este identificador: <code id="ident"></code></p>
   <div id="con-id" hidden>
@@ -30,12 +31,16 @@
     <li>Vuelve a <b>esta misma página</b> (no hace falta escanear otra vez) y pulsa <b>Abrir en la app</b>.</li>
     <li>En la app, sigue el <b>siguiente paso</b> que te enseña arriba y, en <b>Comprobaciones</b>, toca lo que no esté en verde.</li>
   </ol>
+</div>
+<div class="app-lado">
+  <h2 class="titulo">Reloj, iPhone y a mano</h2>
   <p><b>Para el reloj:</b> los avisos llegan a través de la app de tu reloj (Mi Fitness, Huawei Health, Zepp, Garmin Connect,
     COROS…): actívale las notificaciones de «Sígueme CC». Qué hace cada modelo, en <a href="/pulseras">Relojes y pulseras</a>.</p>
   <p><b>iPhone:</b> no hay app; usa <b>Traccar Client</b> (se configura de un toque en «Mis carreras» o con el QR del panel) y, para los avisos de subidas, instala esta web en la pantalla de inicio y actívalos allí.</p>
   <p>Configurar a mano: dirección <code id="dir"></code> y el identificador del panel.</p>
+</div>
 </main>
 <script src="app-enlace.js"></script>
-<script src="/marca-usuario.js?v=13" defer></script>
+<script src="/marca-usuario.js?v=14" defer></script>
 </body>
 </html>

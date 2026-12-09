@@ -76,6 +76,7 @@ window.marcaUsuario();
     const x = document.createElement('button'); x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', 'Cerrar');
     x.style.cssText = 'border:0;background:none;color:#9aa596;font:400 1.6rem/1 system-ui;padding:0 4px'; x.onclick = cerrar; aviso.append(x);
     document.body.append(aviso);
+    setTimeout(cerrar, 10000); // si no lo tocan, se va solo: no tapa el mapa
   };
   if (ios) setTimeout(() => poner('Ponla en tu iPhone: toca Compartir y «Añadir a pantalla de inicio».'), 4000);
   else window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); poner('Ponla en tu móvil para seguir la carrera con un toque.', () => { e.prompt(); cerrar(); }); });

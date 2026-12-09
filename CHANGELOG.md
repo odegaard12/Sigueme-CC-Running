@@ -4,6 +4,11 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.4.11 · 9 dic 2026
+
+- «La app» en PC: dos columnas (descargar e instalar / reloj, iPhone y a mano) en vez de media pantalla vacía.
+- El aviso «Ponla en tu iPhone…» se quita solo a los 10 segundos y ya no tapa el mapa.
+
 ## v2.4.10 · 7 dic 2026
 
 - Los avisos de avituallamiento ya no repiten la palabra (antes «AVITUALLAMIENTO km 5 · Avituallamiento»); se añade el nombre solo si aporta algo.
