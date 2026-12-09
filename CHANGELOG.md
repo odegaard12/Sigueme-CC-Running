@@ -4,6 +4,10 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.4.12 Â· 9 dic 2026
+
+- Volta Ã¡ RÃ­a: el perfil de altura estaba unos 25 m por encima del terreno (27â€“70 m en una ruta de costa). Rehecho con un modelo de terreno de 30 m: 0â€“40 m, +175 m / âˆ’172 m, y el plan de avisos recalculado.
+
 ## v2.4.11 · 9 dic 2026
 
 - «La app» en PC: dos columnas (descargar e instalar / reloj, iPhone y a mano) en vez de media pantalla vacía.
