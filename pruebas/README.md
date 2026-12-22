@@ -12,6 +12,7 @@ ejemplo del repo y un GPX inventado. No tocan nada fuera de esa carpeta.
 | `ensayo.py` | Una carrera entera: preparar, EMPEZAR desde la app, corte de cobertura, meta sola, Finalizar, FIT, archivar. |
 | `carga.py [N]` | N espectadores pidiendo el directo cada segundo mientras llegan posiciones. |
 | `rendimiento.py` | La web en un móvil lento (4G floja, CPU ×4): tiempos y errores de consola. Necesita Playwright. |
+| `panel_movil.py` | El panel desde un Android y un iPhone: conectar ese mismo móvil, «Mis rutas» sin huecos y los títulos. Necesita Playwright. |
 
 ```bash
 python pruebas/servidor.py

@@ -61,6 +61,9 @@ class PlanTest {
         assertEquals(true, p.antesDeSalir(diez - 15 * 60_000))        // 09:45: esperando en la salida
         assertEquals(false, p.antesDeSalir(diez + 1))                 // ya salió
         assertEquals(false, p.antesDeSalir(diez - 3 * 86400_000L))    // tres días antes: una prueba, sin esperar
+        assertEquals(false, p.yaPaso(diez + 12 * 3600_000L))          // el mismo día, corriendo
+        assertEquals(true, p.yaPaso(diez + 2 * 86400_000L))           // dos días después: ese plan ya no vale
+        assertEquals(false, Plan("""{"ruta": []}""").yaPaso(diez))    // sin fecha no se sabe
     }
 
     @Test fun formatoParaLaPulsera() {

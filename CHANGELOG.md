@@ -4,6 +4,23 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.6.0 · 22 dic 2026
+
+**App Android**
+
+- Sin configurar, la pantalla enseña solo el paso que toca, con un botón que abre la cámara para escanear el código.
+- Quien no lleva pulsera lo dice con «No uso pulsera» y llega a «Todo listo»; antes se quedaba en el paso 6 de 7.
+- Con el plan de una carrera ya pasada, avisa de que falta el de la siguiente en vez de decir «Ya puedes salir».
+- Antes de la carrera sale el día y la hora de salida, y al llegar, «En meta» y a qué hora se para sola.
+- El consejo de batería es el de la marca del móvil, no el de Samsung para todos.
+
+**Panel**
+
+- «Conectar el móvil», abierto en ese mismo móvil, tiene un botón que lo conecta: no se puede escanear la propia pantalla. Vale para Android y para iPhone.
+- «Mis rutas» ya no deja un hueco vacío antes de «Invitados».
+- El botón de compartir se llama igual en todas partes, y el que copia los datos del móvil ya no se confunde con el del directo.
+- Los invitados ven el título de la pestaña en la que están.
+
 ## v2.5.0 · 22 dic 2026
 
 **Datos**

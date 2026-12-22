@@ -63,6 +63,9 @@ class Plan(json: String) {
      *  día (una prueba) no espera. */
     fun antesDeSalir(ahora: Long): Boolean = salida != null && ahora < salida && salida - ahora < 12 * 3600_000L
 
+    /** ¿Es el plan de una carrera de otro día, ya corrida? La app decía «Ya puedes salir» con la del mes pasado. */
+    fun yaPaso(ahora: Long): Boolean = salida != null && ahora > salida + 24 * 3600_000L
+
     /** Km de ruta del punto, siempre hacia delante (salida y meta suelen estar
      *  juntas: buscar en toda la ruta saltaría a la meta en la salida). null si
      *  está a más de 150 m de la ruta.

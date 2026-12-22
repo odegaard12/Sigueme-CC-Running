@@ -142,20 +142,21 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(-
   <h2 id="dlg-t">Conectar el móvil</h2>
   <p class="paso">¿Con qué vas a correr?</p>
   <div class="selector"><button type="button" id="m-android" aria-pressed="true">Android</button><button type="button" id="m-iphone" aria-pressed="false">iPhone</button><button type="button" id="m-igps" aria-pressed="false">iGPSPORT</button><button type="button" id="m-amazfit" aria-pressed="false">Amazfit</button></div>
-  <div id="m-txt-android"><ol class="pasos"><li>Instala la app <b>Sígueme CC</b> en el móvil.</li><li>Escanea este código con la cámara: la app queda conectada.</li><li>Ábrela y pulsa <b>Empezar</b>: aquí verás «Recibido ✓».</li></ol></div>
-  <div id="m-txt-iphone" hidden><ol class="pasos"><li>Instala <b>Traccar Client</b> (gratis, App Store).</li><li>Ábrela, toca el icono del código QR y escanea este código.</li><li>Activa el seguimiento: aquí verás «Recibido ✓».</li></ol></div>
+  <div id="m-txt-android"><ol class="pasos"><li>Escanea el código con la cámara del móvil. ¿Es este mismo? Pulsa <b>Conectar este móvil</b>.</li><li>En la página que sale, descarga la app si no la tienes y pulsa <b>Abrir en la app</b>.</li><li>Sigue los pasos de la app hasta «Todo listo» y pulsa <b>Empezar seguimiento</b>: aquí verás «Recibido ✓».</li></ol></div>
+  <div id="m-txt-iphone" hidden><ol class="pasos"><li>Instala <b>Traccar Client</b> (gratis, App Store).</li><li>Ábrela, toca el icono del código QR y escanea este código. ¿Es este mismo iPhone? Pulsa <b>Conectar este móvil</b>.</li><li>Activa el seguimiento: aquí verás «Recibido ✓».</li></ol></div>
   <div id="m-txt-igps" hidden><ol class="pasos"><li>En la app de iGPSPORT, comparte el <b>seguimiento en directo</b> de tu ruta.</li><li>Pega aquí el enlace que te da y pulsa «Empezar».</li></ol><p class="paso">Sale en la web con tu pulso, cadencia y distancia.</p>
     <label for="m-igps-url">Enlace de iGPSPORT</label><input id="m-igps-url" inputmode="url" placeholder="https://…" autocomplete="off">
     <button class="btn p" type="button" id="m-igps-ok" style="margin-top:12px;width:100%">Empezar con este enlace</button></div>
   <div id="m-txt-amazfit" hidden><ol class="pasos"><li>Reloj con Zepp OS 3 o superior y la miniapp <b>Sígueme CC</b> instalada.</li><li>Pulsa «Copiar enlace de configuración».</li><li>En el móvil: app <b>Zepp</b> → Sígueme CC → Ajustes → pégalo en «Dirección del servidor» (rellena también el identificador).</li><li>En el reloj abre Sígueme CC y pulsa <b>Empezar</b>: aquí verás «Recibido ✓».</li></ol>
     <button class="btn p" type="button" id="m-amazfit-copiar" style="width:100%;margin-bottom:12px">Copiar enlace de configuración</button></div>
+  <a class="btn p" id="m-aqui" hidden style="width:100%;margin-bottom:12px">Conectar este móvil</a>
   <div class="qr" id="m-qr" aria-label="Código QR para conectar el móvil"></div>
   <p class="aviso" id="m-estado" role="status" style="margin:0">Esperando la primera posición…</p>
-  <div class="pie" style="margin-top:8px"><button class="enlace" id="m-copiar" type="button">Copiar el enlace</button><button class="btn p" id="m-cerrar" type="button">Hecho</button></div>
+  <div class="pie" style="margin-top:8px"><button class="enlace" id="m-copiar" type="button">Copiar enlace de configuración</button><button class="btn p" id="m-cerrar" type="button">Hecho</button></div>
 </dialog>
 <input type="file" id="gpx" accept=".gpx,application/gpx+xml" hidden>
 <div id="toast" role="status" hidden></div>
 <script src="/lib/qrcode-generator-1.4.4.js"></script>
 <script src="/marca-usuario.js?v=15" defer></script>
-<script src="/hoy.js?v=13"></script>
+<script src="/hoy.js?v=14"></script>
 </body></html>

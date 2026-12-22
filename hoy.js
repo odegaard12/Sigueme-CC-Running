@@ -133,7 +133,7 @@ function pintarHoy(d) {
       (falta.length ? '<div class="caja">' + falta.map(([t, s, b], i) => `<div class="falta"><span class="ico">!</span><div><b>${t}</b><span>${s}</span></div><button class="btn p" type="button" data-a="${i}">${b}</button></div>`).join('') + '</div>' : '') +
       (listo.length ? `<div class="caja listo"><i>✓</i>Listo: ${listo.join(', ')}</div>` : '') +
       `<div class="dos">${mapa(null)}<div class="caja"><h2>Compartir</h2><p class="sub" style="margin-bottom:14px">Mándales este enlace para que te sigan en directo.</p>
-        <button class="btn s" type="button" data-a="${falta.length}">Copiar el enlace</button><br>
+        <button class="btn s" type="button" data-a="${falta.length}">Compartir el directo</button><br>
         <button class="enlace" type="button" data-a="${falta.length + 1}">Conectar otro móvil</button></div></div>`;
     acciones = falta.map(x => x[3]).concat([compartir, () => abrirMovil()]);
   }
@@ -158,6 +158,10 @@ function pintarQR() {
   const q = qrcode(0, 'M'); q.addData(url); q.make();
   caja.innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
   caja.dataset.url = url;
+  // un móvil no puede escanear su propia pantalla: en él, un botón que abre lo mismo que el código
+  const ua = navigator.userAgent, aqui = $('m-aqui');
+  aqui.hidden = !(tipoMovil === 'android' && /Android/i.test(ua)) && !(tipoMovil === 'iphone' && /iPhone|iPad/.test(ua));
+  aqui.href = tipoMovil === 'iphone' ? 'org.traccar.client://config?url=' + encodeURIComponent(location.origin + '/api/gps') + url.slice(url.indexOf('?')).replace('?', '&') : url;
 }
 function elegirMovil(t) {
   tipoMovil = t;
@@ -165,6 +169,7 @@ function elegirMovil(t) {
   $('m-igps').setAttribute('aria-pressed', t === 'igps'); $('m-amazfit').setAttribute('aria-pressed', t === 'amazfit');
   $('m-txt-android').hidden = t !== 'android'; $('m-txt-iphone').hidden = t !== 'iphone'; $('m-txt-igps').hidden = t !== 'igps'; $('m-txt-amazfit').hidden = t !== 'amazfit';
   const sinQR = t === 'igps'; $('m-qr').hidden = sinQR; $('m-estado').hidden = sinQR; $('m-copiar').hidden = sinQR;
+  $('m-aqui').hidden = true;
   if (!sinQR) pintarQR();
   if (t === 'amazfit') { $('m-qr').hidden = true; $('m-copiar').hidden = true; } // Zepp no escanea: se pega el enlace
 }
@@ -246,7 +251,7 @@ function pintarCarrera() {
       <div><label for="c-hora">Hora de salida</label><input id="c-hora" type="time" value="${esc(c.hora_salida || '')}"></div>
       <div><label for="c-corredor">Tu nombre en el directo</label><input id="c-corredor" value="${esc((c.corredor || {}).nombre || '')}"></div></div>
       <div class="marcas"><span class="${c.fecha && c.hora_salida ? 'ok' : ''}">${c.fecha && c.hora_salida ? '✓' : '·'} Día y hora</span><span class="${movilOk ? 'ok' : ''}">${movilOk ? '✓' : '·'} Móvil conectado</span><span class="${ruta ? 'ok' : ''}">${ruta ? '✓' : '·'} Ruta</span></div>
-      <div class="botones"><button class="btn p" type="button" id="c-movil">${movilOk ? 'Volver a conectar el móvil' : 'Conectar el móvil'}</button><button class="btn s" type="button" id="c-compartir">Compartir el enlace</button></div></div>
+      <div class="botones"><button class="btn p" type="button" id="c-movil">${movilOk ? 'Conectar otro móvil' : 'Conectar el móvil'}</button><button class="btn s" type="button" id="c-compartir">Compartir el directo</button></div></div>
     <div class="caja"><h2>Datos</h2><div class="campos" style="grid-template-columns:2fr 1.3fr">
       <div><label for="c-nombre">Nombre</label><input id="c-nombre" value="${esc(c.nombre || '')}"></div>
       <div><label for="c-lugar">Lugar</label><input id="c-lugar" value="${esc(c.lugar || '')}"></div></div></div>

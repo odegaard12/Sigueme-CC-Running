@@ -105,6 +105,11 @@ class MainActivity : Activity() {
     private lateinit var guiaTitulo: TextView
     private lateinit var guiaTexto: TextView
     private lateinit var guiaBoton: TextView
+    private lateinit var guiaOtro: TextView
+    private lateinit var estadoCard: View
+    private lateinit var secundarios: View
+    private lateinit var comprobaciones: View
+    private lateinit var ayuda: View
     private lateinit var pastilla: TextView
     private lateinit var kmTxt: TextView
     private lateinit var deTxt: TextView
@@ -145,10 +150,13 @@ class MainActivity : Activity() {
         guiaBoton = boton("", true, 56) {}
         guiaCard.addView(guiaPaso); guiaCard.addView(guiaTitulo); guiaCard.addView(guiaTexto)
         guiaCard.addView(guiaBoton, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 16.px() })
+        guiaOtro = texto(16f, verdeC).apply { typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; minimumHeight = 48.px(); pulsable(this) }
+        guiaCard.addView(guiaOtro, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 6.px() })
         caja.addView(guiaCard)
 
         // tarjeta de estado
         val estado = tarjeta()
+        estadoCard = estado
         pastilla = TextView(this).apply {
             textSize = 14f; typeface = Typeface.DEFAULT_BOLD
             setPadding(10.px(), 4.px(), 10.px(), 4.px())
@@ -180,6 +188,7 @@ class MainActivity : Activity() {
         fila.addView(boton("Probar aviso", false, 52) { probarAviso() }, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = 6.px() })
         fila.addView(boton("Actualizar plan", false, 52) { bajarPlan() }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = 6.px() })
         caja.addView(fila, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 12.px() })
+        secundarios = fila
 
         // todas las comprobaciones
         val prep = tarjeta()
@@ -187,6 +196,7 @@ class MainActivity : Activity() {
         lista = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         prep.addView(lista)
         caja.addView(prep)
+        comprobaciones = prep
 
         // cómo funciona, en tres líneas
         val como = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(4.px(), 20.px(), 4.px(), 0) }
@@ -198,16 +208,17 @@ class MainActivity : Activity() {
                 "•  lanza cada aviso como una notificación (Mi Fitness, Zepp o Huawei Health la repiten en la pulsera),\n" +
                 "•  guarda tu posición y la manda a la web cuando vuelve la cobertura."
         })
-        como.addView(texto(15f, apagadoC).apply {
-            setLineSpacing(0f, 1.2f); setPadding(0, 12.px(), 0, 0)
-            text = "En Samsung: Ajustes → Batería → Límites de uso en segundo plano → «Apps que nunca se suspenden» → añade Sígueme CC."
-        })
-        caja.addView(como)
-        caja.addView(texto(15f, verdeC).apply {
-            text = "Configurar a mano"; typeface = Typeface.DEFAULT_BOLD
-            setPadding(4.px(), 18.px(), 4.px(), 8.px()); setOnClickListener { aMano() }
+        // lo de la marca de ESTE móvil (antes, el consejo de Samsung salía en todos)
+        consejoMovil().trim().takeIf { it.isNotEmpty() }?.let { como.addView(texto(15f, apagadoC).apply {
+            setLineSpacing(0f, 1.2f); setPadding(0, 12.px(), 0, 0); text = it
+        }) }
+        como.addView(texto(15f, verdeC).apply {
+            text = "Configurar a mano"; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER_VERTICAL; minimumHeight = 48.px()
+            setPadding(0, 8.px(), 0, 0); setOnClickListener { aMano() }
             pulsable(this)
         })
+        ayuda = como
+        caja.addView(como)
         caja.addView(texto(13f, apagadoC).apply {
             text = "Versión " + (try { packageManager.getPackageInfo(packageName, 0).versionName } catch (e: Exception) { null } ?: "")
             setPadding(4.px(), 8.px(), 4.px(), 0)
@@ -384,24 +395,28 @@ class MainActivity : Activity() {
         val pb = pulsera()
         val lee = pb?.let { leeNotificaciones(it.first) }
         val subidas = plan?.subidas?.size ?: 0
-        val conAvisos = plan != null && plan.avisos.isNotEmpty()
+        val pasada = plan != null && plan.yaPaso(System.currentTimeMillis())
+        val conAvisos = plan != null && plan.avisos.isNotEmpty() && !pasada
         val avisosOn = avisosActivados()
         val pruebaOk = prefs.getBoolean("prueba_ok", false)
-        return listOf(
+        val sinPulsera = prefs.getBoolean("sin_pulsera", false)
+        val base = listOf(
             Paso(url != null,
                 if (url != null) "Servidor: ${Uri.parse(url).host}" else "Sin conectar con el servidor",
                 "Conecta la app con tu servidor",
-                "En el panel pulsa «Conectar el móvil» y escanea el código con la cámara del móvil y pulsa «Abrir en la app». También puedes escribir la dirección a mano.",
-                "Escribir la dirección a mano") { aMano() },
+                "En la web, pulsa «Conectar el móvil». Escanea el código con la cámara y pulsa «Abrir en la app».",
+                "Abrir la cámara") { abrir(Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)) },
             Paso(conAvisos,
                 when {
                     conAvisos -> "Plan: ${plan!!.avisos.size} avisos, $subidas " + (if (subidas == 1) "subida" else "subidas") +
                         " · guardado " + hace(File(filesDir, "plan.json").lastModified())
+                    pasada -> "«${plan!!.nombre}» ya pasó: falta el plan de la siguiente"
                     plan != null -> "Plan sin avisos: falta la ruta en el panel"
                     else -> "Falta bajar el plan"
                 },
-                "Baja el plan de la carrera",
-                if (plan != null) "El plan no tiene avisos: sube la ruta en el panel (Mis carreras) y vuelve a bajarlo."
+                if (pasada) "Prepara la siguiente carrera" else "Baja el plan de la carrera",
+                if (pasada) "«${plan!!.nombre}» ya pasó. Pon en el panel la ruta, el día y la hora de la próxima y baja su plan."
+                else if (plan != null) "El plan no tiene avisos: sube la ruta en el panel (Mis carreras) y vuelve a bajarlo."
                 else "Trae la ruta y los avisos al móvil, para que funcionen sin cobertura.",
                 "Bajar el plan") { bajarPlan() },
             Paso(tiene(Manifest.permission.ACCESS_FINE_LOCATION) && gpsEncendido(),
@@ -419,7 +434,13 @@ class MainActivity : Activity() {
             Paso(pm.isIgnoringBatteryOptimizations(packageName), "Sin ahorro de batería",
                 "Quita el ahorro de batería a la app",
                 "Con la pantalla apagada, Android duerme las apps para ahorrar. Si duerme esta, se pierden km y avisos.",
-                "Quitar el ahorro") { sinAhorro() },
+                "Quitar el ahorro") { sinAhorro() })
+        // quien no lleva pulsera se quedaba para siempre en el paso 6, sin llegar a «Todo listo»
+        if (sinPulsera) return base + Paso(true, "Sin pulsera: los avisos suenan en el móvil", "", "", "") {
+            mostrar("¿Vas a usar pulsera o reloj?", "Los avisos le llegan a través de su app: Mi Fitness, Zepp o Huawei Health.",
+                Boton("Sí, configurarla") { prefs.edit().putBoolean("sin_pulsera", false).apply(); pintar() }, Boton("No") {})
+        }
+        return base + listOf(
             Paso(pb != null && lee != false,
                 when {
                     pb == null -> "Falta la app de la pulsera (Mi Fitness, Zepp o Huawei Health)"
@@ -448,7 +469,11 @@ class MainActivity : Activity() {
         val activo = Seguimiento.corriendo
         val pasos = pasos(plan, url)
         val siguiente = pasos.firstOrNull { !it.ok }
-        fijar(carreraTxt, plan?.nombre ?: "Sin carrera: conecta la app con el panel")
+        fijar(carreraTxt, plan?.nombre ?: "Sin carrera todavía")
+        // sin conectar ni plan, solo el paso que toca: el km a cero y «Empezar» no servían de nada
+        val nueva = !activo && url == null && plan == null
+        for (v in listOf(estadoCard, botonGrande, secundarios, comprobaciones)) v.visibility = if (nueva) View.GONE else View.VISIBLE
+        ayuda.visibility = if (activo) View.GONE else View.VISIBLE
 
         // la guía: el siguiente paso, o «Todo listo»; no se enseña mientras se sigue la carrera
         guiaCard.visibility = if (activo) View.GONE else View.VISIBLE
@@ -457,14 +482,20 @@ class MainActivity : Activity() {
             fijar(guiaTitulo, siguiente.titulo); fijar(guiaTexto, siguiente.texto); fijar(guiaBoton, siguiente.boton)
             guiaBoton.visibility = View.VISIBLE
             guiaBoton.setOnClickListener { siguiente.accion() }
+            // los dos últimos pasos son los de la pulsera
+            val dePulsera = pasos.indexOf(siguiente) >= 5
+            guiaOtro.visibility = if (url == null || dePulsera) View.VISIBLE else View.GONE
+            fijar(guiaOtro, if (dePulsera) "No uso pulsera" else "Escribir la dirección a mano")
+            guiaOtro.setOnClickListener { if (dePulsera) { prefs.edit().putBoolean("sin_pulsera", true).apply(); pintar() } else aMano() }
         } else {
             fijar(guiaPaso, "Todo listo")
             fijar(guiaTitulo, "Ya puedes salir")
             fijar(guiaTexto, "Cuando vayas a salir, pulsa «Empezar seguimiento». Puedes hacerlo hasta una hora antes: hasta la hora oficial la web dice «En la salida».")
-            guiaBoton.visibility = View.GONE
+            guiaBoton.visibility = View.GONE; guiaOtro.visibility = View.GONE
         }
 
-        fijar(pastilla, if (activo) "Siguiendo" else "Parado")
+        val meta = if (activo) prefs.getLong("meta_t", 0) else 0L
+        fijar(pastilla, if (meta > 0) "En meta" else if (activo) "Siguiendo" else "Parado")
         pastilla.setTextColor(if (activo) fondoC else apagadoC)
         pastilla.background = fondo(if (activo) verdeC else bordeC, 20)
 
@@ -472,10 +503,13 @@ class MainActivity : Activity() {
         fijar(kmTxt, String.format(Locale("es", "ES"), "%.1f", km))
         fijar(deTxt, when {
             plan == null -> "km"
+            meta > 0 -> if (System.currentTimeMillis() - meta > 15 * 60_000) "Se para solo al mandar lo que queda"
+                else "Se para solo a las " + java.text.SimpleDateFormat("HH:mm", Locale("es", "ES")).format(meta + 15 * 60_000)
             // el estado solo si dice algo que no sea el km (fuera de la ruta, sin GPS)
             activo -> String.format(Locale("es", "ES"), "de %.1f km", plan.distancia) + (prefs.getString("estado_km", null)
                 ?.takeUnless { it.startsWith("Km ") }?.let { " · $it" } ?: if (prefs.contains("estado_km")) "" else " · buscando GPS…")
-            else -> String.format(Locale("es", "ES"), "de %.1f km", plan.distancia)
+            else -> String.format(Locale("es", "ES"), "de %.1f km", plan.distancia) + (plan.salida?.takeIf { it > System.currentTimeMillis() }
+                ?.let { " · sale el " + java.text.SimpleDateFormat("EEE d MMM, HH:mm", Locale("es", "ES")).format(it) } ?: "")
         })
         barra.setProgress(if (plan != null && plan.distancia > 0) (km / plan.distancia * 1000).toInt() else 0, true)
 
@@ -488,7 +522,8 @@ class MainActivity : Activity() {
         })
         val cola = Seguimiento.pendientes(this)
         val enviado = prefs.getLong("enviado_t", 0)
-        val hace = if (enviado > 0) "última hace ${(System.currentTimeMillis() - enviado) / 60000} min" else null
+        val min = (System.currentTimeMillis() - enviado) / 60000
+        val hace = if (enviado == 0L) null else if (min < 1) "ahora mismo" else "la última, hace $min min"
         // cuadro grande: de un vistazo, si la web te está viendo o si el móvil está guardando los puntos sin red
         val (cabecera, colorTexto, colorFondo) = when {
             cola > 0 && url == null -> Triple("Falta conectar la web · $cola puntos guardados", fondoC, ambarC)
@@ -502,8 +537,8 @@ class MainActivity : Activity() {
         redTxt.setTextColor(colorTexto); redTxt.background = fondo(colorFondo, 12)
         fijar(redTxt, cabecera + when {
             !activo -> ""
-            prefs.getBoolean("empezar_pendiente", false) -> "\nWeb: se pondrá en marcha en cuanto haya cobertura"
-            else -> prefs.getString("web_estado", null)?.takeIf { it.isNotBlank() }?.let { "\nWeb: $it" } ?: ""
+            prefs.getBoolean("empezar_pendiente", false) -> "\nLa web se pondrá en marcha en cuanto haya cobertura"
+            else -> prefs.getString("web_estado", null)?.takeIf { it.isNotBlank() }?.let { "\n" + it.replaceFirstChar { c -> c.uppercase() } } ?: ""
         })
 
         redTxt.visibility = if (redTxt.text.isNullOrBlank()) View.GONE else View.VISIBLE
@@ -668,6 +703,7 @@ class MainActivity : Activity() {
     /** Móviles que cierran las apps en segundo plano aunque se lo pidas: lo que hay que tocar. */
     private fun consejoMovil(): String = when (Build.MANUFACTURER.lowercase(Locale.ROOT)) {
         "xiaomi", "redmi", "poco" -> "\n\nEn móviles Xiaomi (HyperOS o MIUI) el sistema mata las apps en segundo plano: en Ajustes → Apps → Sígueme CC activa «Inicio automático» y pon el ahorro de batería en «Sin restricciones»."
+        "samsung" -> "\n\nEn móviles Samsung: Ajustes → Batería → Límites de uso en segundo plano → «Apps que nunca se suspenden» → añade Sígueme CC."
         "huawei", "honor" -> "\n\nEn móviles Huawei u Honor: Ajustes → Batería → Inicio de aplicaciones → Sígueme CC → gestionar a mano y activa las tres opciones."
         else -> ""
     }

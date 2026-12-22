@@ -37,7 +37,7 @@ adb shell am start -n $P/.MainActivity
 for i in $(seq 1 30); do
   adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null
   adb shell uiautomator dump /sdcard/espera.xml >/dev/null 2>&1
-  adb shell cat /sdcard/espera.xml 2>/dev/null | grep -qi "Empezar seguimiento" && break
+  adb shell cat /sdcard/espera.xml 2>/dev/null | grep -qi "Empezar seguimiento\|No uso pulsera" && break
   sleep 2
 done
 sleep 4                                     # y que le dé tiempo a bajar el plan
@@ -48,6 +48,10 @@ adb exec-out screencap -p > capturas/5-banco-plan.png
 
 # un aviso del sistema («Pixel Launcher no responde») tapaba la app en el emulador
 adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null; sleep 1
+# sin pulsera también se llega a «Todo listo»
+bash android/prueba/tocar.sh "No uso pulsera" || mal "no hay botón «No uso pulsera»"; sleep 2
+adb shell uiautomator dump /sdcard/t.xml >/dev/null 2>&1; adb shell cat /sdcard/t.xml | grep -qi "Todo listo" || mal "sin pulsera no se llega a «Todo listo»"
+adb exec-out screencap -p > capturas/5b-todo-listo.png
 bash android/prueba/tocar.sh "Empezar seguimiento"; sleep 5; adb shell input keyevent KEYCODE_BACK; sleep 1
 [ -n "$(vivo started_at)" ] || mal "EMPEZAR no puso la carrera en marcha en la web"
 

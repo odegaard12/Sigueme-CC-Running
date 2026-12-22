@@ -17,7 +17,7 @@ if (EMBEBIDO) {
     if (!a || a.getAttribute('href').startsWith('#') || a.target === '_blank' || a.hasAttribute('download')) return;
     e.preventDefault(); window.top.location.href = a.href;
   });
-  const avisar = () => window.parent.postMessage({ altoRutas: document.documentElement.scrollHeight }, location.origin);
+  const avisar = () => window.parent.postMessage({ altoRutas: Math.ceil(document.body.getBoundingClientRect().height) }, location.origin);
   new ResizeObserver(avisar).observe(document.body); window.addEventListener('load', avisar);
 }
 
@@ -71,8 +71,7 @@ async function lista() {
   if (window.marcaUsuario) window.marcaUsuario();
   $('cabecera').textContent = d.dueno ? 'Las rutas del dueño de la web, sin caducidad.' : 'Hola, ' + d.nombre + (d.caduca === '2099-12-31' ? '. Tu acceso no caduca.' : '. Tu acceso vale hasta el ' + fecha(d.caduca) + '; después se borra todo lo tuyo.');
   $('salir').hidden = !!d.dueno;
-  const h1 = document.querySelector('.topbar h1'); if (h1) h1.textContent = d.dueno ? 'Mis rutas' : 'Mis carreras';
-  $('volver').textContent = d.dueno ? '‹ Tus rutas' : '‹ Mis carreras';
+  $('volver').textContent = '‹ Mis rutas';
   if (d.dueno && !EMBEBIDO) {                                                     // el dueño tiene todo en su panel (pestaña «Rutas»)
     const ok = await fetch('/api/sesion', { credentials: 'same-origin' }).then(r => r.json()).catch(() => ({}));
     if (ok.sesion) { const v = new URLSearchParams(location.search).get('volver'); location.replace('/hoy.html'); return; }
@@ -454,6 +453,7 @@ window.addEventListener('resize', guiaRepintar);
   if (!v || !nav) return;
   const poner = p => {
     v.dataset.pest = p;
+    const h1 = document.querySelector('.topbar h1'); if (h1 && document.getElementById('vista-login').hidden) h1.textContent = p === 'rutas' ? 'Mis rutas' : 'Mis carreras';
     nav.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.p === p)));
     if (p === 'rutas') { const d = document.getElementById('propias'); if (d) d.open = true; }
     try { localStorage.setItem('pest.invitado', p); } catch (e) { /* da igual */ }
@@ -469,7 +469,7 @@ window.addEventListener('resize', guiaRepintar);
   if (!h1 || !v) return;
   const mira = () => {
     const fuera = !v.hidden;
-    h1.textContent = fuera ? 'Entrar' : 'Mis carreras';
+    h1.textContent = fuera ? 'Entrar' : document.getElementById('vista-lista').dataset.pest === 'rutas' ? 'Mis rutas' : 'Mis carreras';
     const cab = document.querySelector('.barra-cartel nav a[href="/mis-rutas.html"], .barra nav a[href="/mis-rutas.html"]');
     if (cab) cab.style.visibility = fuera ? 'hidden' : '';
     const t = v.querySelector('h2'); if (t) t.hidden = fuera;
