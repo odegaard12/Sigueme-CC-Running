@@ -254,8 +254,25 @@ def _elegir_km(cum, coords, la, lo, desde, dt, libre):
             continue
         coste = d * 1000 + 0.05 * abs(cum[j] - esperado) * 1000
         if mejor is None or coste < mejor[0]:
-            mejor = (coste, cum[j])
-    return mejor[1] if mejor else None
+            mejor = (coste, j)
+    if not mejor:
+        return None
+    # y dentro de sus dos tramos, el sitio justo: con el punto a secas (uno cada 50 m) los parciales bailaban hasta 8 s
+    j, lon1 = mejor[1], math.cos(math.radians(la))
+    cerca = (9e9, cum[j])
+    for i in (j - 1, j):
+        if 0 <= i < len(coords) - 1:
+            (ax, ay), (bx, by) = coords[i][:2], coords[i + 1][:2]
+            dx, dy, px, py = (bx - ax) * lon1, by - ay, (lo - ax) * lon1, la - ay
+            f = max(0.0, min(1.0, (px * dx + py * dy) / ((dx * dx + dy * dy) or 1e-18)))
+            cerca = min(cerca, ((px - f * dx) ** 2 + (py - f * dy) ** 2, cum[i] + f * (cum[i + 1] - cum[i])))
+    return min(max(cerca[1], desde - 0.5), desde + delante)
+
+
+def _pico(antes, la, lo, t, seguidos):
+    """¿Un salto imposible del GPS? El km solo va hacia delante: un punto suelto 250 m más allá dejaba al corredor adelantado más
+    de un minuto. Si se repite no es un pico: es que está allí de verdad (dos seguidos como mucho)."""
+    return bool(antes) and seguidos < 2 and _km((antes[0], antes[1]), (la, lo)) * 1000 > 30 + V_MAX / 3.6 * max(1.0, t - antes[2])
 
 
 def _km_en_ruta(c, la, lo, desde, dt=None, libre=False):
@@ -301,6 +318,10 @@ def recibir(raiz, ident, puntos, ahora=None):
             if ult and p["t"] <= ult[2]:
                 continue                                  # repetido o viejo (la cola de Traccar al volver la cobertura)
             v = _km((ult[0], ult[1]), (p["lat"], p["lon"])) / max(1.0, p["t"] - ult[2]) * 3600 if ult else 0
+            pico = _pico(ult, p["lat"], p["lon"], p["t"], st.get("picos", 0))
+            st["picos"] = st.get("picos", 0) + 1 if pico else 0
+            if pico:
+                continue                                  # ni el km ni el sitio del mapa
             st["ult"] = [p["lat"], p["lon"], p["t"]]
             if not st.get("en_marcha") or st.get("llegada"):
                 continue
@@ -490,7 +511,7 @@ def _parciales(raiz, id_, cid):
     if clave in _parciales_cache and _parciales_cache[clave][0] == marca:
         return _parciales_cache[clave][1]
     salida_t, km, siguiente, antes, out = st["salida_real"], 0.0, 1, st["salida_real"], []
-    t_ant, fuera, t_ok = None, 0, st["salida_real"]
+    t_ant, fuera, t_ok, ult, picos = None, 0, st["salida_real"], None, 0
     with open(ruta, encoding="utf-8") as f:
         for linea in f:
             try:
@@ -499,6 +520,11 @@ def _parciales(raiz, id_, cid):
                 continue
             if t < salida_t:
                 continue
+            pico = _pico(ult, la, lo, t, picos)
+            picos = picos + 1 if pico else 0
+            if pico:
+                continue
+            ult = (la, lo, t)
             k = _km_en_ruta(c, la, lo, km, t - t_ant if t_ant else None, fuera >= FUERA_LIBRE)
             t_ant = t
             fuera = 0 if k is not None else fuera + 1
@@ -512,6 +538,9 @@ def _parciales(raiz, id_, cid):
             t_ok = t
             if st.get("llegada") and t >= st["llegada"]:
                 break
+    # el último: una ruta de «10 km» mide 9,99 y al llegar faltaba su km 10
+    if st.get("llegada") and 0 < siguiente - _cum_de(c)[-1] < 0.05 and st["llegada"] > antes and len(out) == siguiente - 1:
+        out.append(round(st["llegada"] - antes))
     _parciales_cache[clave] = (marca, out)
     return out
 

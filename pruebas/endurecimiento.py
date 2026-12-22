@@ -91,6 +91,37 @@ with tempfile.TemporaryDirectory() as t2:
     server.recibir_gps([dict(p) for p in _pts])      # el mismo lote reenviado no añade cruces
     ok(len(server.read_live().get('km_t') or []) == 6, 'un lote reenviado no duplica los cruces')
 
+# los km se cuentan sobre el trazado, no sumando el GPS: con curvas y un punto cada 40 s, el GPS se come metros en cada una y las
+# horas de paso se iban minutos (pasó en Entre Pontes, 1/11). Y si el seguimiento empieza a mitad, lo no visto no se inventa
+import math
+for _caso in ('entera', 'a mitad'):
+    with tempfile.TemporaryDirectory() as t4:
+        server.ROOT = str(t4); server.LIVE_PATH = os.path.join(t4, 'live.json'); server.HISTORIAL_PATH = os.path.join(t4, 'historial.jsonl')
+        _L = [[-4 + 0.0008 * math.sin(i / 2), 40 + i * 0.00025] for i in range(400)]
+        _cum = [0.0]
+        for a, b in zip(_L, _L[1:]): _cum.append(_cum[-1] + server.km_entre((a[1], a[0]), (b[1], b[0])))
+        _of = round(_cum[-1] * 1.01, 3)          # la distancia oficial no es la de la línea
+        server.escribir_json('route.geojson', {'type': 'FeatureCollection', 'features': [{'type': 'Feature', 'properties': {'distance_km': _of},
+                             'geometry': {'type': 'LineString', 'coordinates': _L}}]})
+        _salida = round(time.time()) - (9000 if _caso == 'entera' else 9007)      # horas distintas: un punto igual se descarta por repetido
+        server.escribir_json('live.json', {'started_at': datetime.fromtimestamp(_salida, timezone.utc).isoformat(), 'status_label': 'En carrera'})
+        _pts = []
+        for t in range(0 if _caso == 'entera' else 2400, 9000, 40):
+            k = t / 360 / 1.01                   # 10 km/h de los oficiales
+            if k >= _cum[-1] - 0.2: break
+            j = next(i for i in range(len(_cum) - 1) if _cum[i + 1] >= k); f = (k - _cum[j]) / (_cum[j + 1] - _cum[j])
+            _pts.append({'lat': _L[j][1] + f * (_L[j + 1][1] - _L[j][1]), 'lon': _L[j][0] + f * (_L[j + 1][0] - _L[j][0]), 't': _salida + t,
+                         'kmh': None, 'precision': 5, 'bateria': None, 'hr': None, 'origen': 'movil'})
+        for i in range(0, len(_pts), 25): server.recibir_gps(_pts[i:i + 25])
+        _v = server.read_live(); _kt = _v.get('km_t') or []
+        _d = [v and round(v - _salida - 360 * (i + 1)) for i, v in enumerate(_kt)]
+        if _caso == 'entera':
+            ok(_v['gps_dist_km'] < _of * 0.97, f"el GPS suma menos que la ruta ({_v['gps_dist_km']} de {_of})")
+            ok(len(_kt) >= int(_of) - 1 and all(abs(x) <= 25 for x in _d), f'cada km a su hora, sin que el error crezca ({_d})')
+        else:
+            ok(_kt[0] is None and _kt[5] is None and all(x is None or abs(x) <= 25 for x in _d) and _d[-1] is not None,
+               f'empezado en el km 6,7: los de antes sin hora y los de después bien ({_d})')
+
 # sesiones del panel: cerrar sesión la revoca de verdad; las anteriores (sin identificador) siguen valiendo hasta caducar
 with tempfile.TemporaryDirectory() as t3:
     server.ROOT = str(t3)

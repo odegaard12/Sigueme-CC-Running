@@ -12,6 +12,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
+import android.location.LocationManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -60,6 +61,7 @@ class MainActivity : Activity() {
 
     private val prefs by lazy { Seguimiento.prefs(this) }
     private var sinAvisosOk = false
+    private var conAhorroOk = false
     private var planCache: Pair<Long, Plan?> = -1L to null
     private fun plan(): Plan? {
         val t = File(filesDir, "plan.json").lastModified()
@@ -402,11 +404,13 @@ class MainActivity : Activity() {
                 if (plan != null) "El plan no tiene avisos: sube la ruta en el panel (Mis carreras) y vuelve a bajarlo."
                 else "Trae la ruta y los avisos al móvil, para que funcionen sin cobertura.",
                 "Bajar el plan") { bajarPlan() },
-            Paso(tiene(Manifest.permission.ACCESS_FINE_LOCATION), "Ubicación precisa",
-                "Permite la ubicación precisa",
+            Paso(tiene(Manifest.permission.ACCESS_FINE_LOCATION) && gpsEncendido(),
+                if (tiene(Manifest.permission.ACCESS_FINE_LOCATION) && !gpsEncendido()) "La ubicación del móvil está apagada" else "Ubicación precisa",
+                if (tiene(Manifest.permission.ACCESS_FINE_LOCATION)) "Enciende la ubicación del móvil" else "Permite la ubicación precisa",
                 "La app necesita el GPS para saber en qué km vas y lanzar cada aviso a tiempo.",
-                "Permitir la ubicación") {
-                if (shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)) pedirPermisos() else ajustesApp()
+                if (tiene(Manifest.permission.ACCESS_FINE_LOCATION)) "Encender la ubicación" else "Permitir la ubicación") {
+                if (tiene(Manifest.permission.ACCESS_FINE_LOCATION)) abrir(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+                else if (shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)) pedirPermisos() else ajustesApp()
             },
             Paso(avisosOn, if (avisosOn) "Notificaciones de avisos" else "Notificaciones apagadas",
                 "Activa las notificaciones",
@@ -519,6 +523,8 @@ class MainActivity : Activity() {
         }
     }
 
+    /** El permiso puede estar dado y la ubicación apagada en los ajustes rápidos: el seguimiento arrancaba y no salía ni un punto. */
+    private fun gpsEncendido() = (getSystemService(LOCATION_SERVICE) as LocationManager).isProviderEnabled(LocationManager.GPS_PROVIDER)
     private fun tiene(permiso: String) = checkSelfPermission(permiso) == PackageManager.PERMISSION_GRANTED
 
     // ---------- acciones ----------
@@ -696,6 +702,18 @@ class MainActivity : Activity() {
         if (!tiene(Manifest.permission.ACCESS_FINE_LOCATION)) {
             pedirPermisos()
             dialogo("Falta la ubicación", "Permite la ubicación precisa para que la app sepa en qué km vas.")
+            return
+        }
+        if (!gpsEncendido()) {
+            mostrar("Ubicación apagada", "El GPS del móvil está apagado: la web no te vería y no habría avisos.",
+                Boton("Encenderla") { abrir(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }, Boton("Ahora no") {})
+            return
+        }
+        // el modo de ahorro de energía apaga el GPS con la pantalla bloqueada en muchos móviles
+        if ((getSystemService(POWER_SERVICE) as PowerManager).isPowerSaveMode && !conAhorroOk) {
+            mostrar("Ahorro de energía activado", "Con la pantalla apagada puede cortar el GPS y dejarte sin seguimiento. Quítalo hasta llegar a meta.",
+                Boton("Quitarlo") { abrir(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)) },
+                Boton("Empezar igual") { conAhorroOk = true; carrera() })
             return
         }
         // sin notificaciones no llega nada a la pulsera: mejor saberlo en casa

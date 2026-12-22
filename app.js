@@ -288,6 +288,30 @@ if (botonFicha) {
   });
 }
 
+// mientras llegan el mapa y las fotos: el recorrido dibujado con lo que ya se tiene (una rueda no dice nada)
+function pintarCroquis() {
+  const tapa = document.getElementById('cargando');
+  if (!tapa || tapa.classList.contains('fuera') || routeLatLon.length < 2) return;
+  let svg = tapa.querySelector('svg');
+  if (!svg) {
+    const [o, s, e, n] = routeBounds, k = Math.cos((s + n) / 2 * Math.PI / 180), W = (e - o) * k || 1e-6, H = n - s || 1e-6;
+    const margen = Math.max(W, H) * 0.12;
+    svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', [-margen, -margen, W + 2 * margen, H + 2 * margen].map(v => (v * 1e4).toFixed(1)).join(' '));
+    svg.setAttribute('aria-hidden', 'true');
+    svg.innerHTML = '<path/><circle hidden/>';
+    svg.punto = ([la, lo]) => [((lo - o) * k * 1e4).toFixed(1), ((n - la) * 1e4).toFixed(1)];
+    svg.firstChild.setAttribute('d', 'M' + routeLatLon.map(svg.punto).join('L'));
+    svg.lastChild.setAttribute('r', Math.max(W, H) * 1e4 * 0.025);
+    tapa.prepend(svg);
+    tapa.classList.add('con-croquis');
+  }
+  if (riderMarkerPos) {
+    const [x, y] = svg.punto(riderMarkerPos), c = svg.lastChild;
+    c.setAttribute('cx', x); c.setAttribute('cy', y); c.removeAttribute('hidden');
+  }
+}
+
 function quitarPantallaDeCarga() {
   const tapa = document.getElementById('cargando');
   if (!tapa || tapa.classList.contains('fuera')) return;
@@ -430,7 +454,9 @@ function buildMap3D() {
     setTimeout(() => clearInterval(esperar), 8000);
   });
 
-  map3d.on('load', () => {
+  // con el estilo basta: 'load' espera a todas las fotos, y con mala cobertura el recorrido tardaba 10 s más en salir (y a los 20 s
+  // se tiraba el mapa a medio cargar)
+  map3d.once('style.load', () => {
     map3d.addSource('route', { type: 'geojson', data: { type: 'Feature', geometry: { type: 'LineString', coordinates: [] } } });
     map3d.addLayer({
       id: 'route-line', type: 'line', source: 'route',
@@ -662,6 +688,7 @@ precargado('route.geojson', () => jsonConReintento('route.geojson'))
     factorKm = largoLinea ? totalRouteKm / largoLinea : 1;
 
     loadAidStations();
+    pintarCroquis();
     onMapReady();
     // la ruta tarda en llegar y el primer poll suele adelantarse: sin esto,
     // los km y el trazado se quedaban en blanco hasta el siguiente (15 s)
@@ -902,7 +929,7 @@ riderMarkerPos = null;
 
 function placeRiderMarker(lat, lon) {
   riderMarkerPos = [lat, lon];
-  if (!mapReady) return;
+  if (!mapReady) { pintarCroquis(); return; }
   if (!riderMarkerEl) {
     const el = document.createElement('div');
     el.className = 'map3d-rider';
@@ -1135,8 +1162,9 @@ function pintarRitmo(data, km, haArrancado, enMeta) {
   }
   ponerTexto('r-nota', nota);
   // ritmo de cada km completo (el servidor apunta a qué hora se cruza cada uno)
-  const kt = (Array.isArray(data.km_t) ? data.km_t : []).filter(Number.isFinite);
-  const parciales = kt.map((v, i) => v - (i ? kt[i - 1] : salida / 1000)).filter(s => s > 60 && s < 7200).slice(-12);
+  const kt = Array.isArray(data.km_t) ? data.km_t : [];      // con huecos (null) si el seguimiento empezó a mitad
+  const parciales = kt.map((v, i) => { const a = i ? kt[i - 1] : salida / 1000; return Number.isFinite(v) && Number.isFinite(a) ? v - a : NaN; })
+    .filter(s => s > 60 && s < 7200).slice(-12);
   const cont = document.getElementById('r-barras'), pie = document.getElementById('r-pie');
   if (parciales.length < 2) { cont.hidden = true; pie.hidden = true; return; }
   const max = Math.max(...parciales), min = Math.min(...parciales);
@@ -1346,6 +1374,13 @@ function yaArrancado(data, km) {
   return yaEsLaHora && lejos;
 }
 
+// a pie se habla en minutos por kilómetro; en bici, en km/h
+const enBici = () => !!CARRERA.bici || /\b(btt|mtb|bici|ciclis)/i.test(CARRERA.nombre || '');
+function ponerVelocidad(id, kmh, texto) {
+  const bici = enBici();
+  ponerTexto(id, bici ? num(kmh) : kmh > 2 ? mmss(3600 / kmh) : '—');      // por debajo de 2 km/h está parado
+  ponerTexto(id + '-txt', (bici ? 'km/h ' : 'min/km ') + texto);
+}
 function verCasilla(nombre, visible) {
   document.querySelectorAll('[data-tile="' + nombre + '"]').forEach(e => { e.hidden = !visible; });
 }
@@ -1500,7 +1535,6 @@ function pollLive() {
       }
       ritmoSondeo(5000);
       verCasilla('speed-total', false);
-      ponerTexto('m-speed-avg-txt', 'km/h media');
       document.getElementById('resultado').hidden = true;
       document.getElementById('aviso-resultado').hidden = true;
       ponerTexto('sec-ahora', 'Ahora');
@@ -1561,14 +1595,14 @@ function pollLive() {
       verCasilla('hr', haArrancado && !enMeta && sensoresVivos && data.hr != null);
       verCasilla('cad', haArrancado && data.cadence_avg != null);
       verCasilla('hr-avg', haArrancado && data.hr_avg != null);
-      verCasilla('speed-avg', haArrancado && data.speed_kmh_avg != null);
+      verCasilla('speed-avg', haArrancado && enBici() && data.speed_kmh_avg != null);     // a pie, el ritmo medio ya va en su tarjeta
       ['dist', 'time'].forEach(n => verCasilla(n, haArrancado));
       verCasilla('left', haArrancado && !enMeta);
       document.querySelector('.metricas').classList.toggle('sin-datos', !haArrancado);
 
       // velocidad "ahora" de hace más de 3 min no es "ahora"
-      ponerTexto('m-speed', enMeta ? '0' : posicionViva ? num(data.speed_kmh) : '—');
-      ponerTexto('m-speed-avg', num(data.speed_kmh_avg));
+      ponerVelocidad('m-speed', posicionViva && !enMeta ? data.speed_kmh : null, 'ahora');
+      ponerVelocidad('m-speed-avg', data.speed_kmh_avg, 'media');
       ponerTexto('m-hr', enMeta ? '—' : entero(data.hr));
       ponerTexto('m-hr-avg', entero(data.hr_avg));
       ponerTexto('m-cad-avg', entero(data.cadence_avg));
@@ -1736,9 +1770,9 @@ function cabeceraReal(r) {
     if (!b || real == null) return;
     b.textContent = real;
     b.dataset.real = '1';
-    b.parentElement.lastChild.textContent = ' ' + unidad + (previsto ? ' de ' + previsto : '');   // como «2h 00m de 5 h»
+    b.parentElement.lastChild.textContent = ' ' + unidad + (previsto && previsto !== real ? ' de ' + previsto : '');   // como «2h 00m de 5 h»
   };
-  pon('stat-dist', num(r.distancia_km), 'km', CARRERA.distancia_km ? numKm(CARRERA.distancia_km) : '');
+  pon('stat-dist', num(r.distancia_km), 'km', Math.abs(r.distancia_km - CARRERA.distancia_km) >= 0.05 ? numKm(CARRERA.distancia_km) : '');
   const miles = v => String(Math.round(Number(v))).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   pon('stat-gain', r.desnivel_m != null ? miles(r.desnivel_m) : null, 'm D+', CARRERA.desnivel_m ? miles(CARRERA.desnivel_m) : '');
 }
@@ -1755,9 +1789,8 @@ function pintarResultado() {
   document.querySelector('.metricas').classList.remove('sin-datos');
   ponerTexto('m-dist', num(r.distancia_km));
   ponerTexto('m-time', fmtHM(r.tiempo_oficial_s));
-  ponerTexto('m-speed-avg', num(r.velocidad_media_mov));
-  ponerTexto('m-speed-avg-txt', 'km/h en movimiento');
-  if (r.tiempo_oficial_s) { ponerTexto('m-speed-total', num(r.distancia_km / (r.tiempo_oficial_s / 3600))); verCasilla('speed-total', true); }
+  ponerVelocidad('m-speed-avg', r.velocidad_media_mov, 'en movimiento');
+  if (r.tiempo_oficial_s) { ponerVelocidad('m-speed-total', r.distancia_km / (r.tiempo_oficial_s / 3600), 'media total'); verCasilla('speed-total', true); }
   cabeceraReal(r);
   ponerTexto('m-hr-avg', entero(r.pulso_medio));
   ponerTexto('m-cad-avg', entero(r.cadencia_media));
@@ -1778,7 +1811,7 @@ function pintarResultado() {
   const etiqueta = document.querySelector('#stat-limite + i');
   if (etiqueta) etiqueta.textContent = 'de ' + CARRERA.limite_h + ' h';
   document.getElementById('live-updated').textContent =
-    r.carrera + ' · datos del ciclocomputador · ' + fmtHM(r.tiempo_movimiento_s) + ' en movimiento';
+    r.carrera + ' · datos del ' + (enBici() ? 'ciclocomputador' : 'reloj') + ' · ' + fmtHM(r.tiempo_movimiento_s) + ' en movimiento';
   // mapa y perfil completos, la foto en meta
   if (totalRouteKm) {
     currentKm = totalRouteKm;
@@ -1844,7 +1877,7 @@ function repetirCarrera() {
     items.forEach((li, k) => li.classList.toggle('actual', k === pasados - 1));
     if (!fin) { requestAnimationFrame(paso); return; }
     repitiendo = false;
-    boton.innerHTML = '<span class="ico">▶</span><span class="txt"> Ver la carrera</span>';
+    boton.innerHTML = '<span class="ico">▶</span><span class="txt"> Repetición</span>';
     boton.setAttribute('aria-label', 'Ver la carrera en 1 minuto');
     items.forEach(li => li.classList.remove('actual'));
     marcarSiguiendo(false);

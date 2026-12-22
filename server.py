@@ -1319,6 +1319,25 @@ def punto_de_meta():
     return _meta[1]
 
 
+_trazado = []
+
+
+def trazado():
+    """(puntos [lon, lat], km acumulados sobre la línea, factor a km oficiales) de la ruta, o None si no hay. Se relee si cambia."""
+    try:
+        mtime = os.path.getmtime(os.path.join(ROOT, "route.geojson"))
+        if not _trazado or _trazado[0] != (ROOT, mtime):
+            f = leer_json("route.geojson")["features"][0]
+            pts, cum = f["geometry"]["coordinates"], [0.0]
+            for a, b in zip(pts, pts[1:]):
+                cum.append(cum[-1] + km_entre((a[1], a[0]), (b[1], b[0])))
+            oficial = (f.get("properties") or {}).get("distance_km") or cum[-1]
+            _trazado[:] = [(ROOT, mtime), (pts, cum, oficial / cum[-1])]
+        return _trazado[1]
+    except (OSError, ValueError, KeyError, IndexError, TypeError, ZeroDivisionError):
+        return None
+
+
 def km_entre(a, b):
     la1, lo1, la2, lo2 = map(math.radians, (a[0], a[1], b[0], b[1]))
     h = (math.sin((la2 - la1) / 2) ** 2
@@ -1678,8 +1697,12 @@ def recibir_gps(puntos):
     dist = live.get("gps_dist_km") or 0.0
     previo = live.get("gps_ult")
     velocidad = None
-    cruces = [x for x in (live.get("km_t") or []) if isinstance(x, (int, float))]    # hora de cada km entero cruzado
+    cruces = list(live.get("km_t") or [])    # hora de cada km entero cruzado (None: no se sabe)
     cruces_antes = len(cruces)
+    # ⚠️ los km se cuentan sobre el trazado: sumando el GPS, en Entre Pontes (1/11) salían 14,1 km de 14,7 y las horas de paso
+    # iban hasta 3 min tarde. avance = [km de la línea, hora de ese km, puntos seguidos fuera de la ruta, hora del último punto]
+    tz, dm = trazado() if salida_t is not None else None, herramienta("directos")
+    avance = live.get("ruta_km") or [0.0, salida_t, 0, None]
     for p in puntos:
         antes_de_salir = salida_t is None or p["t"] < salida_t or (previo is not None and previo[2] < salida_t)
         if previo and p["t"] > previo[2] and antes_de_salir:
@@ -1692,7 +1715,7 @@ def recibir_gps(puntos):
             if v < 90:
                 antes = dist
                 dist += tramo
-                while tramo > 0 and len(cruces) < int(dist) < 1000:
+                while not tz and tramo > 0 and len(cruces) < int(dist) < 1000:
                     k = len(cruces) + 1
                     frac = min(1.0, max(0.0, (k - antes) / tramo))
                     cruces.append(round(previo[2] + frac * (p["t"] - previo[2])))
@@ -1707,10 +1730,24 @@ def recibir_gps(puntos):
         if not previo or p["t"] > previo[2]:
             previo = [p["lat"], p["lon"], p["t"]]
         p["_dist"] = dist                 # km hechos en este punto (meta dentro del lote)
+        if tz and p["t"] > (avance[3] or salida_t):
+            km0, t0, fuera, t_ult = avance
+            libre = fuera >= dm.FUERA_LIBRE
+            km = dm._elegir_km(tz[1], tz[0], p["lat"], p["lon"], km0, p["t"] - t_ult if t_ult else None, libre)
+            if km is None or km <= km0:
+                avance = [km0, t0 if km is None else p["t"], fuera + 1 if km is None else 0, p["t"]]
+                continue
+            while len(cruces) < int(km * tz[2] + 1e-6) < 1000:
+                k = (len(cruces) + 1) / tz[2]
+                # seguimiento empezado a mitad: de los km que no se vieron no se inventa la hora
+                cruces.append(None if libre else round(t0 + min(1.0, max(0.0, (k - km0) / (km - km0))) * (p["t"] - t0)))
+            avance = [km, p["t"], 0, p["t"]]
     patch = {"gps_t": ultimo["t"], "fuente_posicion": "movil", "gps_origen": manda,
              "gps_dist_km": round(dist, 3), "gps_ult": previo}
     if len(cruces) != cruces_antes:
         patch["km_t"] = cruces
+    if tz:
+        patch["ruta_km"] = avance
     # la posición publicada es la del último punto BUENO (no la de un salto imposible); solo con la
     # carrera empezada (un día de prueba no enseña dónde estás) y hasta 15 min después de meta
     try:

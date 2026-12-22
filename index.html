@@ -34,7 +34,9 @@
   window.__libMapa = new Promise(function (ok, ko) {
     var s = document.createElement('script');
     s.src = 'lib/maplibre-gl-4.7.1.js'; s.async = true; s.onload = ok; s.onerror = ko;
-    document.head.appendChild(s);
+    // primero el recorrido (43 KB) y luego la librería (800 KB): a la vez, con mala cobertura, el dibujo de la ruta tardaba 5 s más
+    var pedir = function () { if (!s.parentNode) document.head.appendChild(s); };
+    window.__datos['route.geojson'].then(pedir); setTimeout(pedir, 4000);
   });
 </script>
 <link rel="manifest" href="manifest.webmanifest">
@@ -48,7 +50,7 @@
 <link rel="preconnect" href="https://server.arcgisonline.com" crossorigin>
 <link rel="preconnect" href="https://s3.amazonaws.com" crossorigin>
 <link rel="stylesheet" href="lib/maplibre-gl-4.7.1.css">
-<link rel="stylesheet" href="/directo.css?v=22">
+<link rel="stylesheet" href="/directo.css?v=23">
 </head>
 <body>
 <header class="cd-cab">
@@ -100,7 +102,7 @@
 <section class="aviso-resultado" id="aviso-resultado" hidden>
   <p class="aviso-titulo" id="aviso-titulo"></p>
   <p class="aviso-sub" id="aviso-sub"></p>
-  <button class="btn-repeticion" id="btn-repeticion" type="button" title="La carrera entera en 1 minuto" aria-label="Ver la carrera en 1 minuto"><span class="ico">▶</span><span class="txt"> Ver la carrera</span></button>
+  <button class="btn-repeticion" id="btn-repeticion" type="button" title="La carrera entera en 1 minuto" aria-label="Ver la carrera en 1 minuto"><span class="ico">▶</span><span class="txt"> Repetición</span></button>
 </section>
 
 <aside class="ayuda-cd" id="ayuda-cd" hidden aria-label="Cómo leer esta página">
@@ -145,13 +147,13 @@
       <div class="metricas-top">
         <div class="metrica destacada" data-tile="dist"><span class="m-val" id="m-dist">—</span><span class="m-tag">km hechos</span></div>
         <div class="metrica destacada" data-tile="time"><span class="m-val" id="m-time">—</span><span class="m-tag">tiempo de carrera</span></div>
-        <div class="metrica destacada" data-tile="speed"><span class="m-val" id="m-speed">—</span><span class="m-tag">km/h ahora</span></div>
+        <div class="metrica destacada" data-tile="speed"><span class="m-val" id="m-speed">—</span><span class="m-tag" id="m-speed-txt">km/h ahora</span></div>
         <div class="metrica destacada" data-tile="left"><span class="m-val" id="m-left">—</span><span class="m-tag">km restan</span></div>
       </div>
       <div class="progreso" data-tile="dist" aria-hidden="true"><i id="progreso-barra"></i></div>
       <div class="metricas-sec">
         <span class="chip" data-tile="speed-avg"><b id="m-speed-avg">—</b> <span id="m-speed-avg-txt">km/h media</span></span>
-        <span class="chip" data-tile="speed-total" hidden><b id="m-speed-total">—</b> km/h media total</span>
+        <span class="chip" data-tile="speed-total" hidden><b id="m-speed-total">—</b> <span id="m-speed-total-txt">km/h media total</span></span>
         <span class="chip chip-nivel" data-tile="grad">pendiente <b id="m-grad">—</b> <i class="nivel"><u id="nivel-marca"></u></i></span>
         <span class="chip chip-pulso" data-tile="hr">pulso <b id="m-hr">—</b> ppm</span>
         <span class="chip" data-tile="hr-avg">media <b id="m-hr-avg">—</b> ppm</span>
@@ -193,6 +195,6 @@
 
 
 <script src="/marca-usuario.js?v=15" defer></script>
-<script src="app.js?v=109"></script>
+<script src="app.js?v=110"></script>
 </body>
 </html>

@@ -4,6 +4,28 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.5.0 · 22 dic 2026
+
+**Datos**
+
+- Los kilómetros de la carrera se cuentan sobre el trazado y no sumando el GPS. En una carrera real de 14,7 km el GPS medía un 3,7 % menos y las horas de paso y los ritmos por km se iban hasta 3 minutos al final.
+- El km de cada corredor es el punto exacto del recorrido (antes, el punto dibujado más cercano), los saltos imposibles del GPS ya no lo adelantan, y al llegar no falta el parcial del último km.
+- Si el seguimiento empieza a mitad de carrera, de los km que no se vieron no se inventa la hora.
+- A pie, los ritmos van en min/km; en bici, en km/h.
+
+**Mapa**
+
+- Mientras carga, se ve el recorrido dibujado y por dónde va el corredor. El recorrido sale en el mapa sin esperar a las fotos, y con mala cobertura ya no se tira el mapa a medio cargar.
+
+**App Android**
+
+- Avisa si la ubicación del móvil está apagada o si el ahorro de energía puede cortar el GPS, antes de empezar.
+
+**Web**
+
+- La portada en directo enseña el recorrido, el desnivel y la hora de salida.
+- Resultado más claro: «Repetición», «datos del reloj» y sin repetir la distancia prevista cuando es la misma.
+
 ## v2.4.13 · 22 dic 2026
 
 **Seguridad e inicio de sesión**

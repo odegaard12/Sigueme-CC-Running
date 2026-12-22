@@ -72,7 +72,8 @@ async function json(url) { try { const r = await fetch(url); return r.ok ? await
     const c = (await json('/carrera.json')) || {};
     estado = 'En directo'; nombre = c.nombre || 'Carrera en directo';
     partes = [c.lugar];
-    cifras = [[c.distancia_km ? km(c.distancia_km) : '', 'KM']];
+    cifras = [[c.distancia_km ? km(c.distancia_km) : '', 'KM'], [c.desnivel_m ? miles(c.desnivel_m) : '', 'D+'], [c.hora_salida || '', 'SALIDA']];
+    puntos = (((await json('/route.geojson')) || {}).features || [{}])[0].geometry?.coordinates;
     texto = 'Ver en directo ▶';
     pill.classList.add('vivo');
   } else if (enVivoDir) {                       // una carrera con varios corredores, ahora mismo: lo primero

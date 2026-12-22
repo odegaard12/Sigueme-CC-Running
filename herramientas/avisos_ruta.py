@@ -8,7 +8,9 @@ de salida, avituallamientos y meta a todos los seguidores.
 
 Ficheros ocultos (no se sirven; la réplica los lleva a la otra Pi): .push_corredor.json ({identificador: [suscripciones]})
 y .push_corredor_estado.json (por identificador: carrera, avisos ya enviados y último km). Los envíos los hace avisos_web."""
-import json, math, time
+import json, time
+
+from directos import FUERA_LIBRE, _elegir_km, _km      # el mismo km que enseña la web
 
 SUBS, ESTADO = ".push_corredor.json", ".push_corredor_estado.json"
 MAX_IDENT, MAX_POR_IDENT = 100, 3
@@ -59,12 +61,6 @@ def prueba(root, av, ident, ahora=None):
     return "ok"
 
 
-def _km(a, b):
-    p1, p2 = math.radians(a[0]), math.radians(b[0])
-    dp, dl = p2 - p1, math.radians(b[1] - a[1])
-    return 2 * 6371 * math.asin(math.sqrt(math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2))
-
-
 def _acumulados(coords):
     k = (len(coords), tuple(coords[0][:2]), tuple(coords[-1][:2]))
     if k not in _cum_cache:
@@ -74,34 +70,6 @@ def _acumulados(coords):
         _cum_cache.clear()
         _cum_cache[k] = a
     return _cum_cache[k]
-
-
-V_MAX = 30.0          # km/h: nadie corre más; limita cuánto puede avanzar el km entre dos puntos
-V_ESP = 12.0          # km/h: ritmo normal, para elegir entre dos pasos por el mismo sitio
-FUERA_LIBRE = 6       # puntos seguidos sin encajar en la ruta: se vuelve a buscar en toda ella (móvil reiniciado, GPS perdido)
-
-
-def _elegir_km(cum, coords, la, lo, desde, dt, libre):
-    """Km de la ruta de un punto GPS, o None si está a más de 150 m. Hay recorridos que pasan por las mismas calles
-    más de una vez (ida y vuelta, lazos): el punto más cercano a secas puede ser el del OTRO paso y el km saltaba
-    kilómetros hacia delante (en la simulación del 16K, 6 km). Por eso solo vale avanzar lo que da de sí el tiempo
-    desde el punto anterior, y entre dos pasos cercanos gana el más próximo a donde se espera al corredor."""
-    dt = 60.0 if dt is None else max(1.0, float(dt))
-    delante = 999.0 if libre else min(8.0, 0.35 + V_MAX * dt / 3600)
-    esperado = desde if libre else desde + min(delante, V_ESP * dt / 3600)
-    mejor = None
-    for j, p in enumerate(coords):
-        if cum[j] < desde - 0.5:
-            continue
-        if cum[j] > desde + delante:
-            break
-        d = _km((la, lo), (p[1], p[0]))
-        if d >= 0.15:
-            continue
-        coste = d * 1000 + 0.05 * abs(cum[j] - esperado) * 1000
-        if mejor is None or coste < mejor[0]:
-            mejor = (coste, cum[j])
-    return mejor[1] if mejor else None
 
 
 def km_en_ruta(coords, lat, lon, desde=0.0, dt=None, libre=False):

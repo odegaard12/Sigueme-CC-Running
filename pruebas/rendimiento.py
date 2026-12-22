@@ -51,13 +51,17 @@ def medir(pg_ctx, nombre):
             t_datos = time.time() - t0; break
         pg.wait_for_timeout(100)
     try:
-        pg.wait_for_selector('#cargando.fuera', timeout=60000); t_mapa = time.time() - t0
-    except Exception:
-        t_mapa = None
+        # el velo, ya fuera, es invisible: esperando a «verlo» la prueba decía siempre que el mapa no había cargado
+        pg.wait_for_selector('#cargando svg', state='attached', timeout=30000); t_croquis = time.time() - t0
+        while not pg.evaluate('mapReady') and time.time() - t0 < 60: pg.wait_for_timeout(100)     # wait_for_function choca con la CSP
+        t_ruta = time.time() - t0
+        pg.wait_for_selector('#cargando.fuera', state='attached', timeout=60000); t_mapa = time.time() - t0
+    except Exception as e:
+        t_croquis = t_ruta = t_mapa = 0; errores.append('el mapa no carga: ' + str(e)[:100])
     pg.wait_for_timeout(4000)
     pill = pg.evaluate("(document.getElementById('pill-estado')||{}).textContent || ''")
     estado = pg.evaluate("(document.getElementById('estado-carrera')||{}).textContent || ''")
-    print(f"{nombre:13} píldora «{pill}» · DOM {t_dom:.1f}s · datos {t_datos and round(t_datos,1)}s · mapa {t_mapa and round(t_mapa,1)}s · "
+    print(f"{nombre:13} píldora «{pill}» · DOM {t_dom:.1f}s · datos {t_datos and round(t_datos,1)}s · croquis {t_croquis:.1f}s · recorrido en el mapa {t_ruta:.1f}s · mapa {t_mapa:.1f}s · "
           f"{bytes_propios[0] // 1024} KB propios · estado «{estado[:60]}»")
     for e in errores: print('     error:', e)
     pg.close()
