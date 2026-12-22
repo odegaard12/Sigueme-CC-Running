@@ -300,7 +300,7 @@ try:
 
     # ---- el dueño: sus propias rutas, sin crear cuenta (con la sesión del panel o con su usuario y clave)
     st, d, h = http('POST', '/api/invitado/login', {'usuario': 'prueba', 'codigo': 'clave'}, origen=False)
-    dueno = h.get('Set-Cookie', '').split(';')[0]
+    dueno = next((c.split(';')[0] for c in h.get_all('Set-Cookie') or [] if c.startswith('inv=')), '')
     ok(st == 200 and dueno.startswith('inv='), 'el dueño entra en Mis rutas con su usuario y su clave del panel')
     st, d, _ = http('POST', '/api/invitado/login', {'usuario': 'prueba', 'codigo': 'mala'}, origen=False)
     ok(st == 403, '  y con la clave mala, no')

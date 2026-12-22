@@ -2,7 +2,7 @@
   "name": "Sígueme CC",
   "short_name": "Sígueme CC",
   "description": "Seguimiento en directo de carreras de MTB o a pie",
-  "start_url": "./index.html",
+  "start_url": "/",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",

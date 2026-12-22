@@ -23,6 +23,7 @@ CID_RE = re.compile(r"^[0-9a-f]{8}$")
 IDENT_PREFIJO = "dir-"
 MAX_CORREDORES = 30
 MAX_DIRECTOS = 40
+MAX_POR_INVITADO = 8
 ZONA = "Europe/Madrid"
 ANTES = timedelta(hours=1)          # se pone en marcha con el primer punto desde 1 h antes de la salida
 VEL_SALIDA = 7.0                    # km/h medidos en una ventana de 40 s (5 puntos), dos veces seguidas: ya no anda, corre
@@ -80,6 +81,40 @@ def _texto(v, largo):
     return re.sub(r"[\x00-\x1f\x7f<>]", "", str(v or "")).strip()[:largo]
 
 
+def fecha_creible(fecha):
+    """Lo que llega de fuera: de ayer a dentro de dos años (un «9999-12-31» rompía las cuentas de las demás carreras)."""
+    hoy = datetime.now(ZoneInfo(ZONA)).date()
+    try:
+        dia = datetime.strptime(str(fecha or ""), "%Y-%m-%d").date()
+    except ValueError:
+        raise ValueError("pon el día de la carrera")
+    if not hoy - timedelta(days=1) <= dia <= hoy + timedelta(days=730):
+        raise ValueError("el día de la carrera tiene que ser de hoy en adelante (como mucho, dentro de dos años)")
+    return str(fecha)
+
+
+def densificar(coords, paso_km=0.05, tope=40000):
+    """Vértices como mucho cada `paso_km`: la app y la web miden el km sobre los vértices y, con un GPX de planificador (rectas
+    de 500 m sin puntos en medio), ir por la ruta salía como «fuera de la ruta»."""
+    if len(coords) < 2:
+        return coords
+    out = [coords[0]]
+    for a, b in zip(coords, coords[1:]):
+        n = int(_km((a[1], a[0]), (b[1], b[0])) / paso_km)
+        if n > 0 and len(out) + n < tope:
+            for i in range(1, n + 1):
+                f = i / (n + 1)
+                out.append([round(a[0] + (b[0] - a[0]) * f, 6), round(a[1] + (b[1] - a[1]) * f, 6)])
+        out.append(b)
+    return out
+
+
+def aclarar(lista, n):
+    """Como mucho unos `n` puntos y SIEMPRE el último (con [::k] la línea se quedaba unos metros antes de la meta)."""
+    corta = lista[::max(1, len(lista) // n)]
+    return corta if not lista or corta[-1] == lista[-1] else corta + [lista[-1]]
+
+
 def carrera(raiz, id_):
     return _leer(_f(raiz, id_)) if ID_RE.match(str(id_ or "")) else None
 
@@ -113,9 +148,9 @@ def crear(raiz, usuario, nombre_corredor, ruta, fecha, hora, calcular, limite_h=
         raise ValueError("pon la hora de salida (HH:MM)")
     if not ruta or len(ruta.get("coords") or []) < 2:
         raise ValueError("esa ruta no existe")
-    perfil = ruta.get("perfil") or []
+    perfil, avit = ruta.get("perfil") or [], ruta.get("avituallamientos") or []
     try:
-        plan = calcular([{"d": d, "ele": e} for d, e in perfil], [], ruta.get("desnivel_m"), 0.3, None) if len(perfil) >= 10 else {}
+        plan = calcular([{"d": d, "ele": e} for d, e in perfil], avit, ruta.get("desnivel_m"), 0.3, None) if len(perfil) >= 10 else {}
     except Exception:
         plan = {}
     for n, a in enumerate(plan.get("avisos", [])):
@@ -123,16 +158,19 @@ def crear(raiz, usuario, nombre_corredor, ruta, fecha, hora, calcular, limite_h=
     yo = _nuevo_corredor(nombre_corredor, usuario)
     c = {"id": secrets.token_hex(5), "nombre": _texto(ruta.get("nombre"), 60) or "Carrera", "fecha": fecha, "hora_salida": hora,
          "zona": ZONA, "limite_h": limite_h, "creador": usuario, "creada": datetime.now(timezone.utc).isoformat(),
-         "invitacion": secrets.token_urlsafe(9), "coords": ruta["coords"], "perfil": perfil,
+         "invitacion": secrets.token_urlsafe(9), "coords": densificar(ruta["coords"]), "perfil": perfil, "avituallamientos": avit,
          "distancia_km": ruta.get("distancia_km"), "desnivel_m": ruta.get("desnivel_m"), "subidas": ruta.get("subidas") or [],
          "plan": plan, "corredores": [yo]}
     with _lock:
         # el tope cuenta las de los últimos 60 días y las próximas (las viejas no bloquean crear otra)
-        recientes = 0
+        recientes = suyas = 0
         for i in _ids(raiz):
             ci = carrera(raiz, i)
             if ci and time.time() - salida(ci).timestamp() < 60 * 86400:
                 recientes += 1
+                suyas += ci.get("creador") == usuario
+        if usuario != "dueno" and suyas >= MAX_POR_INVITADO:       # el tope general es de todos: que uno solo no lo agote
+            raise ValueError(f"ya tienes {MAX_POR_INVITADO} carreras en directo: borra alguna antigua")
         if recientes >= MAX_DIRECTOS:
             raise ValueError("hay demasiadas carreras en directo: borra alguna antigua")
         _escribir(_f(raiz, c["id"]), c)
@@ -285,6 +323,15 @@ def recibir(raiz, ident, puntos, ahora=None):
                         st["mov_n"] = 0
             k = _km_en_ruta(c, p["lat"], p["lon"], st.get("km", 0), p["t"] - ult[2] if ult else None, st.get("fuera_n", 0) >= FUERA_LIBRE)
             st["fuera_n"] = 0 if k is not None else st.get("fuera_n", 0) + 1
+            # quien anda (o sube despacio) no llega a la velocidad de salida y se quedaba en «Aún sin salir» toda la carrera: pasada
+            # la hora, avanzar 300 m por la ruta también es haber salido (cuenta desde que dejó la línea de salida)
+            if not st.get("salida_real") and k is not None and p["t"] >= sal.timestamp():
+                if k < 0.05:
+                    st["linea_t"] = p["t"]
+                elif 0.3 <= k < 3 and _km((p["lat"], p["lon"]), (c["coords"][0][1], c["coords"][0][0])) > 0.15:
+                    st["salida_real"] = st.pop("linea_t", None) or sal.timestamp()
+                    for k_ in ("mov_n", "mov_t0", "rec"):
+                        st.pop(k_, None)
             if k is not None and st.get("salida_real"):
                 st["km"] = max(st.get("km", 0), k)
             # meta: el punto más cercano a la meta del tramo final, en cuanto se aleja o se para
@@ -326,7 +373,7 @@ def plan_app(c):
     return {"carrera": {"nombre": c["nombre"], "fecha": c["fecha"], "hora_salida": c["hora_salida"], "zona_horaria": c.get("zona") or ZONA,
                         "distancia_km": c.get("distancia_km"), "desnivel_m": c.get("desnivel_m"), "limite_h": c.get("limite_h")},
             "ruta": [[x[0], x[1]] for x in c["coords"]],
-            "perfil": c.get("perfil") or [], "avituallamientos": [],
+            "perfil": c.get("perfil") or [], "avituallamientos": c.get("avituallamientos") or [],
             "avisos": pl.get("avisos", []), "subidas": pl.get("subidas", []), "restante": pl.get("restante", []),
             "generado": c.get("creada")}
 
@@ -443,7 +490,7 @@ def _parciales(raiz, id_, cid):
     if clave in _parciales_cache and _parciales_cache[clave][0] == marca:
         return _parciales_cache[clave][1]
     salida_t, km, siguiente, antes, out = st["salida_real"], 0.0, 1, st["salida_real"], []
-    t_ant, fuera = None, 0
+    t_ant, fuera, t_ok = None, 0, st["salida_real"]
     with open(ruta, encoding="utf-8") as f:
         for linea in f:
             try:
@@ -457,14 +504,39 @@ def _parciales(raiz, id_, cid):
             fuera = 0 if k is not None else fuera + 1
             if k is None:
                 continue
-            km = max(km, k)
-            while km >= siguiente:
-                out.append(round(t - antes))
-                antes, siguiente = t, siguiente + 1
+            km_antes, km = km, max(km, k)
+            while km >= siguiente:           # tras un hueco de señal se cruzan varios km de golpe: el tiempo se reparte entre ellos
+                cruce = t_ok + (t - t_ok) * (siguiente - km_antes) / (km - km_antes) if km > km_antes else t
+                out.append(round(cruce - antes))
+                antes, siguiente = cruce, siguiente + 1
+            t_ok = t
             if st.get("llegada") and t >= st["llegada"]:
                 break
     _parciales_cache[clave] = (marca, out)
     return out
+
+
+def _llegada_deducida(st, ahora):
+    """Llegó a la meta y apagó el móvil: la llegada es su punto más cercano a ella. None si no es el caso."""
+    if not st.get("llegada") and st.get("cerca") and st.get("ult") and not st.get("retirado") and ahora - st["ult"][2] > PARADO_EN_META_S:
+        return st["cerca"][1]
+    return None
+
+
+def cerrar_llegadas(raiz, ahora=None):
+    """Cada pocos segundos (la Pi con la VIP): guarda las llegadas deducidas. Antes solo se enseñaban: la web decía «En meta», pero
+    a los seguidores no les llegaba el aviso y, si luego pulsaba «Retirarme», perdía su tiempo."""
+    ahora = ahora or time.time()
+    for id_ in _ids(raiz):
+        c = carrera(raiz, id_)
+        if not c or not 0 <= ahora - salida(c).timestamp() <= ((c.get("limite_h") or 6) + 2) * 3600:
+            continue
+        for co in c["corredores"]:
+            with _lock:
+                st = estado(raiz, id_, co["cid"])
+                t = _llegada_deducida(st, ahora)
+                if t:
+                    _escribir(_f(raiz, id_, co["cid"]), dict(st, llegada=t))
 
 
 def _situacion(st):
@@ -489,8 +561,9 @@ def publico(raiz, id_, ahora=None):
     gente = []
     for n, co in enumerate(c["corredores"]):
         st = estado(raiz, id_, co["cid"])
-        if not st.get("llegada") and st.get("cerca") and st.get("ult") and not st.get("retirado") and ahora - st["ult"][2] > PARADO_EN_META_S:
-            st = dict(st, llegada=st["cerca"][1])      # llegó a la meta y apagó el móvil: llegada en su punto más cercano a ella
+        t_meta = _llegada_deducida(st, ahora)
+        if t_meta:
+            st = dict(st, llegada=t_meta)
         sit = _situacion(st)
         # privacidad: el móvil puede estar encendido 1-2 h antes (en casa, en el autobús…). Mientras no está en la zona de salida
         # sale «Aún sin salir» y sin posición; y acabada la carrera ya no se sigue en público a quien no llegó (de vuelta a casa).
@@ -518,15 +591,16 @@ def publico(raiz, id_, ahora=None):
     sal = salida(c)
     return {"id": id_, "nombre": c["nombre"], "fecha": c["fecha"], "hora_salida": c["hora_salida"],
             "distancia_km": c.get("distancia_km"), "desnivel_m": c.get("desnivel_m"),
-            "ruta": [[round(x[0], 5), round(x[1], 5)] for x in c["coords"][::max(1, len(c["coords"]) // 600)]],
-            "perfil": (c.get("perfil") or [])[::max(1, len(c.get("perfil") or []) // 150)],
+            "ruta": [[round(x[0], 5), round(x[1], 5)] for x in aclarar(c["coords"], 600)],
+            "perfil": aclarar(c.get("perfil") or [], 150),
             "subidas": c.get("subidas") or [], "salida_ts": sal.timestamp(),
             "estado": _estado_carrera(c, gente, ahora), "corredores": gente}
 
 
 def _estado_carrera(c, gente, ahora):
     sal = salida(c).timestamp()
-    if gente and all(g["situacion"] in ("en_meta", "retirado") for g in gente):
+    # antes de la salida nadie la ha terminado: con el único apuntado retirado, una carrera de dentro de un mes salía «Terminada»
+    if ahora >= sal and gente and all(g["situacion"] in ("en_meta", "retirado") for g in gente):
         return "terminada"
     if ahora > sal + (c.get("limite_h") or 6) * 3600:
         return "terminada"
@@ -547,7 +621,7 @@ def lista(raiz, ahora=None):
                     "distancia_km": p["distancia_km"], "desnivel_m": p["desnivel_m"], "estado": p["estado"],
                     "corredores": [{"nombre": g["nombre"], "tiempo_s": g.get("tiempo_s") if g["situacion"] == "en_meta" else None}
                                    for g in p["corredores"] if g["situacion"] != "retirado"],
-                    "traza": p["ruta"][::max(1, len(p["ruta"]) // 80)], "salida_ts": p["salida_ts"]})
+                    "traza": aclarar(p["ruta"], 80), "salida_ts": p["salida_ts"]})
     orden = {"en_directo": 0, "proxima": 1, "terminada": 2}
     out.sort(key=lambda x: (orden[x["estado"]], x["salida_ts"] if x["estado"] == "proxima" else -x["salida_ts"]))
     return out

@@ -44,7 +44,7 @@ def leer_gpx(raiz):
             e = None
         if not (-90 <= lat <= 90 and -180 <= lon <= 180):
             continue
-        salida.append((lat, lon, e if e is not None and math.isfinite(e) else None))
+        salida.append((lat, lon, e if e is not None and -500 <= e <= 9000 else None))
     return salida
 
 

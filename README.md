@@ -271,6 +271,9 @@ los FIT.
   SameSite=Strict (+ Secure por https), comprobación de origen (CSRF), freno a
   la fuerza bruta por IP real (10 fallos: 15 min bloqueada esa IP, no las
   demás), tope de peticiones y conexiones lentas cortadas.
+- Verificación en dos pasos opcional (cualquier app de códigos) y, en Mi panel ›
+  **Seguridad**, los últimos accesos (con su IP, solo para el dueño) y «Cerrar
+  las demás sesiones». Una sesión cerrada deja de valer en el servidor.
 - Cabeceras `nosniff`, `X-Frame-Options`, `Referrer-Policy`,
   `Permissions-Policy`, HSTS y CSP (en la web, scripts por hash y solo las
   teselas de Esri y AWS); el panel además con `noindex`.

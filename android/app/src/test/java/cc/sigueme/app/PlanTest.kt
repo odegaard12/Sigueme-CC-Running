@@ -79,6 +79,21 @@ class PlanTest {
         assertEquals(1 to "SUBIDA LARGA en 300m · 1,2km · 7%", p.avisoQueToca(2.0, 0))
     }
 
+    @Test fun enLaSalidaNoSaltaALaMeta() {
+        // circuito: la meta a 60 m de la salida; al empezar, un punto torpe pegado a la meta
+        val ida = (0..30).map { "[-4.0, ${40.0 + it * 0.1 * gradoKm}]" }
+        val vuelta = (30 downTo 0).map { "[-3.9993, ${40.0 + it * 0.1 * gradoKm}]" }
+        val p = Plan("""{"carrera": {"fecha": "2027-05-16", "hora_salida": "10:00", "distancia_km": 6.1}, "ruta": [${(ida + vuelta).joinToString(",")}]}""")
+        val t = p.salida!! + 10_000
+        val k = p.kmEnRuta(40.0, -3.9975, 0.0, p.kmPosible(0.0, t, 0, 0, 0))
+        assertEquals(true, k == null || k < 1.0)
+        // media hora sin GPS: puede ir por el km 5, no por el 40
+        assertEquals(30.35, p.kmPosible(0.0, p.salida!! + 30 * 60_000, 0, 0, 0), 0.01)
+        // otro día, empezando a mitad de ruta: tras seis lecturas sin encajar, sin tope
+        val otro = p.salida!! - 30 * 24 * 3600_000L
+        assertEquals(Double.MAX_VALUE, p.kmPosible(0.0, otro, 0, otro, 6), 0.0)
+    }
+
     @Test fun horaSinCero() {
         val p = Plan("""{"carrera": {"fecha": "2027-05-16", "hora_salida": "9:00"}, "ruta": []}""")
         assertEquals("09:00", p.horaSalida)

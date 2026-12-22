@@ -11,7 +11,7 @@ window.marcaUsuario = function () {
         const a = document.createElement('a');
         if (aqui === '/hoy.html' || aqui === '/admin.html') {                  // ya en el panel: lo que toca es poder salir
           a.textContent = 'Cerrar sesión'; a.href = '/';
-          a.addEventListener('click', e => { e.preventDefault(); fetch('/api/logout', { method: 'POST' }).finally(() => location.replace('/')); });
+          a.addEventListener('click', e => { e.preventDefault(); try { localStorage.removeItem('hoy.ultimo'); } catch (x) { /* da igual */ } fetch('/api/logout', { method: 'POST' }).finally(() => location.replace('/')); });
         } else {
           a.textContent = 'Mi panel'; a.href = '/hoy.html';
           // punto rojo si falta algo para la próxima carrera (lo mismo que cuenta «Hoy»)
@@ -49,7 +49,7 @@ window.marcaUsuario();
   }
   fetch('/live.json?_=' + Math.floor(Date.now() / 30000), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(L => {
     const t0 = L && L.started_at ? Date.parse(L.started_at) : NaN;
-    if (!(t0 && !L.finished_at && Date.now() - t0 < 12 * 3600e3 && Date.now() > t0 - 3600e3)) return;
+    if (!(t0 && !L.finished_at && Date.now() - t0 < 12 * 3600e3 && Date.now() > t0)) return;
     document.querySelectorAll('.pestanas-sitio, .cab nav').forEach(nav => {
       if (nav.querySelector('.en-directo')) return;
       const a = document.createElement('a'); a.className = 'en-directo'; a.href = '/';

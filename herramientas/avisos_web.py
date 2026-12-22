@@ -7,7 +7,8 @@ si falta ese entorno o las claves, los avisos quedan apagados y la campana no sa
 
 Ficheros ocultos (no se sirven; la réplica los lleva a la otra Pi): .push_subs.json (suscripciones) y .push_estado.json
 (lo ya enviado en esta carrera)."""
-import json, os, subprocess, tempfile, threading, time
+import json, os, re, subprocess, tempfile, threading, time
+from datetime import datetime, timezone
 from urllib.parse import urlparse
 
 DIR = os.environ.get("SIGUEME_PUSH_DIR", os.path.expanduser("~/sigueme-push"))
@@ -56,7 +57,10 @@ def valida(sub):
     if not isinstance(sub, dict):
         return False
     url, keys = sub.get("endpoint"), sub.get("keys")
-    if not isinstance(url, str) or len(url) > 1000 or not isinstance(keys, dict):
+    # solo caracteres normales de una dirección, sin usuario ni puerto: con «https://otro.sitio\\@fcm.googleapis.com/» urlparse ve un
+    # servidor y la librería que envía se conecta al otro (cualquiera podía mandar a la Pi a la red de casa o descubrir su IP)
+    if not isinstance(url, str) or len(url) > 1000 or not isinstance(keys, dict) \
+            or not re.fullmatch(r"https://[A-Za-z0-9.-]+/[A-Za-z0-9._~:/?&=%+,;!*()$'-]*", url):
         return False
     u = urlparse(url)
     host = (u.hostname or "").lower()
@@ -87,9 +91,17 @@ def km(v):
     return str(round(v, 1)).replace(".", ",")
 
 
+def salida_dada(live):
+    """El GPS pone la carrera en marcha hasta 1 h antes, con la hora oficial: hasta que llega esa hora no ha salido nadie."""
+    try:
+        return datetime.fromisoformat(live["started_at"]) <= datetime.now(timezone.utc)
+    except (KeyError, ValueError, TypeError):
+        return False
+
+
 def eventos(live, avit, nombre):
     """Lo que ya ha pasado en esta carrera, en orden: [(id, título, texto)]."""
-    if not live.get("started_at"):
+    if not salida_dada(live):
         return []
     nombre = nombre or "La carrera"
     ev = [("salida", nombre, "¡Salida! Ya está corriendo. Toca para seguirla en directo.")]
@@ -138,7 +150,7 @@ def enviar(subs, datos):
     """Manda el aviso a todos; devuelve los endpoints caducados (el navegador se dio de baja) para borrarlos."""
     try:
         r = subprocess.run([PY, ENVIAR, PEM], input=json.dumps({"subs": subs, "data": datos}), capture_output=True,
-                           text=True, timeout=30)
+                           text=True, timeout=120)
         salida = json.loads(r.stdout or "{}")
         print(f"[avisos] enviados {salida.get('ok', 0)} de {len(subs)} · {datos['body'][:60]}", flush=True)
         return set(salida.get("caducadas", []))
@@ -149,18 +161,22 @@ def enviar(subs, datos):
 
 if __name__ == "__main__":
     # comprobación rápida de la lógica (sin enviar nada)
+    T1, T2 = "2026-01-01T10:00:00+00:00", "2026-01-02T10:00:00+00:00"
     av = [{"km": 5, "name": "Collado"}, {"km": 14}]
     assert eventos({}, av, "X") == []
-    assert [e[0] for e in eventos({"started_at": "t", "dist_km": 6}, av, "X")] == ["salida", "avit0"]
-    c, h, n = pendientes({"started_at": "t", "dist_km": 15}, av, "X", {})
+    assert [e[0] for e in eventos({"started_at": T1, "dist_km": 6}, av, "X")] == ["salida", "avit0"]
+    c, h, n = pendientes({"started_at": T1, "dist_km": 15}, av, "X", {})
     assert [e[0] for e in n] == ["avit1"], n                       # tres pendientes de golpe: solo el último
-    c, h, n = pendientes({"started_at": "t", "dist_km": 15}, av, "X", {"carrera": "t", "enviados": ["salida", "avit0"]})
+    c, h, n = pendientes({"started_at": T1, "dist_km": 15}, av, "X", {"carrera": T1, "enviados": ["salida", "avit0"]})
     assert [e[0] for e in n] == ["avit1"]
-    c, h, n = pendientes({"started_at": "t2", "dist_km": 0}, av, "X", {"carrera": "t", "enviados": ["salida", "avit0", "avit1"]})
+    c, h, n = pendientes({"started_at": T2, "dist_km": 0}, av, "X", {"carrera": T1, "enviados": ["salida", "avit0", "avit1"]})
     assert [e[0] for e in n] == ["salida"]                          # carrera nueva: empieza de cero
     assert valida({"endpoint": "https://web.push.apple.com/abc", "keys": {"p256dh": "x", "auth": "y"}})
     assert not valida({"endpoint": "https://evil.example/abc", "keys": {"p256dh": "x", "auth": "y"}})
     assert not valida({"endpoint": "http://fcm.googleapis.com/abc", "keys": {"p256dh": "x", "auth": "y"}})
+    for mala in ("https://otro.sitio\\@fcm.googleapis.com/x", "https://yo@fcm.googleapis.com/x", "https://fcm.googleapis.com:8443/x", "https://fcm.googleapis.com/x y"):
+        assert not valida({"endpoint": mala, "keys": {"p256dh": "x", "auth": "y"}}), mala
+    assert eventos({"started_at": "2099-01-01T10:00:00+00:00", "dist_km": 0}, av, "X") == []      # en marcha antes de la hora: aún no ha salido
     d = tempfile.mkdtemp()
     s = {"endpoint": "https://fcm.googleapis.com/fcm/send/a", "keys": {"p256dh": "x", "auth": "y"}}
     assert alta(d, s) and alta(d, s) and len(_leer(d, SUBS, [])) == 1   # sin duplicados

@@ -89,6 +89,7 @@ class MainActivity : Activity() {
             // sin plan (la primera vez, o sin cobertura al abrir): reintenta cada 10 s hasta bajarlo
             if (!Seguimiento.corriendo && prefs.getString("url", null) != null && !File(filesDir, "plan.json").exists() &&
                 System.currentTimeMillis() - ultimoIntentoPlan > 10_000) { ultimoIntentoPlan = System.currentTimeMillis(); bajarPlan(callado = true) }
+            mandarLoQueQuede()
             // «¿te llegó el aviso a la pulsera?»: cuando el aviso ya ha salido y no hay otro mensaje abierto
             if (prefs.getBoolean("prueba_preguntar", false) && dialogoAbierto == null &&
                 System.currentTimeMillis() - prefs.getLong("prueba_t", 0) > 9000) preguntarPrueba()
@@ -205,6 +206,10 @@ class MainActivity : Activity() {
             setPadding(4.px(), 18.px(), 4.px(), 8.px()); setOnClickListener { aMano() }
             pulsable(this)
         })
+        caja.addView(texto(13f, apagadoC).apply {
+            text = "Versión " + (try { packageManager.getPackageInfo(packageName, 0).versionName } catch (e: Exception) { null } ?: "")
+            setPadding(4.px(), 8.px(), 4.px(), 0)
+        })
         vistaCarrera = ScrollView(this).apply { setBackgroundColor(fondoC); addView(caja) }
         pantallaRutas = RutasPantalla(this, prefs, { elegirPestana("carrera") },
             { titulo, texto, botones -> mostrar(titulo, texto, *botones.map { Boton(it.first, it.second) }.toTypedArray()) })
@@ -237,12 +242,19 @@ class MainActivity : Activity() {
 
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); leerEnlace(i) }
     override fun onResume() {
-        super.onResume(); reloj.post(repintar)
+        super.onResume(); Seguimiento.hayRed(); reloj.post(repintar)
         // el plan al día cada vez que se abre con cobertura: así en la salida,
         // sin cobertura, va el último (sin diálogos si no hay red)
         val f = File(filesDir, "plan.json")
         if (!Seguimiento.corriendo && prefs.getString("url", null) != null &&
             System.currentTimeMillis() - f.lastModified() > 30 * 60_000L) bajarPlan(callado = true)
+    }
+    /** Se paró sin cobertura: lo guardado sale en cuanto se abre la app con red (antes se quedaba en el móvil para siempre). */
+    private fun mandarLoQueQuede() {
+        if (Seguimiento.corriendo || prefs.getString("url", null) == null || Seguimiento.bloqueado(this) ||
+            System.currentTimeMillis() < Seguimiento.esperaHasta || Seguimiento.pendientes(this) == 0) return
+        val c = applicationContext
+        thread { Seguimiento.enviarCola(c) }
     }
     override fun onPause() { reloj.removeCallbacks(repintar); super.onPause() }
     override fun onDestroy() { dialogoAbierto?.dismiss(); super.onDestroy() }
@@ -377,7 +389,7 @@ class MainActivity : Activity() {
             Paso(url != null,
                 if (url != null) "Servidor: ${Uri.parse(url).host}" else "Sin conectar con el servidor",
                 "Conecta la app con tu servidor",
-                "En el panel (pestaña Móvil) escanea el código con la cámara del móvil y pulsa «Abrir en la app». También puedes escribir la dirección a mano.",
+                "En el panel pulsa «Conectar el móvil» y escanea el código con la cámara del móvil y pulsa «Abrir en la app». También puedes escribir la dirección a mano.",
                 "Escribir la dirección a mano") { aMano() },
             Paso(conAvisos,
                 when {
@@ -387,7 +399,7 @@ class MainActivity : Activity() {
                     else -> "Falta bajar el plan"
                 },
                 "Baja el plan de la carrera",
-                if (plan != null) "El plan no tiene avisos: sube la ruta en el panel (pestaña Preparar) y vuelve a bajarlo."
+                if (plan != null) "El plan no tiene avisos: sube la ruta en el panel (Mis carreras) y vuelve a bajarlo."
                 else "Trae la ruta y los avisos al móvil, para que funcionen sin cobertura.",
                 "Bajar el plan") { bajarPlan() },
             Paso(tiene(Manifest.permission.ACCESS_FINE_LOCATION), "Ubicación precisa",
@@ -476,7 +488,10 @@ class MainActivity : Activity() {
         // cuadro grande: de un vistazo, si la web te está viendo o si el móvil está guardando los puntos sin red
         val (cabecera, colorTexto, colorFondo) = when {
             cola > 0 && url == null -> Triple("Falta conectar la web · $cola puntos guardados", fondoC, ambarC)
-            cola > 0 -> Triple("Sin red · $cola puntos guardados · se mandan solos al volver la red", fondoC, ambarC)
+            cola > 0 && Seguimiento.bloqueado(this) -> Triple("La web no acepta las posiciones · $cola guardadas", fondoC, ambarC)
+            !activo && cola > 0 -> Triple("Quedan $cola posiciones por mandar · salen solas con la app abierta y cobertura", fondoC, ambarC)
+            activo && enviado < prefs.getLong("empezar_t", 0) && !Seguimiento.sinEnviar(this) -> Triple("Conectando…", verdeC, guiaC)
+            cola > 0 && Seguimiento.sinEnviar(this) -> Triple("Sin red · $cola puntos guardados · se mandan solos al volver la red", fondoC, ambarC)
             activo -> Triple("Enviando ✓" + (hace?.let { " · $it" } ?: ""), verdeC, guiaC)
             else -> Triple("", textoC, tarjetaC)
         }
@@ -510,7 +525,7 @@ class MainActivity : Activity() {
     /** El QR del panel abre app.html, que abre siguemecc://config?u=…&id=… */
     private fun leerEnlace(i: Intent?) {
         val d = i?.data ?: return
-        if (d.scheme != "siguemecc") return
+        if (d.scheme != "siguemecc" || !d.isHierarchical) return
         val u = d.getQueryParameter("u")?.trimEnd('/') ?: return
         val id = d.getQueryParameter("id") ?: return
         setIntent(Intent(this, MainActivity::class.java))       // no volver a preguntar al girar la pantalla
@@ -526,9 +541,21 @@ class MainActivity : Activity() {
             dialogo("Configuración no válida", "La dirección tiene que empezar por https:// y el identificador tiene que ser el que enseña el panel.")
             return
         }
-        mostrar("¿Usar este servidor?", "Tu posición se mandará a:\n\n$host\n\nIdentificador: ${id.take(8)}…",
+        val otro = prefs.getString("url", null) != null && (prefs.getString("url", null) != u || prefs.getString("id", null) != id)
+        if (otro && Seguimiento.corriendo) {
+            dialogo("Hay un seguimiento en marcha", "Páralo antes de cambiar de carrera: si no, sus posiciones irían a la nueva.")
+            return
+        }
+        val quedan = if (otro) Seguimiento.pendientes(this) else 0
+        mostrar("¿Usar este servidor?", "Tu posición se mandará a:\n\n$host\n\nIdentificador: ${id.take(8)}…" +
+                (if (quedan > 0) "\n\nSe borran $quedan posiciones de la carrera anterior que aún no se habían mandado." else ""),
             Boton("Sí, usarlo") {
-                prefs.edit().putString("url", u).putString("id", id).remove("bloqueado_hasta").apply()
+                val e = prefs.edit().putString("url", u).putString("id", id).remove("bloqueado_hasta").remove("malos")
+                if (otro) {      // nada de la carrera anterior: ni sus posiciones, ni su plan, ni su km
+                    e.remove("km").remove("km_t").remove("aviso").remove("meta_t").remove("ultimo_aviso").remove("estado_km").remove("web_estado").remove("empezar_pendiente")
+                    File(filesDir, "cola.jsonl").delete(); File(filesDir, "plan.json").delete()
+                }
+                e.apply()
                 bajarPlan()
             }, Boton("No") {})
     }
@@ -539,7 +566,7 @@ class MainActivity : Activity() {
         val url = prefs.getString("url", null)
         val id = prefs.getString("id", null)
         if (url == null || id == null) {
-            if (!callado) dialogo("Falta conectar la app", "Escanea antes el código QR del panel (pestaña Móvil) o escribe la dirección a mano.")
+            if (!callado) dialogo("Falta conectar la app", "Escanea antes el código QR del panel («Conectar el móvil») o escribe la dirección a mano.")
             return
         }
         if (!callado) { verResultado = true; fijar(avisoTxt, "Bajando el plan…") }
@@ -552,16 +579,18 @@ class MainActivity : Activity() {
                     200 -> {
                         val plan = Plan(txt)                      // si no se entiende, no se guarda
                         Seguimiento.escribirSeguro(File(filesDir, "plan.json"), txt)
+                        Seguimiento.desbloquear(this)             // el servidor nos reconoce
                         // a mitad de carrera (Android cerró la app y se vuelve a abrir) NO se
                         // pone el km a 0: sin ruta desde ahí no habría más avisos
                         if (!Seguimiento.corriendo && System.currentTimeMillis() - prefs.getLong("km_t", 0) > 6 * 3600_000L)
                             prefs.edit().putFloat("km", 0f).putInt("aviso", 0).apply()
                         "Plan listo" to "${plan.nombre}: ${plan.avisos.size} avisos guardados en el móvil. Ya puedes ir sin cobertura."
                     }
-                    403 -> "La app no está conectada" to "El servidor no reconoce el identificador: vuelve a escanear el código del panel."
+                    403 -> if (!txt.contains("identificador")) "La red rechazó la petición" to "Prueba otra vez en unos minutos, o con otra conexión." else "La app no está conectada" to "El servidor no reconoce el identificador: vuelve a escanear el código del panel."
                     429 -> "Demasiados intentos" to "Espera 15 minutos antes de volver a probar."
                     else -> "No se pudo bajar el plan" to "El servidor contestó $codigo."
                 }
+            } catch (e: org.json.JSONException) { "No se pudo leer el plan" to "La respuesta no es la del servidor. Si estás en un wifi que pide iniciar sesión, ábrelo antes en el navegador."
             } catch (e: Exception) { "Sin conexión" to "No hay conexión con el servidor. Prueba otra vez cuando tengas cobertura." }
             runOnUiThread {
                 bajando = false
@@ -575,6 +604,8 @@ class MainActivity : Activity() {
         // 5 s para apagar la pantalla: Zepp y Mi Fitness suelen pasar los avisos
         // solo con el móvil bloqueado, como irá en carrera. Es un aviso de verdad
         // (el mismo diseño que los de la carrera) para ver cómo se ve en la pulsera.
+        // con la pantalla apagada Android duerme la CPU: sin esto el aviso salía al volver a encenderla
+        (getSystemService(POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "sigueme:prueba").acquire(10_000)
         reloj.postDelayed({
             Seguimiento.notificar(this, "Prueba: subida larga en 300 m", "2,3 km · 9 % · +210 m\nSi lo ves en la pulsera, los avisos funcionan.")
         }, 5000)
@@ -657,7 +688,6 @@ class MainActivity : Activity() {
             mostrar("¿Parar el seguimiento?", "La web deja de recibir tu posición y la app deja de lanzar avisos.",
                 Boton("Parar") {
                     stopService(servicio)
-                    prefs.edit().remove("km_t").apply()      // la próxima vez, carrera nueva desde el km 0
                     reloj.postDelayed({ pintar() }, 300)
                 },
                 Boton("Seguir") {})
@@ -684,13 +714,20 @@ class MainActivity : Activity() {
     }
 
     private fun arrancar(servicio: Intent) {
-        // ⚠️ Si se vuelve a pulsar EMPEZAR a mitad de carrera (se paró sin querer o
-        // Android cerró la app) se sigue donde iba: con el km a 0, desde el km 40
-        // la app no encontraba la ruta y no daba más avisos. Carrera nueva si hace
-        // más de 6 h del último km.
-        val retomar = System.currentTimeMillis() - prefs.getLong("km_t", 0) < 6 * 3600_000L
+        // se paró hace poco y sin llegar a meta: ¿es la misma carrera (parada sin querer) o una nueva?
+        val km = prefs.getFloat("km", 0f)
+        val reciente = System.currentTimeMillis() - prefs.getLong("km_t", 0) < 6 * 3600_000L && !prefs.contains("meta_t")
+        if (reciente && km > 0.5f) {
+            val t = String.format(Locale("es", "ES"), "%.1f", km)
+            mostrar("¿Seguir donde ibas?", "El último seguimiento se quedó en el km $t.",
+                Boton("Seguir desde el km $t") { arrancar(servicio, true) },
+                Boton("Empezar de cero") { arrancar(servicio, false) })
+        } else arrancar(servicio, false)
+    }
+
+    private fun arrancar(servicio: Intent, retomar: Boolean) {
         val e = prefs.edit().putBoolean("empezar_pendiente", true).putLong("empezar_t", System.currentTimeMillis()).remove("web_estado")
-        if (!retomar) e.putFloat("km", 0f).putInt("aviso", 0).remove("ultimo_aviso").remove("estado_km").remove("meta_t")
+        if (!retomar) e.putFloat("km", 0f).putInt("aviso", 0).remove("ultimo_aviso").remove("estado_km").remove("meta_t").remove("km_t")
         e.apply()
         startForegroundService(servicio)
         reloj.postDelayed({ pintar() }, 500)
@@ -699,7 +736,8 @@ class MainActivity : Activity() {
             val msg = Seguimiento.empezarEnLaWeb(this)
             runOnUiThread {
                 pintar()
-                dialogo("Seguimiento en marcha", (msg ?: "Sin cobertura ahora mismo: la web se pondrá en marcha sola en cuanto la haya.") +
+                dialogo("Seguimiento en marcha", (msg ?: if (Seguimiento.bloqueado(this)) "La web no acepta ahora las posiciones de este móvil: se guardan y se reintenta. Si sigue así, vuelve a escanear el código del panel."
+                    else "Sin cobertura ahora mismo: la web se pondrá en marcha sola en cuanto la haya.") +
                     "\n\nYa puedes guardar el móvil: la app sigue sola con la pantalla apagada.")
             }
         }
@@ -730,7 +768,7 @@ class MainActivity : Activity() {
         val id = campo("Identificador", prefs.getString("id", "") ?: "", InputType.TYPE_CLASS_TEXT)
         val caja = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         caja.addView(url); caja.addView(id, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 10.px() })
-        mostrarVista("Configurar a mano", "La dirección y el identificador salen en el panel, pestaña Móvil.", caja,
+        mostrarVista("Configurar a mano", "La dirección y el identificador salen en el panel, en «Conectar el móvil».", caja,
             Boton("Guardar") { configurar(url.text.toString().trim().trimEnd('/'), id.text.toString().trim()) },
             Boton("Cancelar") {})
     }

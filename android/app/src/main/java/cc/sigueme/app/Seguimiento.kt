@@ -40,6 +40,20 @@ class Seguimiento : Service(), LocationListener {
     private var ultimoEnvio = 0L
     private var ultimoAviso = 0L
     private var ultimaFija = 0L
+    private var sinEncajar = 0            // lecturas seguidas sin sitio en la ruta
+    private var ultimaLectura = 0L
+    private var avisadoSinGps = false
+    private val vigia = android.os.Handler(Looper.getMainLooper())
+    // el GPS se calla (el móvil lo duerme, muy tapado): antes, ni un aviso y la familia veía «sin señal» sin saberlo él
+    private val mirarGps = object : Runnable {
+        override fun run() {
+            if (!avisadoSinGps && System.currentTimeMillis() - ultimaLectura > 3 * 60_000) {
+                avisadoSinGps = true
+                avisar(this@Seguimiento, "Sin señal GPS · saca el móvil o mira que la ubicación esté encendida")
+            }
+            vigia.postDelayed(this, 60_000)
+        }
+    }
     private var planCargado = 0L          // fecha de plan.json: si cambia, se recarga en marcha
     // vuelve la cobertura: fuera la espera y la cola sale ya, sin esperar al siguiente intento
     private val alVolverLaRed = object : ConnectivityManager.NetworkCallback() {
@@ -73,6 +87,8 @@ class Seguimiento : Service(), LocationListener {
         cierre = (getSystemService(POWER_SERVICE) as PowerManager)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "sigueme:carrera").apply { acquire(16 * 3600 * 1000L) }
         try { (getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager).registerDefaultNetworkCallback(alVolverLaRed) } catch (_: Exception) {}
+        ultimaLectura = System.currentTimeMillis()
+        vigia.postDelayed(mirarGps, 60_000)
         lm = getSystemService(LOCATION_SERVICE) as LocationManager
         try {
             lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 5000L, 0f, this, Looper.getMainLooper())
@@ -95,6 +111,7 @@ class Seguimiento : Service(), LocationListener {
 
     override fun onDestroy() {
         corriendo = false
+        vigia.removeCallbacks(mirarGps)
         prefs(this).edit().putBoolean("empezar_pendiente", false).apply()     // PARAR: la web ya no se pone en marcha
         try { (getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager).unregisterNetworkCallback(alVolverLaRed) } catch (_: Exception) {}
         if (!::lm.isInitialized) { super.onDestroy(); return }
@@ -109,16 +126,22 @@ class Seguimiento : Service(), LocationListener {
     override fun onLocationChanged(l: Location) {
         if (l.hasAccuracy() && l.accuracy > 100) return          // arranque en frío, túneles
         val p = prefs(this)
+        // ⚠️ ANTES de apuntar este punto: contándolo, la cola nunca estaba a 0 y el seguimiento no se paraba solo en meta
+        val pend = pendientes(this)
         apuntar(this, l, bateria())
         recargarPlan()
         val ahora = System.currentTimeMillis()
+        ultimaLectura = ahora; avisadoSinGps = false
         val e = p.edit()                     // un solo guardado por lectura (antes, tres)
         var texto = "Sin plan de avisos"
         val pl = plan
         if (pl != null && pl.antesDeSalir(ahora)) {
             texto = "En la salida · empieza a las ${pl.horaSalida}"
         } else if (pl != null) {
-            val k = pl.kmEnRuta(l.latitude, l.longitude, p.getFloat("km", 0f).toDouble())
+            val ultimo = p.getFloat("km", 0f).toDouble()
+            val k = pl.kmEnRuta(l.latitude, l.longitude, ultimo,
+                pl.kmPosible(ultimo, ahora, p.getLong("km_t", 0), p.getLong("empezar_t", 0), sinEncajar))
+            sinEncajar = if (k == null) sinEncajar + 1 else 0
             texto = if (k == null) "Fuera de la ruta (más de 150 m)" else String.format(Locale("es", "ES"), "Km %.1f de %.1f km", k, pl.distancia)
             if (k != null) {
                 e.putFloat("km", k.toFloat()).putLong("km_t", ahora)
@@ -137,22 +160,21 @@ class Seguimiento : Service(), LocationListener {
                     if (meta == 0L) {
                         e.putLong("meta_t", ahora)
                         avisar(this, "¡Meta! · el seguimiento se para solo en 15 min")
-                    } else if (ahora - meta > 15 * 60_000 && pendientes(this) == 0) {
-                        e.apply(); stopSelf(); return
+                    } else if (ahora - meta > 15 * 60_000 && pend == 0) {
+                        e.remove("km_t").remove("meta_t").apply(); stopSelf(); return      // acabada: la próxima, desde cero
                     }
                 }
             }
         }
         // lejos de la ruta después de meta (camino del coche): también se para a los 15 min
         val metaT = p.getLong("meta_t", 0)
-        if (metaT > 0 && ahora - metaT > 15 * 60_000 && pendientes(this) == 0) { e.apply(); stopSelf(); return }
+        if (metaT > 0 && ahora - metaT > 15 * 60_000 && pend == 0) { e.remove("km_t").remove("meta_t").apply(); stopSelf(); return }
         e.putString("estado_km", texto).apply()
         // la notificación fija, una vez por minuto: cada 5 s gastaba y alguna app de
         // pulsera la podía reenviar
         if (ahora - ultimaFija > 60_000) {
             ultimaFija = ahora
-            val pendientes = pendientes(this)
-            nm().notify(FIJA, fija(texto, if (pendientes > 0) "$pendientes posiciones esperando cobertura" else "Posición enviada"))
+            nm().notify(FIJA, fija(texto, if (pend > 0 && sinEnviar(this)) "$pend posiciones esperando cobertura" else "Posición enviada"))
         }
         // un envío cada vez: con mala cobertura cada intento tarda; sin esto se amontonaban
         if (ahora - ultimoEnvio > 20_000 && ahora >= esperaHasta && !enviando.get()) {
@@ -195,7 +217,7 @@ class Seguimiento : Service(), LocationListener {
         /** Escribe entero o nada: a un temporal y luego se renombra. */
         fun escribirSeguro(f: File, texto: String) {
             val tmp = File(f.parentFile, f.name + ".tmp")
-            tmp.writeText(texto)
+            try { tmp.writeText(texto) } catch (e: Exception) { tmp.delete(); throw e }      // móvil sin espacio
             if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) }
         }
 
@@ -256,17 +278,25 @@ class Seguimiento : Service(), LocationListener {
         /** ¿El servidor nos ha dicho que paremos? 403 = identificador no válido (hasta
          *  volver a configurar), 429 = demasiados intentos (15 min). Insistir solo
          *  alargaba el bloqueo de la IP. */
-        private fun bloqueado(c: Context) = System.currentTimeMillis() < prefs(c).getLong("bloqueado_hasta", 0)
+        fun bloqueado(c: Context) = System.currentTimeMillis() < prefs(c).getLong("bloqueado_hasta", 0)
         private fun identificadorMalo(codigo: Int, cuerpo: String) = codigo == 403 && cuerpo.contains("identificador")
-        private fun bloquear(c: Context, codigo: Int, cuerpo: String = "") {
+        private fun bloquear(c: Context, codigo: Int, cuerpo: String = ""): Boolean {
             // un 403 de la red (WAF, Cloudflare) viene con HTML y es pasajero: no hay que volver a escanear nada
-            val permanente = identificadorMalo(codigo, cuerpo)
-            val hasta = if (permanente) Long.MAX_VALUE else System.currentTimeMillis() + 15 * 60_000
-            prefs(c).edit().putLong("bloqueado_hasta", hasta).putString("web_estado",
-                if (permanente) "identificador no válido: vuelve a escanear el código del panel"
+            // y uno solo de «identificador» tampoco basta (una de las dos Pis recién arrancada, sin los datos al día): a la tercera
+            val malos = if (identificadorMalo(codigo, cuerpo)) prefs(c).getInt("malos", 0) + 1 else 0
+            val permanente = malos >= 3
+            val hasta = if (permanente) Long.MAX_VALUE else System.currentTimeMillis() + (if (malos > 0) 3 else 15) * 60_000L
+            prefs(c).edit().putInt("malos", malos).putLong("bloqueado_hasta", hasta).putString("web_estado",
+                if (malos in 1..2) "el servidor no reconoce el identificador: se reintenta en 3 min"
+                else if (permanente) "identificador no válido: vuelve a escanear el código del panel"
                 else if (codigo == 403) "la red rechazó el acceso: se reintenta en 15 min"
                 else "demasiados intentos: se reintenta en 15 min").apply()
+            return permanente
         }
+        fun desbloquear(c: Context) = prefs(c).edit().remove("bloqueado_hasta").remove("malos").apply()
+
+        /** Más de 90 s sin poder mandar nada. Con cobertura siempre hay algún punto esperando su turno (salen cada 20 s). */
+        fun sinEnviar(c: Context) = prefs(c).let { System.currentTimeMillis() - maxOf(it.getLong("enviado_t", 0), it.getLong("empezar_t", 0)) > 90_000 }
 
         /** EMPEZAR pone en marcha la carrera en la web; sin cobertura en ese
          *  momento, se reintenta con cada envío hasta que llega. Baja también el
@@ -281,17 +311,17 @@ class Seguimiento : Service(), LocationListener {
                 val (codigo, txt) = try { post("$url/api/plan", JSONObject().put("device_id", id).put("accion", "empezar").put("t", p.getLong("empezar_t", 0L)).toString()) }
                                     catch (e: Exception) { return null }
                 if (codigo == 403 || codigo == 429) {
-                    bloquear(c, codigo, txt)
-                    val malo = identificadorMalo(codigo, txt)
+                    val malo = bloquear(c, codigo, txt)
                     if (malo) p.edit().putBoolean("empezar_pendiente", false).apply()
-                    return if (malo) "El servidor no reconoce el identificador: vuelve a escanear el código del panel (pestaña Móvil)."
+                    return if (malo) "El servidor no reconoce el identificador: vuelve a escanear el código del panel («Conectar el móvil»)."
+                           else if (identificadorMalo(codigo, txt)) "El servidor no reconoce el identificador. La app lo reintenta sola en 3 minutos; si sigue igual, vuelve a escanear el código del panel."
                            else if (codigo == 403) "La red rechazó la petición (403): la app lo reintenta sola en 15 minutos."
                            else "Demasiados intentos fallidos: la app lo reintenta sola en 15 minutos."
                 }
                 if (codigo != 200) return null
                 try { Plan(txt); escribirSeguro(File(c.filesDir, "plan.json"), txt) } catch (e: Exception) {}
                 val msg = try { JSONObject(txt).optString("mensaje", "") } catch (e: Exception) { "" }
-                p.edit().putBoolean("empezar_pendiente", false).putString("web_estado", msg).apply()
+                p.edit().putBoolean("empezar_pendiente", false).putString("web_estado", msg).remove("malos").apply()
                 return msg
             } finally {
                 empezando.set(false)
@@ -335,13 +365,19 @@ class Seguimiento : Service(), LocationListener {
                             if (codigo == 403 || codigo == 429) { bloquear(c, codigo, respuesta); return }
                             // el servidor no acepta ESE lote y reintentar no lo arregla: se descarta, o taparía los de detrás
                             if (codigo == 400 || codigo == 413 || codigo == 422) { hechas += lote.size; continue }
-                            if (codigo != 200) { fallo(); return }
+                            // un wifi con página de acceso (hotel, bar) contesta 200 a todo: solo vale el «ok» del servidor
+                            val bien = codigo == 200 && try { JSONObject(respuesta).optBoolean("ok") } catch (e: Exception) { false }
+                            if (!bien) { fallo(); return }
                         }
                         hechas += lote.size
                     }
                     espera = 20_000L; esperaHasta = 0L
                 } finally {
-                    if (hechas > 0) { quitar(c, hechas); p.edit().putLong("enviado_t", System.currentTimeMillis()).apply() }
+                    if (hechas > 0) {
+                        p.edit().putLong("enviado_t", System.currentTimeMillis()).remove("malos").apply()
+                        // sin espacio no se puede reescribir la cola: se volverá a mandar (el servidor descarta los repetidos)
+                        try { quitar(c, hechas) } catch (e: Exception) { fallo() }
+                    }
                 }
             } finally {
                 enviando.set(false)

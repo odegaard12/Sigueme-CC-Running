@@ -44,8 +44,10 @@ codigos = {}
 lat, lon = ruta['coords'][20][1], ruta['coords'][20][0]
 for i in range(600):
     q = urllib.parse.urlencode({'id': yo['ident'], 'lat': lat, 'lon': lon, 'timestamp': int(time.time()) + i, 'batt': 70})
-    try: s = urllib.request.urlopen(urllib.request.Request(U + '/api/gps?' + q, data=b'', method='POST'), timeout=20).status
-    except urllib.error.HTTPError as e: s = e.code
+    for intento in range(5):        # Windows corta alguna conexión con tantas abiertas a la vez: se reintenta, como hace la app
+        try: s = urllib.request.urlopen(urllib.request.Request(U + '/api/gps?' + q, data=b'', method='POST'), timeout=20).status; break
+        except urllib.error.HTTPError as e: s = e.code; break
+        except OSError as e: s = type(e).__name__; time.sleep(0.2)
     codigos[s] = codigos.get(s, 0) + 1
 parar[0] = True
 ok(codigos == {200: 600}, f'600 posiciones válidas con 12 espectadores pidiendo la página sin parar: todas aceptadas ({codigos})')

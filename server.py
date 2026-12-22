@@ -114,8 +114,10 @@ def _admin_frenado():
         return len(_fallos_admin) >= FALLOS_GLOBALES
 
 
-def credenciales_ok(usuario, clave):
-    """True/False si la clave es buena o mala; None si ahora no se puede comprobar
+def credenciales_ok(usuario, clave, conocido=False):
+    """conocido: el navegador ya entró antes con la clave buena (cookie disp). A ese no le afecta el freno global:
+    si no, cualquiera que fallase 60 claves a propósito dejaba al dueño fuera de su panel durante una hora.
+    True/False si la clave es buena o mala; None si ahora no se puede comprobar
     (Pi ocupada o freno global): el que llama contesta 503 y NO lo cuenta como fallo,
     para que una avalancha de intentos no haga pasar por mala la clave del dueño."""
     if not (ADMIN_USER and ADMIN_HASH):
@@ -125,7 +127,7 @@ def credenciales_ok(usuario, clave):
         sal = bytes.fromhex(sal)
     except ValueError:
         return False
-    if _admin_frenado():
+    if not conocido and _admin_frenado():
         return None
     if not _scrypt_sem.acquire(timeout=3):
         return None
@@ -137,10 +139,14 @@ def credenciales_ok(usuario, clave):
     # Las dos comparaciones siempre, en tiempo constante.
     ok = (compare_digest(str(usuario).encode(), ADMIN_USER.encode())
           & compare_digest(calculado.encode(), esperado.encode())) and tipo == "scrypt"
-    if not ok:
-        with _fallos_admin_lock:
-            _fallos_admin.append(time.time())
+    if not ok and not conocido:
+        _fallo_global()
     return bool(ok)
+
+
+def _fallo_global():
+    with _fallos_admin_lock:
+        _fallos_admin.append(time.time())
 
 
 # --- fotos subidas: PNG reconstruido, sin nada escondido -----------------------
@@ -268,6 +274,14 @@ def live_publico():
     p["en_seguimiento"] = bool(d.get("livetrack_url"))
     if not d.get("started_at"):
         p["lat"] = p["lon"] = None              # sin carrera empezada no se publica dónde está nadie
+    elif p.get("lat") is not None and p.get("lon") is not None:
+        # puesta en marcha antes de la hora (desde 1 h antes): hasta la salida solo se ve si ya está en ella, no en casa ni en el coche
+        try:
+            if datetime.fromisoformat(d["started_at"]) > datetime.now(timezone.utc) \
+                    and km_entre((p["lat"], p["lon"]), puntos_de_la_ruta()[0]) > 0.8:
+                p["lat"] = p["lon"] = None
+        except (OSError, ValueError, KeyError, IndexError, TypeError):
+            p["lat"] = p["lon"] = None
     # carrera.json "ocultar_m": si la salida o la meta son en casa, la posición
     # no se publica a menos de esos metros de ellas
     ocultar = carrera().get("ocultar_m") or 0
@@ -594,18 +608,7 @@ def limpiar_avituallamientos(lista):
 
 
 def densificar(coords, paso_km=0.1, tope=40000):
-    """Un vértice como mucho cada 100 m (la app calcula su km sobre los vértices)."""
-    if len(coords) < 2:
-        return coords
-    salida = [coords[0]]
-    for a, b in zip(coords, coords[1:]):
-        n = int(km_entre((a[1], a[0]), (b[1], b[0])) / paso_km)
-        if n > 0 and len(salida) + n < tope:
-            for i in range(1, n + 1):
-                f = i / (n + 1)
-                salida.append([round(a[0] + (b[0] - a[0]) * f, 6), round(a[1] + (b[1] - a[1]) * f, 6)])
-        salida.append(b)
-    return salida
+    return herramienta("directos").densificar(coords, paso_km, tope)
 
 
 def reescalar_ruta(nueva):
@@ -676,6 +679,27 @@ def nombre_sitio(host):
     return h.split(".")[0]
 
 
+def salida_oficial():
+    """El instante oficial de salida de la carrera preparada (fecha y hora de carrera.json), o None."""
+    c = carrera()
+    try:
+        return datetime.fromisoformat(f"{c['fecha']}T{c['hora_salida']}").replace(tzinfo=zona_carrera())
+    except (KeyError, ValueError, TypeError):
+        return None
+
+
+def corriendo_ahora(live):
+    """¿Está corriendo de verdad? Con la salida ya dada (el GPS la pone en marcha hasta 1 h antes, con la hora oficial), sin
+    meta y dentro del límite: una carrera que se quedó sin cerrar no puede anunciarse «en directo» para siempre."""
+    if not live.get("started_at") or live.get("finished_at"):
+        return False
+    try:
+        va = (datetime.now(timezone.utc) - datetime.fromisoformat(live["started_at"])).total_seconds()
+        return 0 <= va < 3600 * max(12.0, float(carrera().get("limite_h") or 0))
+    except (ValueError, TypeError):
+        return False
+
+
 def directo_ahora():
     """¿La portada es la carrera? En marcha, o preparada para hoy (o ya pasada y sin archivar).
     Con una carrera para otro día, la portada es la de las rutas (con la carrera como «próxima»)."""
@@ -738,8 +762,28 @@ def csp_web():
 SESION_HORAS = 12
 
 
+EPOCA = ".sesiones_epoca"            # «Cerrar todas las sesiones» la cambia: todo lo firmado antes deja de valer
+
+
+def _epoca():
+    try:
+        with open(os.path.join(ROOT, EPOCA), encoding="ascii") as f:
+            return f.read().strip()
+    except (OSError, ValueError):
+        return ""
+
+
+def cerrar_todas_las_sesiones():
+    fd, tmp = tempfile.mkstemp(dir=ROOT, prefix=".epoca.", suffix=".tmp")
+    with os.fdopen(fd, "w", encoding="ascii") as f:
+        f.write(secrets.token_hex(16))
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, os.path.join(ROOT, EPOCA))
+
+
 def _firma(exp):
-    clave = hashlib.sha256(b"sesion-panel\0" + ADMIN_HASH.encode()).digest()
+    clave = hashlib.sha256(b"sesion-panel\0" + ADMIN_HASH.encode() + _epoca().encode()).digest()
     return hmac.new(clave, str(exp).encode(), hashlib.sha256).hexdigest()
 
 
@@ -764,9 +808,9 @@ def _revocadas():
     return _revocadas_cache["datos"]
 
 
-def nueva_sesion():
+def nueva_sesion(nonce=None):
     exp = int(time.time()) + SESION_HORAS * 3600
-    nonce = secrets.token_hex(8)
+    nonce = nonce or secrets.token_hex(8)
     return f"{exp}.{nonce}.{_firma(f'{exp}.{nonce}')}"
 
 
@@ -807,16 +851,19 @@ revocadas_lock = threading.Lock()
 
 def revocar_sesion(cabecera_cookie):
     """Cerrar sesión de verdad: la cookie robada o copiada deja de valer en las dos Pis."""
+    fuera = {}
     p = _partes_sesion(cabecera_cookie)
-    if not p or not p[1]:
-        return
-    exp, nonce, firma, msg = p
-    if not compare_digest(firma.encode(), _firma(msg).encode()):
+    if p and p[1] and compare_digest(p[2].encode(), _firma(p[3]).encode()):
+        fuera[p[1]] = p[0]
+    i = _partes_invitado(cabecera_cookie)         # la de «Mis carreras» también: antes seguía valiendo 12 h tras salir
+    if i:
+        fuera[i[2]] = i[1]
+    if not fuera:
         return
     ahora = time.time()
     with revocadas_lock:
         datos = {k: v for k, v in _revocadas().items() if isinstance(v, (int, float)) and v > ahora}
-        datos[nonce] = exp
+        datos.update(fuera)
         try:
             escribir_json(REVOCADAS, datos)
         except OSError:
@@ -845,18 +892,35 @@ def _inv_huella(usuario):
     """Un trozo del hash del código del invitado (el dueño, fijo): cambia con un código nuevo o una cuenta nueva."""
     inv = invitados_mod()
     if usuario == inv.DUENO:
-        return "dueno"
+        return "dueno" + _epoca()
     return str((inv._registro(ROOT, usuario) or {}).get("hash", ""))[-16:]
 
 
-def _inv_firma(usuario, exp):
+def _inv_firma(usuario, exp, nonce):
     clave = hashlib.sha256(b"sesion-invitado\0" + ADMIN_HASH.encode()).digest()
-    return hmac.new(clave, f"{usuario}.{exp}.{_inv_huella(usuario)}".encode(), hashlib.sha256).hexdigest()
+    return hmac.new(clave, f"{usuario}.{exp}.{nonce}.{_inv_huella(usuario)}".encode(), hashlib.sha256).hexdigest()
 
 
-def nueva_sesion_invitado(usuario):
+def nueva_sesion_invitado(usuario, nonce=None):
     exp = int(time.time()) + INV_SESION_HORAS * 3600
-    return f"{usuario}.{exp}.{_inv_firma(usuario, exp)}"
+    nonce = nonce or secrets.token_hex(8)
+    return f"{usuario}.{exp}.{nonce}.{_inv_firma(usuario, exp, nonce)}"
+
+
+def _partes_invitado(cabecera_cookie):
+    """(usuario, exp, nonce) de la cookie inv si está bien firmada y no ha caducado ni se ha cerrado; si no, None."""
+    for trozo in (cabecera_cookie or "").split(";"):
+        nombre, _, valor = trozo.strip().partition("=")
+        p = valor.split(".") if nombre == "inv" else ()
+        if len(p) != 4:
+            continue
+        usuario, exp, nonce, firma = p
+        if invitados_mod().USUARIO_RE.match(usuario) and exp.isascii() and exp.isdigit() and len(exp) < 15 \
+                and nonce.isascii() and nonce.isalnum() and len(nonce) <= 32 and int(exp) > time.time() \
+                and compare_digest(firma.encode(), _inv_firma(usuario, int(exp), nonce).encode()) \
+                and nonce not in _revocadas():
+            return usuario, int(exp), nonce
+    return None
 
 
 def invitado_de(cabecera_cookie):
@@ -866,16 +930,116 @@ def invitado_de(cabecera_cookie):
     inv = invitados_mod()
     if sesion_valida(cabecera_cookie):
         return inv.DUENO              # quien está dentro del panel es el dueño: entra directo a «Mis rutas»
-    for trozo in cabecera_cookie.split(";"):
+    p = _partes_invitado(cabecera_cookie)
+    return p[0] if p and inv.activo(ROOT, p[0]) else None
+
+
+# --- acceso del dueño: equipo conocido, verificación en dos pasos y registro de accesos ---------------
+DISP_DIAS = 180
+DOS_PASOS = ".dos_pasos.json"          # {secreto, ultimo, reserva}: oculto (no se sirve) y solo legible por el servicio
+ACCESOS = ".accesos.json"
+_dos_pasos_nuevo = {}                  # secreto enseñado en el panel y aún sin confirmar
+_acceso_lock = threading.Lock()
+
+
+def _firma_disp(msg):
+    clave = hashlib.sha256(b"dispositivo\0" + ADMIN_HASH.encode() + _epoca().encode()).digest()
+    return hmac.new(clave, msg.encode(), hashlib.sha256).hexdigest()
+
+
+def nuevo_dispositivo(recordar):
+    """Cookie de equipo conocido. recordar: además, aquí no se vuelve a pedir el segundo paso."""
+    msg = f"{int(time.time()) + DISP_DIAS * 86400}.{int(bool(recordar))}.{secrets.token_hex(8)}"
+    return f"{msg}.{_firma_disp(msg)}"
+
+
+def dispositivo_de(cabecera_cookie):
+    """(conocido, recordado)"""
+    for trozo in (cabecera_cookie or "").split(";"):
         nombre, _, valor = trozo.strip().partition("=")
-        if nombre == "inv":
-            usuario, _, resto = valor.partition(".")
-            exp, _, firma = resto.partition(".")
-            if inv.USUARIO_RE.match(usuario) and exp.isascii() and exp.isdigit() and len(exp) < 15 \
-                    and int(exp) > time.time() and compare_digest(firma.encode(), _inv_firma(usuario, int(exp)).encode()) \
-                    and inv.activo(ROOT, usuario):
-                return usuario
+        p = valor.split(".") if nombre == "disp" else ()
+        if len(p) == 4 and p[0].isascii() and p[0].isdigit() and len(p[0]) < 15 and int(p[0]) > time.time() \
+                and compare_digest(p[3].encode(), _firma_disp(".".join(p[:3])).encode()):
+            return True, p[1] == "1"
+    return False, False
+
+
+def _codigo_totp(secreto, paso):
+    """RFC 6238 (SHA-1, 30 s, 6 cifras): lo que entienden todas las apps de códigos."""
+    h = hmac.new(base64.b32decode(secreto), paso.to_bytes(8, "big"), hashlib.sha1).digest()
+    i = h[-1] & 15
+    return f"{(int.from_bytes(h[i:i + 4], 'big') & 0x7FFFFFFF) % 1_000_000:06d}"
+
+
+def _paso_totp(secreto, codigo, desde=-1):
+    """El intervalo al que corresponde el código (el actual o los de al lado, por relojes desajustados); None si no vale."""
+    ahora = int(time.time()) // 30
+    for paso in (ahora, ahora - 1, ahora + 1):
+        if paso > desde and compare_digest(_codigo_totp(secreto, paso).encode(), codigo.encode()):
+            return paso
     return None
+
+
+def dos_pasos_activo():
+    return os.path.exists(os.path.join(ROOT, DOS_PASOS))
+
+
+def segundo_paso_ok(codigo):
+    """Código de la app o uno de reserva. Cada uno vale una vez. Con el fichero ilegible no se deja pasar."""
+    codigo = re.sub(r"[\s-]", "", str(codigo or "")).upper()
+    with _acceso_lock:
+        d = leer_json(DOS_PASOS)
+        try:
+            if re.fullmatch(r"[0-9]{6}", codigo):
+                paso = _paso_totp(d["secreto"], codigo, int(d.get("ultimo") or -1))
+                if paso is None:
+                    return False
+                d["ultimo"] = paso
+            else:
+                h = hashlib.sha256(codigo.encode()).hexdigest()
+                if h not in d["reserva"]:
+                    return False
+                d["reserva"].remove(h)
+            escribir_json(DOS_PASOS, d)
+            return True
+        except (KeyError, TypeError, ValueError, AttributeError, OSError):
+            return False
+
+
+def dos_pasos_activar(codigo):
+    """Confirma el secreto recién enseñado; devuelve los códigos de reserva (solo se ven ahora) o None."""
+    secreto = _dos_pasos_nuevo.get("secreto")
+    codigo = re.sub(r"\s", "", str(codigo or ""))
+    paso = _paso_totp(secreto, codigo) if secreto and re.fullmatch(r"[0-9]{6}", codigo) else None
+    if paso is None:
+        return None
+    reserva = ["".join(secrets.choice("ABCDEFGHJKMNPQRSTUVWXYZ23456789") for _ in range(10)) for _ in range(8)]
+    with _acceso_lock:
+        escribir_json(DOS_PASOS, {"secreto": secreto, "ultimo": paso,
+                                  "reserva": [hashlib.sha256(c.encode()).hexdigest() for c in reserva]})
+        _dos_pasos_nuevo.clear()
+    return [c[:5] + "-" + c[5:] for c in reserva]
+
+
+def navegador_de(agente):
+    """«Chrome en Windows»: lo justo para que el dueño reconozca su propio acceso."""
+    a = str(agente or "")
+    nav = next((n for m, n in (("Edg", "Edge"), ("OPR", "Opera"), ("SamsungBrowser", "Samsung Internet"), ("Firefox", "Firefox"),
+                               ("FxiOS", "Firefox"), ("CriOS", "Chrome"), ("Chrome", "Chrome"), ("Safari", "Safari")) if m in a), "Otro programa")
+    so = next((n for m, n in (("iPhone", "iPhone"), ("iPad", "iPad"), ("Android", "Android"), ("Windows", "Windows"),
+                              ("Mac OS", "Mac"), ("Linux", "Linux")) if m in a), "")
+    return nav + (" en " + so if so else "")
+
+
+def apuntar_acceso(ok, ip, agente):
+    """Los últimos accesos al panel, buenos y malos: el dueño los ve en «Seguridad»."""
+    with _acceso_lock:
+        lista = leer_json(ACCESOS)
+        lista = lista if isinstance(lista, list) else []
+        try:
+            escribir_json(ACCESOS, (lista + [{"t": int(time.time()), "ok": bool(ok), "ip": ip, "nav": navegador_de(agente)}])[-30:])
+        except OSError:
+            pass
 
 
 _gpx_inv_sem = threading.BoundedSemaphore(1)     # un GPX de invitado a la vez: la Pi es pequeña
@@ -1177,6 +1341,35 @@ def ha_llegado(t, se_alejo=False):
         return km_entre((t["lat"], t["lon"]), punto_de_meta()) < 0.2
     except (OSError, ValueError, KeyError, IndexError, TypeError):
         return False                      # sin ruta no hay meta, pero la posición se publica
+
+
+def afinar_llegada(live, puntos):
+    """La llegada se da en cuanto entra a menos de 200 m (así la web no se queda esperando), pero a pie eso es casi un minuto
+    antes de cruzar: mientras se sigue acercando, la hora se corrige a la del punto más cercano a la meta. Se deja de mirar
+    cuando se aleja 20 m o pasan 5 min. Solo toca la llegada que puso el GPS: la escrita a mano no coincide con la marca."""
+    fin = live.get("finished_at")
+    if not fin:
+        return {}
+    marca = live.get("meta_gps") or {}
+    try:
+        meta, fin_t = punto_de_meta(), datetime.fromisoformat(fin).timestamp()
+        if marca.get("fin") != fin:
+            q = next((q for q in puntos if abs(q["t"] - fin_t) < 0.01), None)
+            if not q:
+                return {}
+            marca = {"fin": fin, "t0": fin_t, "d": km_entre((q["lat"], q["lon"]), meta)}
+        for q in puntos:
+            if marca.get("hecho") or q["t"] <= fin_t:
+                continue
+            d = km_entre((q["lat"], q["lon"]), meta)
+            if d > marca["d"] + 0.02 or q["t"] - marca["t0"] > 300:
+                marca = dict(marca, hecho=True)
+            elif d < marca["d"]:
+                fin_t = q["t"]
+                marca = dict(marca, d=d, fin=datetime.fromtimestamp(fin_t, timezone.utc).isoformat())
+    except (OSError, ValueError, KeyError, IndexError, TypeError):
+        return {}
+    return {"finished_at": marca["fin"], "meta_gps": marca}
 
 
 def alejado_de_meta(lat, lon):
@@ -1548,6 +1741,7 @@ def recibir_gps(puntos):
         lejos = lejos or alejado_de_meta(q["lat"], q["lon"])
     if lejos and not live.get("lejos_de_meta"):
         patch["lejos_de_meta"] = True
+    patch.update(afinar_llegada(dict(live, **patch), en_carrera))
     if ultimo["kmh"] is not None:
         patch["speed_kmh"] = round(ultimo["kmh"], 1)
     else:
@@ -1813,13 +2007,15 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         titulo, texto = textos.get(code, ("Error", "No se ha podido atender la petición."))
         cuerpo = ('<!doctype html><html lang="es"><head><meta charset="utf-8">'
                   '<meta name="viewport" content="width=device-width,initial-scale=1">'
-                  f'<title>{code} · {titulo} · Sígueme CC</title><style>body{{background:#0b1210;color:#eef2ee;'
+                  f'<title>{code} · {titulo} · Sígueme CC</title><style>body{{background:#0e1110;color:#eef1ea;'
                   'font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;'
-                  'text-align:center}h1{font-size:3rem;margin:0}a{color:#7fd46a}</style></head><body><main>'
+                  'text-align:center}h1{font:400 5rem/1 Anton,Impact,sans-serif;margin:0}a{color:#d9f24a;font-weight:700}'
+                  '@font-face{font-family:Anton;src:url(/fonts/anton.woff2)}</style></head><body><main>'
                   f'<h1>{code}</h1><p>{texto}</p><p><a href="/">Volver a Sígueme CC</a></p></main></body></html>').encode()
         self.send_response(code, titulo)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(cuerpo)))
+        self.send_header("Cache-Control", "no-store")
         self.end_headers()
         if getattr(self, "command", None) != "HEAD":
             self.wfile.write(cuerpo)
@@ -1872,11 +2068,15 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         ruta = self._ruta()
         if ruta in ("/", "/index.html"):
             return True
-        # nada de carpetas o ficheros ocultos (.git, .vscode, .claude…)
+        return self._ruta_permitida(ruta)
+
+    @staticmethod
+    def _ruta_permitida(ruta):
+        # nada de carpetas o ficheros ocultos (.git, .vscode…)
         if any(trozo.startswith(".") for trozo in ruta.split("/")):
             return False
-        if ruta.lower().startswith("/invitados"):
-            return False                 # los datos de los invitados nunca se sirven como fichero
+        if ruta.lower().split("/")[1] in ("invitados", "directos", "herramientas", "pruebas", "despliegue", "android"):
+            return False                 # datos de la gente y código: nunca se sirven como fichero
         return os.path.splitext(ruta)[1].lower() in EXTENSIONES_PUBLICAS
 
     def _gps(self, cuerpo=b""):
@@ -1911,6 +2111,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 hecho = True                 # 200 igual: si no, el móvil reintenta ese lote para siempre
             if not hecho:
                 with gps_fallos_lock:
+                    if len(gps_fallos) > 2000:
+                        gps_fallos.clear()
                     gps_fallos[ip] = (n + 1, t0)
                 self._send_json(403, {"error": "identificador incorrecto"})
                 return
@@ -1950,6 +2152,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
     def do_GET(self):
         if self.path.startswith("/api/gps"):
+            if not soy_titular():                    # igual que por POST: la réplica borraría esos puntos
+                return self._send_json(503, {"error": "esta Pi no es la titular: reintenta"})
             self._gps()
             return
         crudo = self.path.split("?")[0]
@@ -2123,6 +2327,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self._send_json(200, {"status_label": "Finalizada"}, cache="public, max-age=300")
         if nombre == "admin.html" or nombre in ("resultado.json", "carrera.json"):
             return self.send_error(404)
+        if not self._ruta_permitida("/" + nombre):
+            return self.send_error(404)
         web = os.path.join(ROOT, nombre)
         if os.path.isfile(web):
             return self._servir_fichero(web)
@@ -2152,11 +2358,16 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                          f'<a class="hero-traza" href="{enlace}" tabindex="-1" aria-hidden="true">{traza_svg(slug)}</a></article>')
         sitio = esc(os.environ.get("SIGUEME_SITIO") or nombre_sitio(re.sub(r":\d+$", "", self.headers.get("Host", ""))))
         live = read_live()          # «en directo» solo si de verdad corre (una carrera preparada para otro día no lo está)
-        en_marcha = '<a class="aviso" href="/">En directo ahora<small>Sigue la carrera</small></a>' if live.get("started_at") and not live.get("finished_at") else ""
+        en_marcha = '<a class="aviso" href="/">En directo ahora<small>Sigue la carrera</small></a>' if corriendo_ahora(live) else ""
         dm, filas_dir = herramienta("directos"), []
-        archivadas_fechas = {str(c.get("fecha") or "") for _, c, _ in carreras_archivadas()}     # la del dueño ya sale arriba, archivada
-        terminadas = [p for p in (dm.publico(ROOT, i) for i in dm._ids(ROOT))
-                      if p and p["estado"] == "terminada" and str(p.get("fecha") or "") not in archivadas_fechas]
+        archivadas = {(c.get("fecha"), c.get("hora_salida")) for _, c, _ in carreras_archivadas()}
+        def repetida(id_):       # la misma carrera del dueño ya sale arriba, archivada; las de los invitados de ese día, no
+            c = dm.carrera(ROOT, id_) or {}
+            return (c.get("fecha"), c.get("hora_salida")) in archivadas and any(x.get("usuario") == "dueno" for x in c.get("corredores", []))
+        todas_dir = [p for p in (dm.publico(ROOT, i) for i in dm._ids(ROOT) if not repetida(i)) if p]
+        terminadas = [p for p in todas_dir if p["estado"] == "terminada"]
+        en_marcha += "".join(f'<a class="aviso" href="/d/{esc(p["id"])}">En directo: {esc(p["nombre"])}<small>Sigue la carrera</small></a>'
+                             for p in todas_dir if p["estado"] == "en_directo")
         for p in sorted(terminadas, key=lambda x: -x["salida_ts"]):
             f = str(p.get("fecha") or "")
             fecha = (f"{int(f[8:10])} {'ene feb mar abr may jun jul ago sep oct nov dic'.split()[int(f[5:7]) - 1]} {f[:4]}"
@@ -2185,14 +2396,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         html = ('<!doctype html><html lang="es"><head><meta charset="utf-8">'
                 '<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0e1110">'
                 f'<title>Carreras · {sitio}</title><meta name="description" content="Todas las carreras seguidas con Sígueme CC">'
-                '<link rel="icon" type="image/png" href="/favicon.png?v=4"><link rel="stylesheet" href="/cartel.css?v=23">'
+                '<link rel="icon" type="image/png" href="/favicon.png?v=4"><link rel="stylesheet" href="/cartel.css?v=38">'
                 '</head><body class="cartel"><div class="campo">'
                 f'<header class="barra"><a class="marca" href="/inicio" aria-label="Inicio"></a><nav><a href="/mis-rutas.html">Entrar</a></nav></header>' + '<nav class="pestanas-sitio" aria-label="Secciones"><a href="/inicio">Inicio</a><a href="/carreras/" aria-current="page">Carreras</a><a href="/rutas">Rutas y relojes</a></nav>'
                 '<h1 class="gigante">Carreras</h1>'
                 f'<div class="bajo"><p>{bajo}</p></div></div>'
                 f'<main>{en_marcha}<section class="oscuro" aria-label="Todas las carreras">'
                 f'{"".join(filas) or "<p class=vacio>Todavía no hay carreras archivadas.</p>"}</section></main>'
-                f'<footer class="pie"></footer><script src="/marca-usuario.js?v=2" defer></script></body></html>').encode("utf-8")
+                f'<footer class="pie"></footer><script src="/marca-usuario.js?v=15" defer></script></body></html>').encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(html)))
@@ -2246,6 +2457,17 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self._solo_cabeceras = False
             self.wfile = real
 
+    def send_header(self, clave, valor):
+        if clave.lower() == "cache-control":
+            if getattr(self, "_con_cache", False):       # ya hay una: dos órdenes distintas en la misma respuesta se anulan entre sí
+                return
+            self._con_cache = True
+        super().send_header(clave, valor)
+
+    def send_response(self, *a, **k):
+        self._con_cache = False
+        super().send_response(*a, **k)
+
     def end_headers(self):
         # El navegador se quedaba con el css/js viejo y el usuario veía la web
         # rota después de desplegar. Con no-cache revalida siempre: para
@@ -2292,7 +2514,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         https = "https" in (self.headers.get("X-Forwarded-Proto", "") + self.headers.get("Cf-Visitor", ""))
         # extras: más cookies en la misma respuesta. El dueño tiene DOS sesiones (panel y «Mis carreras»): una entrada abre las dos y una salida cierra las dos
         for valor, nombre in (([(cookie, galleta)] if cookie is not None else []) + list(extras)):
-            horas = INV_SESION_HORAS if nombre == "inv" else SESION_HORAS
+            horas = {"inv": INV_SESION_HORAS, "disp": DISP_DIAS * 24}.get(nombre, SESION_HORAS)
             self.send_header("Set-Cookie", f"{nombre}={valor}; Path={'/api/invitado' if nombre == 'inv' else '/api'}; HttpOnly; SameSite=Strict"
                              + ("; Secure" if https else "")
                              + (f"; Max-Age={horas * 3600}" if valor else "; Max-Age=0"))
@@ -2401,6 +2623,76 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return
         self._send_json(404, {"error": "not found"})
 
+    def _entrar_dueno(self, usuario, clave, codigo2, recordar, ip):
+        """Acceso del dueño, el mismo desde las dos puertas (/api/login y «Mis carreras»). Contesta siempre."""
+        galletas = self.headers.get("Cookie", "")
+        conocido, recordado = dispositivo_de(galletas)
+        agente = self.headers.get("User-Agent")
+        ok = credenciales_ok(usuario, clave, conocido)
+        if ok is None:
+            return self._send_json(503, {"error": "hay muchos intentos ahora mismo: prueba en un minuto"})
+        if not ok:
+            fallo_de(ip)
+            apuntar_acceso(False, self.ip_cliente(), agente)
+            print(f"[admin] clave incorrecta (login) desde {self.ip_cliente()}", flush=True)
+            return self._send_json(403, {"error": "Usuario o clave incorrectos"})
+        if dos_pasos_activo() and not recordado:
+            if not str(codigo2 or "").strip():
+                return self._send_json(401, {"error": "Escribe el código de tu app de verificación", "dos_pasos": True})
+            if not segundo_paso_ok(codigo2):
+                fallo_de(ip)
+                _fallo_global()
+                apuntar_acceso(False, self.ip_cliente(), agente)
+                return self._send_json(401, {"error": "Ese código no vale o ya se ha usado: espera al siguiente", "dos_pasos": True})
+            recordado = recordar is True
+        acierto_de(ip)
+        apuntar_acceso(True, self.ip_cliente(), agente)
+        return self._send_json(200, {"ok": True}, extras=self._galletas_dueno(recordado))
+
+    @staticmethod
+    def _galletas_dueno(recordado):
+        nonce = secrets.token_hex(8)             # el mismo en las dos sesiones: al salir de una caen las dos
+        return [(nueva_sesion(nonce), "adm"), (nueva_sesion_invitado(invitados_mod().DUENO, nonce), "inv"),
+                (nuevo_dispositivo(recordado), "disp")]
+
+    def _seguridad(self, accion, data):
+        """Apartado «Seguridad» del panel: verificación en dos pasos, últimos accesos y cerrar todas las sesiones."""
+        ip, extra, cookies = self.ip_cliente(), {}, ()
+        if accion in ("dos_pasos_preparar", "dos_pasos_quitar", "cerrar_sesiones") and not soy_titular():
+            return self._send_json(503, {"error": "esta Pi no es la titular: prueba otra vez"})
+        if accion in ("dos_pasos_preparar", "dos_pasos_activar", "dos_pasos_quitar") and segundos_de_castigo(ip) > 5:
+            return self._send_json(429, {"error": "demasiados intentos: espera unos minutos"})
+        if accion == "dos_pasos_preparar":
+            if dos_pasos_activo():
+                return self._send_json(409, {"error": "ya está activada"})
+            # con la clave otra vez: quien se encuentre el panel abierto no puede dejar fuera al dueño
+            if not credenciales_ok(ADMIN_USER, data.get("clave", ""), True):
+                fallo_de(ip)
+                return self._send_json(400, {"error": "La clave no es correcta"})
+            _dos_pasos_nuevo["secreto"] = base64.b32encode(secrets.token_bytes(20)).decode()
+            extra = {"secreto": _dos_pasos_nuevo["secreto"],
+                     "url": f"otpauth://totp/Sigueme%20CC:{ADMIN_USER}?secret={_dos_pasos_nuevo['secreto']}&issuer=Sigueme%20CC"}
+        elif accion == "dos_pasos_activar":
+            reserva = dos_pasos_activar(data.get("codigo"))
+            if not reserva:
+                fallo_de(ip)
+                return self._send_json(400, {"error": "Ese código no vale: escribe el que sale ahora en la app"})
+            extra = {"reserva": reserva}
+        elif accion == "dos_pasos_quitar":
+            if not segundo_paso_ok(data.get("codigo")):
+                fallo_de(ip)
+                return self._send_json(400, {"error": "Ese código no vale o ya se ha usado"})
+            os.remove(os.path.join(ROOT, DOS_PASOS))
+        elif accion == "cerrar_sesiones":
+            recordado = dispositivo_de(self.headers.get("Cookie", ""))[1]
+            cerrar_todas_las_sesiones()
+            cookies = self._galletas_dueno(recordado)          # este equipo sigue dentro
+        accesos = leer_json(ACCESOS)
+        d = leer_json(DOS_PASOS) if dos_pasos_activo() else None
+        self._send_json(200, dict(extra, ok=True, dos_pasos=dos_pasos_activo(),
+                                  quedan_reserva=len(d.get("reserva") or []) if isinstance(d, dict) else 0,
+                                  accesos=list(reversed(accesos))[:12] if isinstance(accesos, list) else []), extras=cookies)
+
     def _invitado_post(self):
         ruta = self.path.split("?")[0]
         inv = invitados_mod()
@@ -2424,11 +2716,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     castigo_lock.release()
             usuario = str(d.get("usuario") or "").strip().lower()
             # el dueño también puede entrar aquí con su usuario y su clave del panel
-            es_dueno = bool(ADMIN_USER) and usuario == ADMIN_USER.lower() and credenciales_ok(d.get("usuario", ""), d.get("codigo", ""))
-            if es_dueno is None:
-                self._send_json(503, {"error": "hay muchos intentos ahora mismo: prueba en un minuto"})
+            if ADMIN_USER and usuario == ADMIN_USER.lower():
+                self._entrar_dueno(ADMIN_USER, d.get("codigo", ""), d.get("codigo2"), d.get("recordar"), ip)
                 return
-            if not (es_dueno or inv.comprobar(ROOT, usuario, d.get("codigo", ""))):
+            if not inv.comprobar(ROOT, usuario, d.get("codigo", "")):
                 fallo_de(ip)
                 print(f"[invitado] acceso incorrecto desde {self.ip_cliente()}", flush=True)
                 self._send_json(403, {"error": "Usuario o código incorrecto, o el acceso ha caducado"})
@@ -2436,8 +2727,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             acierto_de(ip)
             purgar_invitados()
             print(f"[invitado] {usuario} entra", flush=True)
-            self._send_json(200, {"ok": True}, cookie=nueva_sesion_invitado(inv.DUENO if es_dueno else usuario), galleta="inv",
-                            extras=[(nueva_sesion(), "adm")] if es_dueno else ())
+            self._send_json(200, {"ok": True}, cookie=nueva_sesion_invitado(usuario), galleta="inv")
             return
         # lo demás: desde esta misma web y con sesión de invitado
         if self.mismo_origen() is not True:
@@ -2516,6 +2806,20 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             acierto_de(ip)
             self._send_json(200, {"ok": True})
             return
+        if ruta == "/api/invitado/situacion":        # ¿se había retirado? (para enseñar el botón que toca al recargar)
+            ip = "ret:" + self.ip_cliente()
+            if segundos_de_castigo(ip) > 5:
+                self._send_json(429, {"error": "demasiados intentos: espera unos minutos"})
+                return
+            d = self._inv_json(2048)
+            dm = herramienta("directos")
+            c, co = dm.buscar(ROOT, str(d.get("ident") or "") if isinstance(d, dict) else "")
+            if not c:
+                fallo_de(ip)
+                self._send_json(403, {"error": "identificador incorrecto"})
+                return
+            self._send_json(200, {"retirado": bool(dm.estado(ROOT, c["id"], co["cid"]).get("retirado"))})
+            return
         if ruta == "/api/invitado/volver":           # deshacer «Retirarme»: basta el identificador del móvil
             ip = "ret:" + self.ip_cliente()
             if segundos_de_castigo(ip) > 5:
@@ -2571,7 +2875,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     self._send_json(200 if hecho else 404, {"ok": True} if hecho else {"error": "esa carrera no existe"})
                     return
                 r = inv._leer_ruta(ROOT, usuario, str(d.get("ruta") or ""))
-                c, yo = dm.crear(ROOT, usuario, d.get("nombre"), r, d.get("fecha"), d.get("hora"), herramienta("plan_avisos").calcular)
+                c, yo = dm.crear(ROOT, usuario, d.get("nombre"), r, dm.fecha_creible(d.get("fecha")), d.get("hora"), herramienta("plan_avisos").calcular)
                 self._send_json(200, {"ok": True, "id": c["id"], "invitacion": c["invitacion"], "ident": yo["ident"]})
                 return
         except ValueError as e:
@@ -2622,8 +2926,18 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     and slug_de(c) not in {x["slug"] for x in lista} and not os.path.exists(os.path.join(ROOT, "resultado.json")):
                 proxima = {k: c.get(k) for k in ("nombre", "lugar", "fecha", "hora_salida", "modalidad", "distancia_km", "desnivel_m")}
                 proxima["traza"] = traza_puntos(None, fichero=os.path.join(ROOT, "route.geojson"))
-            self._send_json(200, {"carreras": lista, "proxima": proxima, "directos": herramienta("directos").lista(ROOT),
-                                  "en_marcha": bool(live.get("started_at") and not live.get("finished_at"))}, cache=cache)
+            if proxima and salida_oficial():
+                proxima["salida_ts"] = salida_oficial().timestamp()       # la cuenta atrás no depende de la zona horaria de quien mira
+            recien = None                    # terminada y sin archivar todavía: que se pueda llegar a ella
+            if live.get("finished_at") and c.get("nombre") and slug_de(c) not in {x["slug"] for x in lista} and not directo_espejo():
+                try:
+                    seg = int((datetime.fromisoformat(live["finished_at"]) - datetime.fromisoformat(live["started_at"])).total_seconds())
+                except (KeyError, ValueError, TypeError):
+                    seg = None
+                recien = dict({k: c.get(k) for k in ("nombre", "lugar", "fecha", "distancia_km", "desnivel_m")}, tiempo_s=seg,
+                              traza=traza_puntos(None, fichero=os.path.join(ROOT, "route.geojson")))
+            self._send_json(200, {"carreras": lista, "proxima": proxima, "recien": recien, "directos": herramienta("directos").lista(ROOT),
+                                  "en_marcha": corriendo_ahora(live)}, cache=cache)
             return
         id_ = (parse_qs(urlparse(self.path).query).get("id") or [""])[0]
         if ruta == "/api/ruta-publica":
@@ -2920,6 +3234,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         a las 09:45 para salir a las 10:00, la web dice «en la salida» hasta las
         10:00 y luego cuenta desde las 10:00, no desde las 09:45)."""
         inicio = self.hora_a_iso(hora) if hora else None
+        oficial = salida_oficial()
+        # salidas cerca de medianoche: EMPEZAR a las 23:45 para salir a las 00:00 es del día SIGUIENTE, no de hoy
+        if inicio and oficial and hora == carrera().get("hora_salida") \
+                and timedelta(hours=-6) <= datetime.now(timezone.utc) - oficial < timedelta(hours=20):
+            inicio = oficial.astimezone(timezone.utc).isoformat()
         parar_simulacion()
         stop_previous_poller()
         apuntar_historial("empezar", hora_salida=hora, origen=origen)
@@ -2952,7 +3271,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return "ya_estaba", "La carrera ya estaba en marcha en la web"
         if reciente:
             return "terminada", "La carrera de hoy ya está terminada en la web"
-        if c.get("fecha") and c["fecha"] != hoy:
+        oficial = salida_oficial()
+        cerca = oficial is not None and timedelta(hours=-6) <= datetime.now(timezone.utc) - oficial < timedelta(hours=20)
+        if c.get("fecha") and c["fecha"] != hoy and not cerca:
             return "otro_dia", f"La carrera es el {c['fecha']}: hoy es solo una prueba (la web no cambia)"
         desde = None
         try:     # cuándo pulsó EMPEZAR (sin cobertura la petición llega tarde); solo si es creíble: últimas 6 h
@@ -3158,20 +3479,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return
         # login: usuario y clave una vez, a cambio de la cookie de sesión
         if self.path == "/api/login":
-            ok = credenciales_ok(data.get("usuario", ""), data.get("password", ""))
-            if ok is None:
-                self._send_json(503, {"error": "hay muchos intentos ahora mismo: prueba en un minuto"})
-                return
-            if not ok:
-                fallo_de(ip)
-                print(f"[admin] clave incorrecta (login) desde {ip}", flush=True)
-                self._send_json(403, {"error": "clave incorrecta"})
-                return
-            acierto_de(ip)
-            self._send_json(200, {"ok": True}, cookie=nueva_sesion(), extras=[(nueva_sesion_invitado(invitados_mod().DUENO), "inv")])
+            self._entrar_dueno(data.get("usuario", ""), data.get("password", ""), data.get("codigo2"), data.get("recordar"), ip)
             return
         # el resto: con sesión (panel) o con usuario y clave en el cuerpo (scripts)
         con_clave = "password" in data and credenciales_ok(data.get("usuario", ""), data.get("password", ""))
+        if con_clave and dos_pasos_activo():         # la clave sola ya no basta: si no, esta puerta se saltaba el segundo paso
+            self._send_json(403, {"error": "con la verificación en dos pasos hay que entrar por la web"})
+            return
         if con_clave is None:
             self._send_json(503, {"error": "hay muchos intentos ahora mismo: prueba en un minuto"})
             return
@@ -3218,6 +3532,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 self._send_json(400, {"error": str(e)})
                 return
             self._send_json(200, dict(extra, ok=True, invitados=inv.listar(ROOT), rutas=inv.todas(ROOT), directos=herramienta("directos").todas(ROOT)))
+            return
+
+        if accion in ("seguridad", "dos_pasos_preparar", "dos_pasos_activar", "dos_pasos_quitar", "cerrar_sesiones"):
+            self._seguridad(accion, data)
             return
 
         if accion == "rotar_gps":
@@ -3514,6 +3832,7 @@ if __name__ == "__main__":
                 print(f"[avisos-ruta] {exc}", flush=True)
             try:        # salidas, llegadas y retiradas para quien sigue una carrera en directo (v1.70)
                 if tengo_la_vip():
+                    herramienta("directos").cerrar_llegadas(ROOT)
                     herramienta("directos").avisar_seguidores(ROOT, herramienta("avisos_web"))
             except Exception as exc:
                 print(f"[avisos-directo] {exc}", flush=True)

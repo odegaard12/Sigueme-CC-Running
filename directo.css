@@ -287,7 +287,7 @@ footer p { margin: 0 0 6px; }
   .cd-datos .cd-ruta { display: none; }
 }
 /* Entrar / Mi panel, igual que en el resto de páginas */
-.cd-entrar-w { display: none; }
-@media (min-width: 600px) { .cd-entrar-w { display: inline-flex; margin-left: 6px; } }
+.cd-entrar-w { display: inline-flex; margin-left: 6px; }
+@media (max-width: 599px) { .cd-entrar-w a { padding: 0 12px !important; font-size: .82rem !important; } }
 .cd-entrar-w a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border: 1.5px solid var(--acento); border-radius: 999px; color: var(--acento); font: 800 .9rem var(--cuerpo); text-decoration: none; white-space: nowrap; }
 .cd-entrar-w a:hover { background: var(--acento); color: var(--tinta); }

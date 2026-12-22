@@ -5,6 +5,7 @@ const $ = id => document.getElementById(id);
 const km = v => String(Math.round(v * 10) / 10).replace('.', ',');
 const base = '/api/invitado';
 let actual = null;          // la ruta abierta
+let aMedias = '';           // de quién era la ruta que se quedó a medio guardar al caducar la sesión
 
 function aviso(id, texto, tipo) { const m = $(id); m.textContent = texto || ''; m.className = 'msg' + (tipo ? ' ' + tipo : ''); }
 // dentro del panel (pestaña «Rutas»): sin cabecera propia, los enlaces a otras páginas abren la página entera y el alto se avisa al panel
@@ -31,8 +32,8 @@ async function api(ruta, opciones = {}) {
   const res = await fetch(base + ruta, Object.assign({ credentials: 'same-origin', signal: AbortSignal.timeout ? AbortSignal.timeout(60000) : undefined }, opciones));
   let datos = null;
   try { datos = await res.json(); } catch (e) { /* GPX u otra cosa */ }
-  if (res.status === 403 && ruta !== '/login') { ver('login'); aviso('msg-login', 'La sesión ha caducado: entra otra vez.', 'err'); throw new Error('sesion'); }
-  if (!res.ok) throw new Error((datos && datos.error) || 'No se pudo completar. Prueba otra vez.');
+  if (res.status === 403 && ruta !== '/login') { if (!$('vista-ruta').hidden) aMedias = acceso.nombre || ''; ver('login'); aviso('msg-login', 'La sesión ha caducado: entra otra vez.', 'err'); throw new Error('sesion'); }
+  if (!res.ok) throw Object.assign(new Error((datos && datos.error) || 'No se pudo completar. Prueba otra vez.'), { dosPasos: !!(datos && datos.dos_pasos) });
   return datos;
 }
 const post = (ruta, cuerpo) => api(ruta, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) });
@@ -43,11 +44,22 @@ $('form-login').addEventListener('submit', async e => {
   e.preventDefault();
   const b = $('entrar'); b.disabled = true; aviso('msg-login', 'Entrando…');
   try {
-    await post('/login', { usuario: $('usuario').value.trim(), codigo: $('codigo').value });
-    $('codigo').value = '';
+    const usuario = $('usuario').value.trim();
+    await post('/login', { usuario, codigo: $('codigo').value, codigo2: $('codigo2').value.trim(), recordar: $('recordar').checked });
+    $('codigo').value = $('codigo2').value = ''; $('paso2').hidden = true;
     aviso('msg-login', '');
+    // la sesión caducó con una ruta a medio rellenar: se vuelve a ella con lo escrito, no a la lista
+    const volver = aMedias && acceso.nombre === aMedias;
+    aMedias = '';
     await lista();
-  } catch (err) { aviso('msg-login', err.message === 'sesion' ? '' : err.message, 'err'); $('codigo').select(); }
+    if (volver) { ver('ruta'); aviso('msg-ruta', 'Sesión renovada. Lo que habías escrito sigue aquí: pulsa «Guardar».', 'ok'); }
+  } catch (err) {
+    if (err.dosPasos) {                 // la clave vale y falta el código de la app de verificación
+      const primera = $('paso2').hidden; $('paso2').hidden = false;
+      aviso('msg-login', err.message, primera ? '' : 'err'); $('codigo2').value = ''; $('codigo2').focus();
+      return;
+    }
+    aviso('msg-login', err.message === 'sesion' ? '' : err.message, 'err'); $('codigo').select(); }
   finally { b.disabled = false; }
 });
 $('salir').addEventListener('click', async () => { try { await post('/logout', {}); } catch (e) { /* da igual */ }
@@ -177,6 +189,7 @@ async function cargarDirectos(abierta) {
 let nRutas = 0, nAbiertas = 0;
 function plegarPropias() {
   const p = $('propias'); if (!p) return;
+  if ($('vista-lista').dataset.pest === 'rutas') { p.open = true; return; }      // en su pestaña siempre abierta: ahí no hay con qué desplegarla
   if (p.dataset.tocado) return;                       // si la abrió o cerró él, se respeta
   p.open = nRutas > 0 || !!acceso.dueno || (!hayDirectos && !nAbiertas);
 }
@@ -214,10 +227,15 @@ $('d-crear').addEventListener('click', async () => {
   if (!fechaD) { aviso('msg-directo', 'Pon el día de la carrera.', 'err'); return; }
   if (!hora) { aviso('msg-directo', 'Pon la hora de salida.', 'err'); return; }
   if (!nombre) { aviso('msg-directo', 'Pon tu nombre: es el que verán en el mapa.', 'err'); $('d-nombre').focus(); return; }
+  // en el directo se ve la ruta entera; quien al publicarla pidió ocultar su principio tiene que saberlo antes
+  if (actual.publica && actual.ocultar_m && !confirm('Al publicar esta ruta ocultaste los primeros y últimos ' + actual.ocultar_m + ' m. En el directo se ve entera, también de dónde sale. ¿Crear la carrera?')) return;
   const b = $('d-crear'); b.disabled = true; aviso('msg-directo', 'Creando la carrera…');
   try {
     const d = await post('/directo', { ruta: actual.id, fecha: fechaD, hora, nombre });
+    aviso('msg-directo', '');
+    if (EMBEBIDO) { window.top.location.hash = 'carrera'; await lista(); return; }      // en el panel, sus carreras están en la otra pestaña
     await lista();
+    document.querySelector('#pest-panel [data-p="carreras"]').click();
     await cargarDirectos(d.id);
   } catch (err) { if (err.message !== 'sesion') aviso('msg-directo', err.message, 'err'); }
   finally { b.disabled = false; }
@@ -349,7 +367,9 @@ $('borrar').addEventListener('click', async () => {
 
 // si ya hay sesión (cookie), se entra directo
 const entrarAviso = () => { ver('login'); if (new URLSearchParams(location.search).get('volver') !== null) aviso('msg-login', 'Entra con tu usuario y tu clave para abrir tu panel.', 'ok'); };
-api('/yo').then(d => d.sesion ? lista() : entrarAviso()).catch(entrarAviso);
+// (mientras se pregunta no se enseña nada: antes asomaba «Entrar» a quien ya estaba dentro; si tarda, sale igual)
+const esperaYo = setTimeout(entrarAviso, 4000);
+api('/yo').then(d => { clearTimeout(esperaYo); return d.sesion ? lista() : entrarAviso(); }).catch(() => { clearTimeout(esperaYo); entrarAviso(); });
 
 // (el enlace de arriba a la derecha —«Entrar», el nombre o «Mi panel»— lo pone marca-usuario.js, igual que en el resto de la web)
 
@@ -363,7 +383,7 @@ function textoAcceso() {
 const GUIA = [
   { t: 'Bienvenido a Mis carreras', x: 'Aquí subes tus rutas, te las llevas al reloj y, si quieres, las corres en directo para que te sigan. Te lo enseño en un minuto. Siempre podrás volver a verlo con el botón «? Ayuda».' },
   { t: 'Sube tu GPX', sel: () => $('gpx').closest('.tarjeta'), x: 'El fichero sale de Strava, Komoot, Wikiloc o de la web de la carrera. Ponle un nombre y pulsa «Subir ruta».' },
-  { t: 'Ponle avituallamientos', x: 'Al abrir una ruta, arriba tienes un menú para saltar a cada paso (Datos, Avituallamientos, Subidas, Reloj, Publicar, Correr en directo). Puedes añadir cada avituallamiento con su nombre y su kilómetro. Se llevan al reloj como puntos de control.' },
+  { t: 'Ponle avituallamientos', x: 'Al abrir una ruta verás seis pasos, de arriba abajo. En el segundo puedes añadir cada avituallamiento con su nombre y su kilómetro. Se llevan al reloj como puntos de control.' },
   { t: 'Llévatela al reloj', x: 'Descarga el GPX con el botón «Descargar GPX para el reloj» y súbelo con la app de tu reloj. Debajo tienes un botón por marca (Xiaomi, Huawei, Amazfit, Garmin, Coros…) que te explica cómo.' },
   { t: 'Córrela en directo', x: 'Al abrir una ruta, el paso 6: pon el día y la hora y pulsa «Crear la carrera en directo». Luego «Mi móvil y mi foto» deja la app Sígueme CC (Android) o Traccar (iPhone) listos de un toque, e «Invitar» manda el enlace a quien corra contigo. Sale sola en la portada; el día de la carrera solo hay que tener el móvil encendido. En iPhone, activa también «los avisos de subidas» en ese mismo apartado.' },
   { t: 'Correr con otros', sel: () => $('card-directos'), x: 'Aquí arriba, en «Tus carreras en directo», está cada carrera: «Invitar a quien corra contigo» manda el enlace para apuntarse. En «Carreras en las que te puedes apuntar» te unes a las de otros. Si al final no corres, «Retirarme» (y «Volver a la carrera» si fue sin querer).' },

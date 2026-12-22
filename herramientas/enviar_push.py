@@ -3,20 +3,39 @@
 Salida: {"ok": n, "caducadas": [endpoints que el navegador ya dio de baja]}."""
 import json, os, sys
 
+from concurrent.futures import ThreadPoolExecutor
+
+import requests
 from pywebpush import WebPushException, webpush
+
+
+class SinRedireccion(requests.Session):
+    """Un servicio de avisos no redirige: seguir un 302 llevaría a la Pi a donde dijera quien lo contesta."""
+    def request(self, *a, **k):
+        k["allow_redirects"] = False
+        return super().request(*a, **k)
+
 
 pem = sys.argv[1]
 pedido = json.load(sys.stdin)
 contacto = os.environ.get("VAPID_SUB", "mailto:avisos@example.com")
-ok, caducadas = 0, []
-for s in pedido.get("subs", []):
+
+
+def enviar(s):
+    """(enviado, endpoint caducado o None)"""
     try:
         webpush(subscription_info={"endpoint": s["endpoint"], "keys": s["keys"]}, data=json.dumps(pedido["data"]),
-                vapid_private_key=pem, vapid_claims={"sub": contacto}, ttl=3600, timeout=10)
-        ok += 1
+                vapid_private_key=pem, vapid_claims={"sub": contacto}, ttl=3600, timeout=10, requests_session=SinRedireccion())
+        return True, None
     except WebPushException as e:
         if e.response is not None and e.response.status_code in (404, 410):
-            caducadas.append(s["endpoint"])
+            return False, s["endpoint"]
     except Exception:  # noqa: BLE001 - una suscripción rota no corta las demás
         pass
-print(json.dumps({"ok": ok, "caducadas": caducadas}))
+    return False, None
+
+
+# a la vez: de uno en uno, tres servicios lentos dejaban sin aviso a todos los de detrás
+with ThreadPoolExecutor(16) as grupo:
+    hechos = list(grupo.map(enviar, pedido.get("subs", [])))
+print(json.dumps({"ok": sum(1 for si, _ in hechos if si), "caducadas": [e for _, e in hechos if e]}))

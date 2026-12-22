@@ -19,6 +19,10 @@ GitHub (aviso privado). Se contesta en unos días.
 - El servidor solo usa la biblioteca estándar de Python.
 - Ningún secreto vive en el repositorio: la clave del panel va en una variable
   de entorno (hash scrypt) y el identificador GPS en `gps.clave`, ignorado.
+- Sesiones firmadas, revocables y con caducidad; verificación en dos pasos
+  opcional (TOTP) con códigos de reserva; freno por IP y global a los intentos.
+- Política de contenido (CSP) sin scripts ajenos y comprobación de origen en
+  todo lo que cambia datos.
 - La APK se firma en GitHub Actions con una clave guardada como secreto.
 
 Versión soportada: la última publicada.

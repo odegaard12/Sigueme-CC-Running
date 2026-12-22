@@ -144,7 +144,9 @@ function projectOntoRoute(lat, lon) {
   // ida y vuelta: en la vuelta el tramo de la ida está igual de cerca (y ganaba por ir antes). Como
   // en la app: de lo que no va hacia atrás, la PRIMERA pasada (menor km, así tampoco salta a una
   // pasada posterior por el mismo sitio); si no hay nada por delante, el más cercano al último km
-  const adelante = cerca.filter(c => c.alongKm >= ancla - 0.02);
+  // ⚠️ con el ancla del GPS (quien abre la web a mitad de carrera) NO: esa distancia suele pasarse algo, el paso de verdad quedaba
+  // «por detrás» y ganaba el siguiente (en dos vueltas de 5 km, del km 3 al 8). Ahí vale el más cercano al ancla
+  const adelante = anclaDelGps ? [] : cerca.filter(c => c.alongKm >= ancla - 0.02);
   if (adelante.length) return adelante.reduce((a, b) => (b.alongKm < a.alongKm ? b : a));
   let best = cerca[0];
   for (const c of cerca) {
@@ -622,7 +624,7 @@ function onMapReady() {
   drawTraveledLine(currentKm || 0);
 }
 
-precargado('carrera.json', () => fetch('carrera.json').then(r => r.ok ? r.json() : null).catch(() => null))
+precargado('carrera.json', () => jsonConReintento('carrera.json'))
   .then(c => { if (c) { CARRERA = Object.assign(CARRERA, c); gestionarSW(); } pintarCarrera(); });
 
 // la ruta y el perfil son imprescindibles: si fallan (404/5xx, sin red) se reintentan solos, cada vez más espaciados
@@ -1115,7 +1117,9 @@ const mmss = s => { s = Math.round(s); return Math.floor(s / 60) + ':' + String(
 function pintarRitmo(data, km, haArrancado, enMeta) {
   const caja = document.getElementById('ritmo');
   if (!caja) return;
-  const t = data.data_at ? new Date(data.data_at).getTime() : NaN;
+  // en meta, hasta la llegada: la posición sigue llegando un rato y el ritmo medio empeoraba solo
+  const hastaIso = enMeta && data.finished_at ? data.finished_at : data.data_at;
+  const t = hastaIso ? new Date(hastaIso).getTime() : NaN;
   const salida = lastStartedAt ? new Date(lastStartedAt).getTime() : NaN;
   if (!haArrancado || !(km >= 1) || !isFinite(t) || !isFinite(salida) || t <= salida) { caja.hidden = true; return; }
   const sKm = (t - salida) / 1000 / km;                       // segundos por km, con las paradas incluidas
@@ -1339,9 +1343,6 @@ function yaArrancado(data, km) {
   if (salida && data.lat != null && data.lon != null) {
     lejos = haversineKm([data.lat, data.lon], salida) > METROS_PARA_ARRANCAR;
   }
-  // Si ya lleva más de 1 km hecho, está claramente en carrera aunque la hora
-  // no cuadre (hora de salida mal puesta, salida adelantada...).
-  if ((km || 0) > 1) return true;
   return yaEsLaHora && lejos;
 }
 
@@ -1515,11 +1516,15 @@ function pollLive() {
       if (!ultimoKmConocido && data.dist_km) { ultimoKmConocido = data.dist_km; anclaDelGps = true; }
       let proyectado = false;
       let lejosDeRuta = Infinity;
-      if (data.lat != null && data.lon != null && routeLatLon.length) {
+      // antes de la hora no hay km: calentando o llegando en coche salía «En directo» con km inventados, y se quedaban de suelo
+      const yaSalio = !!data.finished_at || (!!lastStartedAt && ahoraServidor() >= new Date(lastStartedAt).getTime());
+      if (!yaSalio) { doneKm = 0; ultimoKmConocido = 0; anclaDelGps = false; }
+      else if (data.lat != null && data.lon != null && routeLatLon.length) {
         const pr = projectOntoRoute(data.lat, data.lon);
-        doneKm = pr.alongKm * factorKm;
         lejosDeRuta = pr.distKm;
-        proyectado = true;
+        // a más de 500 m del trazado no está en ningún km de la ruta: se queda en el último bueno
+        if (pr.distKm < 0.5) { doneKm = pr.alongKm * factorKm; proyectado = true; }
+        else if (ultimoKmConocido) doneKm = ultimoKmConocido;
       }
       if (data.data_at && data.data_at !== ultimoDataAt) {
         if (ultimoDataAt) {
@@ -1617,6 +1622,9 @@ function pollLive() {
           // ya está compartiendo y se le ve en el mapa, pero aún no ha salido
           const quien = (CARRERA.corredor || {}).nombre;
           ponerTexto('estado-carrera', 'Sale a las ' + hora + ' · ' + (quien ? quien + ' ya está' : 'ya está') + ' en la salida');
+          estado.classList.add('previo');
+        } else if (!haArrancado && !lastStartedAt && CARRERA.fecha && CARRERA.fecha < new Date().toLocaleDateString('sv-SE', { timeZone: CARRERA.zona_horaria })) {
+          ponerTexto('estado-carrera', 'Esta carrera fue el ' + CARRERA.fecha.split('-').reverse().join('/') + ' y no tiene seguimiento guardado');
           estado.classList.add('previo');
         } else if (!haArrancado) {
           ponerTexto('estado-carrera', 'Sale a las ' + hora + (diaCarrera() ? ' · ' + diaCarrera() : '') + ' · esta página se actualiza sola');
@@ -1913,12 +1921,19 @@ precargado('resultado.json', () => fetchConTiempo('resultado.json?_=' + Date.now
     btn.title = si ? 'Avisos activados: toca para quitarlos' : 'Avisarme de la salida, los avituallamientos y la meta';
   };
   const post = (u, d) => fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) });
+  // la suscripción del navegador es UNA para todas las campanas (esta, la de cada carrera en directo y la del corredor): si esta
+  // está puesta lo dice su propia marca, y al quitarla no se anula la suscripción, que dejaría mudas a las otras
+  const MARCA = 'avisos.principal';
+  const apuntada = si => { try { if (si === undefined) return localStorage.getItem(MARCA); localStorage.setItem(MARCA, si ? '1' : '0'); } catch (e) { /* da igual */ } return null; };
   let clave = null;
   fetch('/api/push/clave').then(r => r.ok ? r.json() : null).then(async d => {
     if (!d || !d.clave) return;                 // avisos sin montar en el servidor: sin campana
     clave = d.clave; btn.hidden = false;
     if (puede) {
-      try { const reg = await navigator.serviceWorker.getRegistration('/avisos/'); poner(!!(reg && await reg.pushManager.getSubscription())); } catch (e) {}
+      try { const reg = await navigator.serviceWorker.getRegistration('/avisos/'); const hay = !!(reg && await reg.pushManager.getSubscription());
+        // quien la activó antes de que hubiera marca y no sigue ninguna carrera en directo: la tenía puesta aquí
+        const otras = Object.keys(localStorage).some(k => k.startsWith('sigo.'));
+        poner(hay && (apuntada() === '1' || (apuntada() === null && !otras))); } catch (e) { /* sin almacenamiento */ }
     }
   }).catch(() => {});
   btn.addEventListener('click', async () => {
@@ -1937,18 +1952,18 @@ precargado('resultado.json', () => fetchConTiempo('resultado.json?_=' + Date.now
         if (w) await new Promise(ok => { const mira = () => { if (w.state === 'activated' || w.state === 'redundant') ok(); }; w.addEventListener('statechange', mira); mira(); });
       }
       const actual = await reg.pushManager.getSubscription();
-      if (actual) {
-        await post('/api/push/baja', { endpoint: actual.endpoint }).catch(() => {});
-        await actual.unsubscribe(); poner(false);
+      if (!activando) {
+        if (actual) { const r = await post('/api/push/baja', { endpoint: actual.endpoint }); if (!r.ok) throw new Error('baja ' + r.status); }
+        apuntada(false); poner(false);
         return decir('Avisos quitados. Puedes volver a activarlos con la campana.');
       }
       if ((permiso ? await permiso : Notification.permission) !== 'granted') {
         return decir('Sin permiso no te podemos avisar. Actívalo en los ajustes del navegador (en el iPhone: Ajustes → Notificaciones → Sígueme CC) y vuelve a tocar la campana.');
       }
-      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(clave) });
+      const sub = actual || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(clave) });
       const r = await post('/api/push/alta', sub.toJSON());
-      if (!r.ok) { await sub.unsubscribe(); throw new Error('alta ' + r.status); }
-      poner(true);
+      if (!r.ok) { if (!actual) await sub.unsubscribe(); throw new Error('alta ' + r.status); }
+      apuntada(true); poner(true);
       decir('Listo: te avisaremos de la salida, de cada avituallamiento y de la llegada a meta, aunque tengas la web cerrada.');
     } catch (e) {
       console.warn('[avisos]', e && e.name, e && e.message);
@@ -1964,7 +1979,6 @@ ritmoSondeo(5000);
 // que esperar al siguiente turno, y en segundo plano el navegador los frena)
 document.addEventListener('visibilitychange', () => { if (!document.hidden) pollLive(); });
 window.addEventListener('online', pollLive);
-window.addEventListener('offline', () => avisoConexion(true));
 window.addEventListener('offline', () => avisoConexion(true));
 
 // las cifras y el estado «laten» una vez cuando cambian: se nota que la web está viva (sin movimiento si el sistema lo pide).

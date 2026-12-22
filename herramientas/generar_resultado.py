@@ -193,10 +193,16 @@ def generar(fit, raiz=RAIZ):
     if i0 is None:
         raise ValueError(f'el FIT termina antes de la salida oficial ({salida_oficial:%d/%m %H:%M}): ¿es de otra carrera?')
     # meta: punto más cercano a meta en el último tramo (últimos 3,5 km de ruta)
-    finales = [i for i in range(i0, len(recs)) if kms[i] > total_oficial - 3.5]
+    # ⚠️ y con el 80 % hecho: en un circuito corto con salida y meta juntas, los 3,5 km eran la carrera entera (tiempo 0)
+    finales = [i for i in range(i0, len(recs)) if kms[i] > max(total_oficial - 3.5, total_oficial * 0.8)]
     if not finales:
         raise ValueError(f'el FIT no llega a meta (se queda en el km {kms[-1]:.1f} de {total_oficial:g})')
+    # la PRIMERA vez que llega: si después vuelve a pasar por el arco sin parar el reloj, esa vuelta no cuenta
     i1 = min(finales, key=lambda i: hav(recs[i][1:], meta_pt))
+    primera = next((i for i in finales if kms[i] >= total_oficial - 0.3 and hav(recs[i][1:], meta_pt) < 0.1), None)
+    if primera is not None:
+        fin = next((i for i in range(primera, len(recs)) if hav(recs[i][1:], meta_pt) >= 0.1), len(recs))
+        i1 = min(range(primera, fin), key=lambda i: hav(recs[i][1:], meta_pt))
     llegada = recs[i1][0]
 
     tramo = recs[i0:i1 + 1]

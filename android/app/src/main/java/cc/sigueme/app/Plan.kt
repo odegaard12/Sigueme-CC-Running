@@ -68,8 +68,10 @@ class Plan(json: String) {
      *  está a más de 150 m de la ruta.
      *  ⚠️ Ida y vuelta por el mismo camino: el punto MÁS cercano podía ser el de
      *  la vuelta y, como solo se avanza, se perdían los avisos de en medio. Vale
-     *  la PRIMERA pasada por ese sitio (y dentro de ella, el punto más cercano). */
-    fun kmEnRuta(la: Double, lo: Double, ultimo: Double): Double? {
+     *  la PRIMERA pasada por ese sitio (y dentro de ella, el punto más cercano).
+     *  `tope`: el km más lejano al que ha podido llegar (kmPosible). En la salida de un
+     *  circuito, con el GPS aún torpe, se saltaba a la meta y el seguimiento se acababa. */
+    fun kmEnRuta(la: Double, lo: Double, ultimo: Double, tope: Double = Double.MAX_VALUE): Double? {
         // la última ventana, sin tope: tras un corte muy largo o un reinicio a mitad de carrera.
         // ⚠️ Primero solo HACIA DELANTE y, si no hay nada, hasta 0,5 km atrás: en una ida y
         // vuelta, al volver de un hueco de GPS ya en la vuelta, el mismo sitio en la ida
@@ -78,7 +80,7 @@ class Plan(json: String) {
             var mejor = 0.15
             var res: Double? = null
             for (i in km.indices) {
-                if (km[i] < ultimo - atras || km[i] > ultimo + ventana) continue
+                if (km[i] < ultimo - atras || km[i] > ultimo + ventana || km[i] > tope) continue
                 val d = kmEntre(la, lo, lat[i], lon[i])
                 if (d < mejor) { mejor = d; res = km[i] }
                 else if (res != null && d > 0.3) break        // se alejó: fin de la primera pasada
@@ -86,6 +88,16 @@ class Plan(json: String) {
             if (res != null) return res
         }
         return null
+    }
+
+    /** Hasta qué km ha podido llegar: a 60 km/h desde la última vez que se supo dónde iba (o desde la salida oficial).
+     *  Otro día (una prueba, empezando en cualquier punto) cuenta desde que se pulsó EMPEZAR y, tras varias lecturas
+     *  sin encajar, sin tope. */
+    fun kmPosible(ultimo: Double, ahora: Long, kmT: Long, empezarT: Long, sinEncajar: Int): Double {
+        val hoy = salida != null && ahora - salida in 0..24 * 3600_000L
+        if (!hoy && sinEncajar >= 6) return Double.MAX_VALUE
+        val desde = maxOf(kmT, if (hoy) salida!! else empezarT)
+        return ultimo + 0.35 + 60.0 * maxOf(0L, ahora - desde) / 3600_000.0
     }
 
     /** Por ESTADO, no por eventos: si te saltas varios avisos (GPS perdido, móvil

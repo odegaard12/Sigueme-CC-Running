@@ -29,3 +29,10 @@ avisos.json
 CLAUDE.md
 .claude/
 AGENTS.md
+
+# claves y registros del servidor (secreto de los dos pasos, últimos accesos)
+.app_secret*
+.dos_pasos.json
+.accesos.json
+invitados/
+directos/

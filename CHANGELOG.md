@@ -4,6 +4,32 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.4.13 · 22 dic 2026
+
+**Seguridad e inicio de sesión**
+
+- Verificación en dos pasos (opcional) para el dueño, con códigos de reserva y «No volver a pedirlo en este equipo».
+- Nuevo apartado **Seguridad** en Mi panel: últimos accesos, buenos y fallidos, y «Cerrar las demás sesiones». Al salir o cambiar la clave, las sesiones viejas dejan de valer también en el servidor.
+- Las direcciones de los avisos del navegador se comprueban antes de usarlas y no se siguen redirecciones; tope de carreras en directo por invitado y fechas razonables.
+- El dueño ve lo que han publicado sus invitados y puede despublicarlo o borrarlo.
+- «Entrar» se ve también en la página de la carrera desde el móvil; ya no asoma el inicio de sesión a quien está dentro.
+
+**Seguimiento**
+
+- La hora de llegada es la del paso por meta, no la de entrar a 200 m. Si el móvil se apaga al llegar, la llegada queda guardada.
+- Antes de la hora oficial no se cuentan km ni se publica la posición lejos de la salida. Salidas cerca de medianoche, bien.
+- Carreras con varios corredores: el recorrido se dibuja aunque el satélite tarde en cargar; quien sale andando también cuenta; los parciales se reparten tras un hueco sin señal; retirarse antes del día no la da por terminada.
+- Las horas son siempre las de España, aunque el móvil esté en otra zona o con el reloj mal.
+- Un corte del servidor ya no dice «no existe» ni «sin cobertura»: se distingue y se reintenta.
+- Mi panel: lo escrito sin guardar no se pierde y una carrera pasada sin cerrar se avisa.
+
+**App Android**
+
+- El seguimiento se para solo en meta (antes podía quedarse encendido) y lo que quedó sin mandar sale al volver a abrir la app con cobertura.
+- En un circuito, la app ya no salta a la meta en la salida.
+- «Sin red» solo cuando lo está de verdad; aviso si el GPS lleva 3 minutos callado.
+- Si se para sin querer, pregunta si seguir donde iba. Al cambiar de carrera no mezcla datos de la anterior.
+
 ## v2.4.12 · 9 dic 2026
 
 - Volta á Ría: el perfil de altura estaba unos 25 m por encima del terreno (27–70 m en una ruta de costa). Rehecho con un modelo de terreno de 30 m: 0–40 m, +175 m / −172 m, y el plan de avisos recalculado.

@@ -1,7 +1,7 @@
 // Service worker de la web en directo. Con la cobertura cortada (un túnel, el monte, el avión) la página se abre
 // igual: el esqueleto, la ruta, el perfil y las teselas del mapa que ya se vieron salen de la caché, y app.js pinta el
 // último estado guardado en el móvil. NUNCA se toca /live.json ni /api/: lo vivo siempre va a la red.
-const V = 'sigueme-v3';
+const V = 'sigueme-v4';
 const DATOS = V + '-datos', TESELAS = V + '-teselas';
 const MAX_TESELAS = 700;          // unas decenas de MB como mucho
 const SIN_RED = '<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
@@ -30,6 +30,7 @@ async function pagina(r, u) {
   try {
     const resp = await conTope(fetch(r), 5000);
     if (resp.type === 'opaqueredirect') return resp;
+    if (resp.status === 404 || resp.status === 410) { c.delete(clave); return resp; }      // borrada de verdad: fuera la copia
     if (!resp.ok) return (await vuelta()) || resp;       // el túnel o la Pi caídos contestan rápido con un 5xx: mejor la última copia
     if (resp.type === 'basic' && !resp.redirected) {
       guardar(c, clave, resp.clone());
@@ -53,6 +54,7 @@ async function estado(r, u) {
   try {
     const resp = await conTope(fetch(r), 6000);
     if (resp.ok) { guardar(c, clave, resp.clone()); return resp; }
+    if (resp.status === 404 || resp.status === 410) { c.delete(clave); return resp; }
     return (await copia()) || resp;
   } catch (err) {
     const g = await copia();
@@ -64,19 +66,15 @@ async function estado(r, u) {
 // datos de la carrera (ruta, perfil, avituallamientos…): red primero (4 s) y, si no, la copia
 async function datos(r, u) {
   const c = await caches.open(DATOS), clave = sinConsulta(u);
+  // la respuesta se guarda aunque llegue tarde: si no, con red lenta la copia era siempre la de la carrera ANTERIOR (su trazado
+  // con la posición de la nueva). Con copia se esperan 8 s; sin ella, lo que tarde
+  const red = fetch(r).then(resp => { if (resp.ok && resp.type === 'basic') guardar(c, clave, resp.clone()); return resp; });
+  const g = await c.match(clave);
+  if (!g) return red;
   try {
-    const resp = await conTope(fetch(r), 4000);
-    if (!resp.ok) {                    // un 5xx no debe tapar la copia guardada
-      const g = await c.match(clave);
-      return g || resp;
-    }
-    if (resp.type === 'basic') guardar(c, clave, resp.clone());
-    return resp;
-  } catch (err) {
-    const g = await c.match(clave);
-    if (g) return g;
-    throw err;
-  }
+    const resp = await conTope(red, 8000);
+    return resp.ok || resp.status === 404 ? resp : g;      // un 5xx no debe tapar la copia guardada
+  } catch (err) { red.catch(() => {}); return g; }
 }
 
 // ficheros con versión (app.js?v=84), la librería del mapa, las fuentes y las imágenes: de la caché y se renuevan detrás

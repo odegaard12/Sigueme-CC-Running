@@ -13,6 +13,8 @@ a{color:inherit}[hidden]{display:none!important}
 .cab nav{display:flex;gap:26px;margin:0}.cab nav a{text-decoration:none;color:var(--suave);font-weight:700;font-size:.92rem;padding:8px 0}.cab nav a:hover{color:var(--texto)}
 .cab .der{display:flex;align-items:center;gap:12px;justify-self:end}
 .salir{color:var(--acento);font-weight:800;font-size:.9rem;background:none;border:1.5px solid var(--acento);border-radius:999px;cursor:pointer;font-family:inherit;padding:0 18px;min-height:40px}.salir:hover{background:var(--acento);color:var(--tinta)}
+.seg{color:var(--suave);font-weight:700;font-size:.92rem;text-decoration:none;padding:10px 0}.seg:hover,.seg.on{color:var(--texto)}
+.reserva{font:700 1.05rem/1.7 ui-monospace,Consolas,monospace;columns:2;white-space:pre-line;margin:10px 0}
 .chip{display:inline-flex;align-items:center;gap:7px;font-size:.78rem;font-weight:700;padding:6px 11px;border-radius:99px;background:var(--sup2);color:var(--suave)}
 .chip i{width:8px;height:8px;border-radius:50%;background:var(--acento)}
 .chip.mal{background:#2b2417;color:var(--aviso)}.chip.mal i{background:var(--aviso)}
@@ -57,7 +59,7 @@ input{width:100%;background:var(--fondo);border:1px solid var(--linea);border-ra
 .mas-opc h3{font:700 .8rem var(--cuerpo);letter-spacing:.08em;text-transform:uppercase;color:var(--suave);margin:20px 0 10px}
 .foto-yo{width:48px;height:48px;border-radius:50%;object-fit:cover;flex:none}
 .campos3{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:14px}
-.pasos{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.pasos span{font-size:.85rem;font-weight:700;color:var(--suave);background:var(--sup2);padding:6px 10px;border-radius:8px}.pasos span.ok{color:var(--acento)}
+.marcas{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.marcas span{font-size:.85rem;font-weight:700;color:var(--suave);background:var(--sup2);padding:6px 10px;border-radius:8px}.marcas span.ok{color:var(--acento)}
 .botones{display:flex;gap:10px;flex-wrap:wrap}
 .volver-txt{background:none;border:0;color:var(--suave);font:700 .95rem var(--cuerpo);padding:4px 0;cursor:pointer}.volver-txt:hover{color:var(--texto)}
 .chip-dia{flex:none;font-size:.75rem;font-weight:800;padding:5px 10px;border-radius:99px;background:var(--acento);color:var(--tinta);text-transform:uppercase;letter-spacing:.04em}
@@ -91,7 +93,7 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(-
 <header class="cab">
   <a class="logo" href="/inicio">Sígueme CC</a>
   <nav aria-label="Web"><a href="/inicio">Inicio</a><a href="/carreras/">Carreras</a><a href="/rutas">Rutas y relojes</a></nav>
-  <div class="der"><span id="chip"></span><button class="salir" id="salir" type="button">Cerrar sesión</button></div>
+  <div class="der"><span id="chip"></span><a class="seg" href="#seguridad" data-sec="seguridad">Seguridad</a><button class="salir" id="salir" type="button">Cerrar sesión</button></div>
 </header>
 <div class="marco">
   <aside class="lado" aria-label="Mi panel">
@@ -110,6 +112,24 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(-
         <div id="inv-codigo" hidden class="ok2" style="margin-top:14px"><b>Código de <span id="inv-c-usuario"></span>: <span class="codigo" id="inv-c-codigo"></span></b><button class="enlace" id="inv-copiar" type="button">Copiar el mensaje para mandárselo</button></div>
         <button class="btn s" id="inv-anadir" type="button" style="margin-top:14px">+ Añadir invitado</button>
       </div>
+      <div class="caja" id="inv-suyo-caja" hidden><h2>Publicado por invitados</h2><div id="inv-suyo"></div></div>
+    </section>
+    <section id="sec-seguridad" hidden>
+      <h1>Seguridad</h1>
+      <div class="caja"><h2>Verificación en dos pasos</h2>
+        <p class="sub" id="seg-estado">Cargando…</p>
+        <form id="seg-activar" class="nuevo" style="grid-template-columns:2fr auto" hidden><div><label for="seg-clave">Tu clave</label><input id="seg-clave" type="password" autocomplete="current-password" required></div><button class="btn p" type="submit">Activar</button></form>
+        <div id="seg-qr-caja" hidden>
+          <ol class="pasos" style="margin-top:14px"><li>Abre tu app de códigos (Google Authenticator, Aegis, 2FAS, la del iPhone…) y escanea este código.</li><li>Escribe las 6 cifras que te enseñe.</li></ol>
+          <div class="qr" id="seg-qr" aria-label="Código QR para tu app de verificación"></div>
+          <p class="paso">¿Es el mismo móvil? Escribe esta clave en la app: <b id="seg-secreto"></b></p>
+          <form id="seg-confirmar" class="nuevo" style="grid-template-columns:2fr auto"><div><label for="seg-codigo">Código de 6 cifras</label><input id="seg-codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required></div><button class="btn p" type="submit">Confirmar</button></form>
+        </div>
+        <div id="seg-reserva-caja" class="ok2" style="margin-top:14px" hidden><b>Guarda estos códigos fuera del móvil</b>Si lo pierdes, cada uno sirve para entrar una vez. No se vuelven a enseñar.<div class="reserva" id="seg-reserva"></div><button class="enlace" type="button" id="seg-copiar">Copiar los códigos</button></div>
+        <form id="seg-quitar" class="nuevo" style="grid-template-columns:2fr auto" hidden><div><label for="seg-codigo-q">Código, para desactivarla</label><input id="seg-codigo-q" autocomplete="one-time-code" maxlength="20" required></div><button class="btn t" type="submit">Desactivar</button></form>
+      </div>
+      <div class="caja"><h2>Últimos accesos</h2><div id="seg-accesos"></div>
+        <button class="btn s" type="button" id="seg-cerrar" style="margin-top:14px">Cerrar las demás sesiones</button></div>
     </section>
   </main>
 </div>
@@ -136,6 +156,6 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(-
 <input type="file" id="gpx" accept=".gpx,application/gpx+xml" hidden>
 <div id="toast" role="status" hidden></div>
 <script src="/lib/qrcode-generator-1.4.4.js"></script>
-<script src="/marca-usuario.js?v=14" defer></script>
-<script src="/hoy.js?v=12"></script>
+<script src="/marca-usuario.js?v=15" defer></script>
+<script src="/hoy.js?v=13"></script>
 </body></html>

@@ -45,6 +45,8 @@ jobs:
         run: python pruebas/espejo.py
       - name: Posiciones válidas mientras muchos miran la página del directo
         run: python pruebas/concurrencia.py
+      - name: Repaso (dos pasos, sesiones y carreras en directo)
+        run: python pruebas/repaso.py
       - name: Endurecimiento del servidor
         run: python pruebas/endurecimiento.py
       - name: Carga (60 espectadores a la vez)

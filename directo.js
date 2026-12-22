@@ -8,12 +8,17 @@ const km = v => String(Math.round(v * 10) / 10).replace('.', ',');
 const miles = v => String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const fecha = iso => { const [a, m, d] = String(iso || '').split('-'); return a && m && d ? Number(d) + ' ' + MESES[Number(m) - 1] + ' ' + a : ''; };
-const tiempo = s => { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = Math.floor(s % 60); return h + 'h ' + String(m).padStart(2, '0') + 'm ' + String(x).padStart(2, '0') + 's'; };
+const tiempo = s => { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = Math.floor(s % 60); return (h ? h + 'h ' + String(m).padStart(2, '0') : m) + 'm ' + String(x).padStart(2, '0') + 's'; };
 const SITUACION = { sin_empezar: 'Aún sin salir', en_la_salida: 'En la salida', corriendo: 'Corriendo', en_meta: 'En meta', retirado: 'Retirado' };
 const ESTADO = { proxima: 'Próxima', en_directo: 'En directo', terminada: 'Terminada' };
 const clave = 'directo.' + ID;
 const token = new URLSearchParams(location.hash.slice(1)).get('unirse');
 let mapa = null, marcas = {}, datos = null, elegido = null;
+// la hora es la de la carrera (no la del que mira, que puede estar en Canarias o en Portugal) y el «ahora», el del servidor:
+// con el reloj del móvil adelantado, todos salían «sin señal»
+let desfase = 0;
+const ahora = () => Date.now() + desfase;
+const hora = ms => new Date(ms).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' });
 
 const acabada = () => !!(datos && datos.estado === 'terminada');
 // con la carrera acabada, quien siguió «corriendo» (no se le detectó la llegada) sale «Sin llegada», no «Corriendo»
@@ -25,20 +30,20 @@ function guardado() { try { return localStorage.getItem(clave); } catch (e) { re
 function alerta(g) {
   if (acabada() || (g.situacion !== 'corriendo' && g.situacion !== 'en_la_salida')) return '';
   const a = [];
-  if (g.visto && Date.now() / 1000 - g.visto > 180) a.push('sin señal desde las ' + new Date(g.visto * 1000).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }));
+  if (g.visto && ahora() / 1000 - g.visto > 180) a.push('sin señal desde las ' + hora(g.visto * 1000));
   if (g.bateria != null && g.bateria < 20) a.push('batería baja (' + g.bateria + '\u00a0%)');
   return a.join(' · ');
 }
 // llegada prevista: su ritmo medio desde la salida real aplicado a los km que le faltan (desde el km 1, para que valga algo)
 // el tiempo hasta su ÚLTIMO punto (si no, sin señal el ritmo empeoraría solo mientras el reloj sigue corriendo)
 // «última posición hace 2 min»: tranquiliza a quien sigue (sabe que llega señal)
-function visto(g) { if (acabada() || g.situacion !== 'corriendo' || !g.visto) return ''; const s = Date.now() / 1000 - g.visto; return 'última posición hace ' + (s < 90 ? Math.max(1, Math.round(s)) + ' s' : Math.round(s / 60) + ' min'); }
+function visto(g) { if (acabada() || g.situacion !== 'corriendo' || !g.visto) return ''; const s = ahora() / 1000 - g.visto; return 'última posición hace ' + (s < 90 ? Math.max(1, Math.round(s)) + ' s' : Math.round(s / 60) + ' min'); }
 function hastaUltimo(g) { return g.visto && g.salida && g.visto > g.salida ? g.visto - g.salida : g.tiempo_s; }
 function prevista(g) {
   const t = hastaUltimo(g);
   if (acabada() || g.situacion !== 'corriendo' || !(g.km >= 1) || !(t > 0) || !(datos && datos.distancia_km > g.km)) return '';
-  const eta = (g.salida || Date.now() / 1000 - g.tiempo_s) + t / g.km * datos.distancia_km;
-  return 'llega hacia las ' + new Date(eta * 1000).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+  const eta = (g.salida || ahora() / 1000 - g.tiempo_s) + t / g.km * datos.distancia_km;
+  return 'llega hacia las ' + hora(Math.max(ahora(), eta * 1000));      // nunca una hora ya pasada (sin señal cerca del final)
 }
 function ritmo(g) { const t = g.situacion === 'en_meta' ? g.tiempo_s : hastaUltimo(g); if (!(t > 0 && g.km >= 0.3)) return ''; const sp = Math.round(t / g.km); return Math.floor(sp / 60) + ':' + String(sp % 60).padStart(2, '0') + '\u00a0min/km'; }
 // un color por corredor (por orden de apuntarse), para distinguirlos en el mapa, en la tira y en la lista; el trazado es lima
@@ -56,7 +61,10 @@ function iniciales(n) { return n.split(/\s+/).filter(Boolean).slice(0, 2).map(x 
 
 function pintar(d) {
   datos = d;
+  // la lista se rehace en cada refresco: quien va con teclado no puede perder el sitio cada 10 s
+  const conFoco = document.activeElement && document.activeElement.dataset.cid ? [document.activeElement.parentElement.id, document.activeElement.dataset.cid] : null;
   const pu = puestos(d);
+  if (d.estado === 'terminada' && !$('sec-movil').hidden) $('sec-movil').hidden = true;      // ya no hay móvil que configurar ni de qué retirarse
   if (d.estado === 'terminada') $('sec-unirse').hidden = true;      // una carrera terminada ya no admite a nadie
   // terminada: ya no hay directo que compartir ni salidas/llegadas que avisar
   $('compartir').textContent = d.estado === 'terminada' ? 'Compartir la carrera' : 'Compartir el directo';
@@ -66,7 +74,7 @@ function pintar(d) {
     d.desnivel_m ? '+' + miles(d.desnivel_m) + '\u00a0m' : ''].filter(Boolean).join(' · ');
   const lista = $('gente'); lista.textContent = '';
   d.corredores.forEach((g, i) => {
-    const f = document.createElement('div'); f.className = 'fila simple';
+    const f = document.createElement('div'); f.className = 'fila simple'; f.dataset.cid = g.cid;
     const n = document.createElement('div'); n.className = 'nombre'; n.textContent = (pu[g.cid] ? pu[g.cid] + 'º · ' : '') + g.nombre;
     f.style.setProperty('--c', color(g));
     const s = document.createElement('small'); s.textContent = [etiqueta(g), g.situacion === 'retirado' ? '' : ritmo(g), distanciaAlPrimero(g, d, pu), prevista(g), alerta(g)].filter(Boolean).join(' · '); if (alerta(g)) s.classList.add('alerta'); n.append(s);
@@ -86,7 +94,7 @@ function pintar(d) {
   tira.classList.toggle('solo', d.corredores.length === 1);
   d.corredores.forEach(g => {
     const b = document.createElement('button'); b.type = 'button';
-    b.className = 'cara' + (elegido === g.cid ? ' sel' : '') + (g.situacion === 'retirado' ? ' retirado' : '');
+    b.dataset.cid = g.cid; b.className = 'cara' + (elegido === g.cid ? ' sel' : '') + (g.situacion === 'retirado' ? ' retirado' : '');
     b.setAttribute('aria-pressed', String(elegido === g.cid)); b.setAttribute('aria-label', g.nombre);
     const av = document.createElement('span'); av.className = 'av';
     if (g.foto) { const im = document.createElement('img'); im.alt = ''; im.src = '/d/' + ID + '/foto/' + g.cid + '.png?v=' + g.foto; av.append(im); } else av.textContent = iniciales(g.nombre);
@@ -100,8 +108,9 @@ function pintar(d) {
     if (pu[g.cid]) { const pb = document.createElement('span'); pb.className = 'pos'; pb.textContent = pu[g.cid] + 'º'; b.append(pb); }
     b.addEventListener('click', () => elegir(g.cid)); tira.append(b);
   });
+  if (conFoco) { const f = [...$(conFoco[0]).children].find(x => x.dataset.cid === conFoco[1]); if (f) f.focus({ preventScroll: true }); }
   $('aviso-posicion').hidden = d.corredores.some(g => g.lat != null);
-  if (mapa && mapa.isStyleLoaded()) { ponerRuta(d); pintarMarcas(); }
+  if (mapa && estiloListo) { ponerRuta(d); pintarMarcas(); }
   if (elegido) verParciales();
 }
 
@@ -223,7 +232,7 @@ function pintarMarcas() {
 
 // la línea del recorrido; si con mala cobertura no llegó a ponerse al cargar, se pone en la siguiente actualización
 function ponerRuta(d) {
-  if (!mapa || !mapa.isStyleLoaded() || mapa.getSource('ruta')) return;
+  if (!mapa || !estiloListo || mapa.getSource('ruta')) return;
   mapa.addSource('ruta', { type: 'geojson', data: { type: 'Feature', geometry: { type: 'LineString', coordinates: d.ruta } } });
   mapa.addLayer({ id: 'borde', type: 'line', source: 'ruta', paint: { 'line-color': '#0c0f0e', 'line-width': 8 }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
   mapa.addLayer({ id: 'linea', type: 'line', source: 'ruta', paint: { 'line-color': '#d9f24a', 'line-width': 4 }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
@@ -251,7 +260,9 @@ function arrancarMapa(d) {
     b3.textContent = en3d ? 'Ver en 2D' : 'Ver en 3D'; b3.setAttribute('aria-pressed', String(en3d));
   });
   $('mapa').append(b3);
-  mapa.on('load', () => { ponerRuta(d); pintarMarcas(); });
+  // ⚠️ 'style.load' y no 'load' ni isStyleLoaded(): esos esperan a las fotos del satélite, y con mala cobertura el mapa
+  // se quedaba sin el recorrido (en una carrera terminada, para siempre: ya no se refresca)
+  mapa.on('style.load', () => { estiloListo = true; ponerRuta(datos); pintarMarcas(); });
   mapa.on('zoomend', desolapar);
   // Safari: si el mapa termina de pintarse fuera de la pantalla, al bajar hasta él sale en negro (lo del 1/11)
   if ('IntersectionObserver' in window) new IntersectionObserver(es => { if (es.some(x => x.isIntersecting)) mapa.triggerRepaint(); }).observe($('mapa'));
@@ -264,30 +275,47 @@ function avisoRed(fecha) {
   if (!a) { a = document.createElement('div'); a.id = 'aviso-red'; a.setAttribute('role', 'status');
     a.style.cssText = 'background:#d9f24a;color:#0c0f0e;font:600 14px system-ui;padding:10px 14px;border-radius:12px;margin:8px 0';
     $('linea').before(a); }
-  const t = new Date(fecha); a.hidden = false;
-  a.textContent = 'Sin cobertura · esto es lo último guardado' + (isNaN(t) ? '' : ' (' + t.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) + ')') + '. Se actualiza solo al volver la red.';
+  a.hidden = false;
+  a.textContent = !datos ? 'Sin cobertura. Se carga solo al volver la red.'
+    : 'Sin cobertura · esto es lo último guardado' + (fecha === '1' ? '' : ' (' + hora(typeof fecha === 'number' ? fecha : Date.parse(fecha)) + ')') + '. Se actualiza solo al volver la red.';
 }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 
+let turno = 0, estiloListo = false, pidiendoMapa = false, ultimoBueno = 0;
+function mapaListo(d) {
+  if (mapa || !(d.ruta.length > 1)) return;
+  // un móvil sin gráficos 3D no puede con el mapa: sin él se sigue igual (antes salía «Sin cobertura» en cada refresco)
+  const arranca = () => { if (mapa) return; $('mapa').hidden = false; try { arrancarMapa(datos); } catch (e) { mapa = null; pidiendoMapa = true; $('mapa').hidden = true; } };
+  if (pidiendoMapa) return;
+  if (window.maplibregl) return arranca();
+  pidiendoMapa = true;
+  const s = document.createElement('script'); s.src = '/lib/maplibre-gl-4.7.1.js';
+  s.onload = () => { pidiendoMapa = false; arranca(); };
+  s.onerror = () => { pidiendoMapa = false; s.remove(); $('mapa').hidden = true; };      // se vuelve a pedir en el próximo refresco
+  document.head.append(s);
+}
 async function cargar() {
+  clearTimeout(turno);
   try {
     const r = await fetch('/api/directo?id=' + encodeURIComponent(ID), { cache: 'no-store' });
-    if (!r.ok) { $('linea').textContent = 'Esta carrera ya no existe.'; return; }
-    const d = await r.json();
-    avisoRed(r.headers.get('X-Sin-Red'));
-    pintar(d);
-    if (!mapa && d.ruta.length > 1) {
-      if (window.maplibregl) arrancarMapa(d);
-      else { const s = document.createElement('script'); s.src = '/lib/maplibre-gl-4.7.1.js'; s.onload = () => arrancarMapa(d); s.onerror = () => { $('mapa').hidden = true; }; document.head.append(s); }
-    }
-    setTimeout(cargar, r.headers.get('X-Sin-Red') ? 15000 : d.estado === 'en_directo' ? 10000 : 30000);
-  } catch (e) { avisoRed('1'); setTimeout(cargar, 15000); }
+    if (r.status === 404) { $('linea').textContent = 'Esta carrera ya no existe.'; return; }
+    if (!r.ok) throw new Error('HTTP ' + r.status);          // un corte de un momento del servidor: se reintenta
+    const d = await r.json(), sinRed = r.headers.get('X-Sin-Red'), delServidor = Date.parse(r.headers.get('Date') || '');
+    if (!sinRed) { ultimoBueno = Date.now(); if (delServidor && Math.abs(delServidor - Date.now()) > 30000) desfase = delServidor - Date.now(); else desfase = 0; }
+    avisoRed(sinRed);
+    pintar(d); mapaListo(d);
+    clearTimeout(turno); turno = setTimeout(cargar, sinRed ? 15000 : d.estado === 'en_directo' ? 10000 : 30000);
+  } catch (e) { avisoRed(ultimoBueno || '1'); clearTimeout(turno); turno = setTimeout(cargar, 15000); }
 }
 
 function enseñarMovil(ident) {
   $('sec-movil').hidden = false; window.pintarMovil($('movil'), ident);
   if (window.fotoCorredor) window.fotoCorredor($('foto-mia'), ident, () => cargar());
   let retirado = false;
+  const pintaRet = () => { $('retirarme').textContent = retirado ? 'Volver a la carrera' : 'Retirarme de la carrera'; };
+  // si ya se había retirado (al recargar la página salía «Retirarme» otra vez)
+  fetch('/api/invitado/situacion', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ident }) })
+    .then(r => r.ok ? r.json() : null).then(d => { if (d && d.retirado) { retirado = true; pintaRet(); $('r-msg').textContent = 'Te retiraste de esta carrera. Si fue sin querer, pulsa «Volver a la carrera».'; } }).catch(() => {});
   $('retirarme').onclick = async () => {
     if (!retirado && !confirm('¿Retirarte de esta carrera? Dejarás de salir en el mapa y tu móvil ya no contará. Podrás volver mientras la carrera no termine.')) return;
     $('retirarme').disabled = true;
@@ -296,7 +324,7 @@ function enseñarMovil(ident) {
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || 'No se pudo. Prueba otra vez.');
       retirado = !retirado;
-      $('retirarme').textContent = retirado ? 'Volver a la carrera' : 'Retirarme de la carrera';
+      pintaRet();
       $('r-msg').textContent = retirado ? 'Te has retirado. Si fue sin querer, pulsa «Volver a la carrera».' : 'Vuelves a estar en la carrera.';
       cargar();
     } catch (e) { $('r-msg').textContent = e.message; }
@@ -371,8 +399,9 @@ if (guardado()) {
   // apuntado con cuenta: los ajustes solo salen con la sesión iniciada; apuntado con el enlace (sin cuenta): salen siempre en su móvil
   let anonimo = false; try { anonimo = !!localStorage.getItem(clave + '.anonimo'); } catch (e) { /* da igual */ }
   if (anonimo) enseñarMovil(guardado());
-  else fetch('/api/invitado/yo', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : {}).then(y => {
-    if (y && y.sesion) enseñarMovil(guardado());
+  else fetch('/api/invitado/yo', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(y => {
+    if (!y) return;                                     // el servidor no contestó bien: no se borra nada
+    if (y.sesion) enseñarMovil(guardado());
     else { try { localStorage.removeItem(clave); localStorage.removeItem(clave + '.cuenta'); } catch (e) { /* da igual */ } }
   }).catch(() => {});
 }
@@ -387,8 +416,9 @@ else if (token) {
         body: JSON.stringify({ id: ID, token, nombre }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || 'No se pudo apuntar. Prueba otra vez.');
-      try { localStorage.setItem(clave, d.ident); } catch (e) { /* sin almacenamiento: se enseña igual */ }
-      fetch('/api/invitado/yo', { credentials: 'same-origin' }).then(r => r.json()).then(y => { if (!y.sesion) { try { localStorage.setItem(clave + '.anonimo', '1'); } catch (e) { /* da igual */ } } }).catch(() => {});
+      // las dos marcas a la vez: si la segunda dependía de otra petición y fallaba, en la siguiente visita se perdía su identificador
+      try { localStorage.setItem(clave, d.ident); localStorage.setItem(clave + '.anonimo', '1'); } catch (e) { /* sin almacenamiento: se enseña igual */ }
+      fetch('/api/invitado/yo', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : {}).then(y => { if (y.sesion) { try { localStorage.removeItem(clave + '.anonimo'); } catch (e) { /* da igual */ } } }).catch(() => {});
       history.replaceState(null, '', location.pathname);
       $('sec-unirse').hidden = true; enseñarMovil(d.ident);
     } catch (err) { $('u-msg').textContent = err.message; b.disabled = false; }

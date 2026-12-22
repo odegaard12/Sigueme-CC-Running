@@ -124,9 +124,9 @@ function pintar(r) {
   $('como').hidden = false;
 }
 
-fetch('/api/ruta-publica?id=' + encodeURIComponent(id)).then(r => r.ok ? r.json() : null).then(r => {
+fetch('/api/ruta-publica?id=' + encodeURIComponent(id)).then(r => { if (!r.ok && r.status !== 404) throw new Error('HTTP ' + r.status); return r.ok ? r.json() : null; }).then(r => {
   if (!r) { $('titulo').textContent = 'Ruta no disponible'; $('error').hidden = false; return; }
   pintar(r);
-}).catch(() => { $('titulo').textContent = 'Sin conexión'; $('error').hidden = false; });
+}).catch(() => { $('titulo').textContent = 'Sin conexión'; $('error').querySelector('.vacio').textContent = 'No se ha podido cargar la ruta. Prueba otra vez cuando tengas red.'; $('error').hidden = false; });
 
 // (el enlace de acceso de la cabecera lo pone marca-usuario.js)

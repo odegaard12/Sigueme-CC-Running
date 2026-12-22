@@ -56,9 +56,16 @@ async function json(url) { try { const r = await fetch(url); return r.ok ? await
   const [datos, pub] = await Promise.all([json('/api/carreras'), json('/api/rutas-publicas')]);
   const lista = ((datos && datos.carreras) || []).slice().sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
   const rutas = (pub && pub.rutas) || [];
+  if (!datos) {                       // sin red o el servidor caído un momento: no es que no haya carreras
+    $('hero-titulo').textContent = 'Sin conexión'; $('hero-pill').hidden = true; $('hero-accion-tit').textContent = 'Sígueme CC';
+    $('hero-linea').textContent = 'No se han podido cargar las carreras. Se vuelve a intentar solo.';
+    setTimeout(() => location.reload(), 15000);
+    return;
+  }
   const pill = $('hero-pill'), titulo = $('hero-titulo'), linea = $('hero-linea'), boton = $('hero-boton');
   const dirsTodas = (datos && datos.directos) || [];
   const siguienteDir = dirsTodas.filter(c => c.estado === 'proxima').sort((a, b) => a.salida_ts - b.salida_ts)[0];
+  const enVivoDir = dirsTodas.find(c => c.estado === 'en_directo');
   let heroDir = null;
   let estado = '', nombre = 'Sígueme CC', partes = [], cifras = [], puntos = null, texto = '', href = '/', ultima = null, gpx = '';
   if (datos && datos.en_marcha) {
@@ -68,6 +75,19 @@ async function json(url) { try { const r = await fetch(url); return r.ok ? await
     cifras = [[c.distancia_km ? km(c.distancia_km) : '', 'KM']];
     texto = 'Ver en directo ▶';
     pill.classList.add('vivo');
+  } else if (enVivoDir) {                       // una carrera con varios corredores, ahora mismo: lo primero
+    heroDir = enVivoDir;
+    estado = 'En directo'; nombre = enVivoDir.nombre;
+    partes = [enVivoDir.corredores.map(x => x.nombre).filter(Boolean).slice(0, 4).join(', ')];
+    cifras = [[enVivoDir.distancia_km ? km(enVivoDir.distancia_km) : '', 'KM'], [String(enVivoDir.corredores.length), enVivoDir.corredores.length === 1 ? 'CORREDOR' : 'CORREDORES']];
+    puntos = enVivoDir.traza; texto = 'Ver en directo ▶'; href = '/d/' + enVivoDir.id;
+    pill.classList.add('vivo');
+  } else if (datos.recien) {                    // acaba de terminar y aún no está en «Carreras»: que se pueda llegar a ella
+    ultima = datos.recien;
+    estado = 'Recién terminada'; nombre = ultima.nombre;
+    partes = [fecha(ultima.fecha), ultima.lugar];
+    cifras = [[ultima.distancia_km ? km(ultima.distancia_km) : '', 'KM'], [ultima.desnivel_m ? miles(ultima.desnivel_m) : '', 'D+'], [tiempo(ultima.tiempo_s), 'TIEMPO']];
+    puntos = ultima.traza; texto = 'Ver la carrera ▶'; href = '/index.html';
   } else if (datos && datos.proxima) {
     const p = datos.proxima;
     estado = 'Próxima carrera'; nombre = p.nombre || 'Próxima carrera';
@@ -96,14 +116,15 @@ async function json(url) { try { const r = await fetch(url); return r.ok ? await
   // arriba, en pequeño: el estado y cuándo/dónde; abajo, junto al mapa, qué puede hacer quien entra
   pill.textContent = [estado].concat(partes).filter(Boolean).join(' · '); pill.hidden = !pill.textContent;
   titulo.textContent = nombre;
-  $('hero-accion-tit').textContent = datos && datos.en_marcha ? 'Está corriendo ahora' : ultima ? 'Resultado' : estado ? 'Síguelo en directo' : 'Sígueme CC';
-  linea.textContent = datos && datos.en_marcha ? 'Mira dónde va, su km y a qué hora llega.'
+  const vivoYa = datos.en_marcha || (heroDir && heroDir === enVivoDir);
+  $('hero-accion-tit').textContent = vivoYa ? 'Está corriendo ahora' : ultima ? 'Resultado' : estado ? 'Síguelo en directo' : 'Sígueme CC';
+  linea.textContent = vivoYa ? 'Mira dónde va, su km y a qué hora llega.'
     : ultima ? 'Terminada en ' + (tiempo(ultima.tiempo_s) || '—') + '. Mírala entera en un minuto, con el mapa y el perfil.'
     : estado ? 'El día de la carrera verás aquí su posición, su km y a qué hora llega.' : 'Todavía no hay carreras.';
   // cuenta atrás hasta la salida (hora de la web: la del que mira; vale para saber cuánto falta, no al segundo)
   const salida = datos && !datos.en_marcha && datos.proxima && datos.proxima.fecha && datos.proxima.hora_salida
-    ? new Date(datos.proxima.fecha + 'T' + datos.proxima.hora_salida + ':00') : null;
-  if (salida && !isNaN(salida)) {
+    ? new Date(datos.proxima.salida_ts ? datos.proxima.salida_ts * 1000 : datos.proxima.fecha + 'T' + datos.proxima.hora_salida + ':00') : null;
+  if (salida && !isNaN(salida) && !heroDir && !ultima) {
     const cuenta = $('hero-cuenta');
     const pinta = () => {
       const m = Math.floor((salida - Date.now()) / 60000);
@@ -150,7 +171,7 @@ async function json(url) { try { const r = await fetch(url); return r.ok ? await
     if (dirs.some(c => c.estado === 'en_directo')) {
       const sec = $('directos-sec'), t = sec.querySelector('.sec-tit');
       if (t) t.textContent = 'En directo ahora';
-      const grid = document.querySelector('.portada-grid'); if (grid) grid.parentNode.insertBefore(sec, grid);
+      const car = $('carreras-sec'); if (car) car.parentNode.insertBefore(sec, car);
     }
   }
   if (rutas.length) {
