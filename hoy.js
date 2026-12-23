@@ -34,14 +34,14 @@ async function ocupado(b, fn) {
 }
 
 // ---------- apartados ----------
-const SECS = ['hoy', 'carrera', 'rutas', 'seguridad'];
+const SECS = ['hoy', 'carrera', 'rutas', 'cuenta'];
 function ver() {
-  const s = SECS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'hoy';
+  const h = location.hash.slice(1).replace('seguridad', 'cuenta'), s = SECS.includes(h) ? h : 'hoy';   // #seguridad: enlaces de antes de la v2.9
   SECS.forEach(x => { $('sec-' + x).hidden = x !== s; });
   document.querySelectorAll('[data-sec]').forEach(a => { a.classList.toggle('on', a.dataset.sec === s); if (a.dataset.sec === s) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   if (s === 'carrera') { if (vistaCarrera !== 'detalle') vistaCarrera = 'lista'; cargarCarrera(); }
   if (s === 'rutas') cargarRutas();
-  if (s === 'seguridad') cargarSeguridad();
+  if (s === 'cuenta') { cargarSeguridad(); cargarInvitados(); }
   if (s === 'hoy' && ultimo) pintarHoy(ultimo);
   window.scrollTo(0, 0);
 }
@@ -220,7 +220,9 @@ let vistaCarrera = 'lista', DIRS = [], ARCH = [];
 let BORRADOR = {}, avitTocado = false;
 const sinGuardar = () => avitTocado || Object.keys(BORRADOR).length > 0;
 const olvidar = () => { BORRADOR = {}; avitTocado = false; };
-$('sec-carrera').addEventListener('input', e => { if (/^c-/.test(e.target.id) && e.target.type !== 'file') BORRADOR[e.target.id] = e.target.value; });
+// con algo sin guardar, «Guardar» se queda a la vista abajo
+const avisarSinGuardar = () => { const p = $('c-pie'); if (p) { p.classList.toggle('pend', sinGuardar()); p.firstElementChild.textContent = sinGuardar() ? 'Cambios sin guardar' : ''; } };
+$('sec-carrera').addEventListener('input', e => { if (/^c-/.test(e.target.id) && e.target.type !== 'file') BORRADOR[e.target.id] = e.target.value; avisarSinGuardar(); });
 window.addEventListener('beforeunload', e => { if (sinGuardar()) e.preventDefault(); });
 const hm = s => { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return (h ? h + 'h ' + String(m).padStart(2, '0') : m) + 'm'; };
 const diaCorto = iso => iso ? new Date(String(iso).slice(0, 10) + 'T12:00:00').toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' }) : '';
@@ -248,7 +250,7 @@ function pintarListaCarreras() {
   // las de varios ya terminadas (la que también está archivada sale una sola vez, por su resultado)
   const dirFin = DIRS.filter(d => d.estado === 'terminada' && !(d.ident && ARCH.some(a => a.fecha === d.fecha && a.hora_salida === d.hora_salida)));
   const term = ARCH.concat(dirFin.map(d => ({ ...d, dir: true }))).sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
-  $('sec-carrera').innerHTML = `<h1>Mis carreras</h1><button class="btn p" type="button" id="c-nueva" style="margin-top:6px">+ Nueva carrera</button>
+  $('sec-carrera').innerHTML = `<div class="tit"><h1>Mis carreras</h1><button class="btn p" type="button" id="c-nueva">+ Nueva carrera</button></div>
     <div class="caja"><h2>Próximas</h2>${prox.length ? prox.join('') : '<p class="sub">Ninguna. Para una nueva: abre una ruta en «Mis rutas» y ponle día y hora.</p>'}</div>
     <div class="caja"><h2>Terminadas</h2>${term.length ? term.map(a => `<div class="fila"><span class="km">${a.tiempo_s ? hm(a.tiempo_s) : ''}</span><div><b>${esc(a.nombre || a.slug)}</b><br><small>${esc([diaCorto(a.fecha), a.distancia_km ? km(a.distancia_km) + ' km' : '', a.dir ? a.corredores.join(', ') : ''].filter(Boolean).join(' · '))}</small>${a.dir ? deMia(a, false) : ''}</div><a class="btn t" href="${a.dir ? '/d/' + encodeURIComponent(a.id) : '/' + encodeURIComponent(a.slug) + '/'}">Ver</a></div>`).join('') : '<p class="sub">Ninguna todavía.</p>'}</div>`;
   $('sec-carrera').querySelectorAll('[data-invitar]').forEach(b => { b.onclick = () => { const d = DIRS.find(x => x.id === b.dataset.invitar); window.compartirEnlace(d.nombre + ' · apúntate', location.origin + '/d/' + d.id + '#unirse=' + d.invitacion, b, 'Invitación copiada'); }; });
@@ -301,7 +303,7 @@ function pintarCarrera() {
       <div class="botones"><button class="btn t" type="button" id="c-rotar">Identificador nuevo</button><button class="btn t" type="button" id="c-avisos">Rehacer los avisos</button></div>
       <input type="file" id="c-foto" accept="image/*" hidden><input type="file" id="c-fit" accept=".fit,.gpx,application/octet-stream" hidden>
     </details>
-    <div class="pie"><span></span><button class="btn p" type="button" id="c-guardar">Guardar</button></div>`;
+    <div class="pie" id="c-pie"><span role="status"></span><button class="btn p" type="button" id="c-guardar">Guardar</button></div>`;
   for (const [id, v] of Object.entries(BORRADOR)) if ($(id)) $(id).value = v;
   if (verResultado) { verResultado = false; $('c-mas').open = true; $('c-fit-b').scrollIntoView({ block: 'center' }); }
   pintarAvit();
@@ -373,7 +375,7 @@ function masOpciones() {
 }
 
 function pintarAvit() {
-  const c = $('c-avit'); c.textContent = '';
+  const c = $('c-avit'); c.textContent = ''; avisarSinGuardar();
   if (!AVIT.length) { const p = document.createElement('p'); p.className = 'sub'; p.textContent = 'Ninguno. Son opcionales.'; c.append(p); return; }
   AVIT.forEach((a, i) => {
     const f = document.createElement('div'); f.className = 'fila';
@@ -398,8 +400,10 @@ $('gpx').addEventListener('change', async () => {
 });
 
 // ---------- RUTAS E INVITADOS ----------
-async function cargarRutas() {
+function cargarRutas() {
   const f = $('marco-rutas'); if (!f.getAttribute('src')) f.src = '/mis-rutas.html?embebido=1';
+}
+async function cargarInvitados() {
   try { const d = await api({ action: 'rutas_todas' }); pintarInvitados(d.invitados || []); pintarSuyo(d); } catch (e) { $('inv-lista').textContent = e.message; }
 }
 window.addEventListener('message', e => { if (e.origin !== location.origin || !e.data) return;

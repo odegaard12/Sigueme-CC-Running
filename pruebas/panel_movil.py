@@ -47,7 +47,17 @@ with sync_playwright() as p:
     ok(e.startswith(U + '/app.html#id='), 'en un Android, «Conectar este móvil» abre la página de la app con su identificador')
     if len(sys.argv) > 1: g.screenshot(path=sys.argv[1] + '-conectar.png')
     g.click('#m-iphone'); ok(not g.is_visible('#m-aqui'), 'en un Android, en la pestaña del iPhone no sale')
-    g.click('#m-cerrar'); g.goto(U + '/hoy.html#rutas')
+    g.click('#m-cerrar')
+    # «Guardar» se queda a la vista mientras haya algo sin guardar, y solo entonces
+    fija = lambda: g.evaluate("() => { scrollTo(0, 0); const r = document.querySelector('#c-guardar').getBoundingClientRect(), t = document.querySelector('.tabs').getBoundingClientRect(); return r.top > 0 && r.bottom <= t.top; }")
+    antes = fija(); g.fill('#c-lugar', 'Otro sitio'); ok(not antes and fija(), 'con cambios sin guardar, «Guardar» sale abajo sin tapar el menú')
+    g.click('#c-guardar'); time.sleep(2)
+    ok(not fija() and g.input_value('#c-lugar') == 'Otro sitio', 'guardado: vuelve a su sitio')
+    # «Cuenta»: invitados, dos pasos y cerrar sesión, juntos; el enlace viejo #seguridad lleva ahí
+    g.goto(U + '/hoy.html#seguridad'); g.wait_for_selector('#seg-accesos .fila, #seg-accesos p')
+    ok(all(g.is_visible(x) for x in ('#inv-anadir', '#seg-estado', '#salir')) and g.get_attribute('.tabs [data-sec=cuenta]', 'aria-current') == 'page', '«Cuenta» reúne invitados, seguridad y cerrar sesión')
+    g.goto(U + '/esto-no-existe'); ok(g.locator('.pestanas-sitio a').count() == 3 and 'no existe' in g.inner_text('h1').lower(), 'una página que no existe lleva el menú para seguir')
+    g.goto(U + '/hoy.html#rutas')
     f = g.frame_locator('#marco-rutas'); f.locator('#pest-panel').wait_for(state='attached'); time.sleep(2)
     marco = g.locator('#marco-rutas').bounding_box()['height']
     fin = f.locator('body').evaluate("b => Math.max(...[...b.querySelectorAll('.card, section, details, form')].filter(e => e.offsetHeight).map(e => e.getBoundingClientRect().bottom))")

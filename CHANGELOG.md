@@ -4,6 +4,25 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.9.0 · 23 dic 2026
+
+**Mi panel**
+
+- Sección nueva, «Cuenta»: invitados, verificación en dos pasos, últimos accesos y cerrar sesión. Antes estaban repartidos entre «Mis rutas» y la cabecera. Los enlaces a `#seguridad` siguen valiendo.
+- La cabecera es la misma que la de la web. En el móvil lleva «Ver la web» en vez de «Cerrar sesión».
+- Con cambios sin guardar en una carrera, «Guardar» se queda a la vista abajo.
+- En el móvil los botones de un mismo grupo llenan la fila, y «Más» lleva la señal de que se abre.
+
+**Tus rutas**
+
+- La página de una ruta pasa de seis pasos a cinco. «Correrla en directo» es el tercero (era el último) y las subidas se abren desde los datos de la ruta. Fuera el aviso al salir que mandaba a buscarlo.
+
+**La web**
+
+- Las páginas que no existen llevan el menú y dos salidas: el inicio y las carreras.
+- En «Entrar» ya no sale el botón «Entrar» de arriba, que llevaba a la misma página.
+- En «Carreras», en el móvil, el dibujo del recorrido va primero, como en la portada.
+
 ## v2.8.0 · 23 dic 2026
 
 **Menú**

@@ -16,6 +16,7 @@
   .sub { color: var(--muted); font-size: .95rem; }
   .sub-cab { max-width: 680px; margin: 0 auto; padding: 4px 16px 24px; font-weight: 700; font-size: 1.1rem; }
   /* la cabecera en la misma columna que las tarjetas */
+  body:has(#vista-login:not([hidden])) .cuenta a[href="/mis-rutas.html"] { display: none; }   /* ya estás en «Entrar» */
   body.mis .barra-cartel, body.mis .campo-cartel .topbar { max-width: 680px; padding-left: 16px; padding-right: 16px; }
   @media (min-width: 900px) { body.mis .barra-cartel { max-width: none; padding-left: var(--m); padding-right: var(--m); } }
   .tarjeta { padding: 18px; margin-top: 16px; }
@@ -68,7 +69,6 @@
   .dir-item { padding: 14px 0; border-top: 1px solid var(--border); } .dir-item:first-of-type { border-top: 0; }
   .dir-item b { display: block; font: 400 1.5rem/1.05 var(--display); text-transform: uppercase; overflow-wrap: anywhere; }
   .dir-item .listo-cab { color: var(--accent); font: 400 1.2rem/1 var(--display); text-transform: uppercase; margin: 0 0 6px; }
-  .menu-ruta[hidden] { display: none !important; }
   /* pestañas del panel del invitado: las mismas que el del dueño */
   .pest-panel { display: flex; gap: 4px; padding: 4px; margin: 0 0 16px; background: var(--sup); border-radius: 14px; }
   .pest-panel button { flex: 1; min-height: 44px; border: 0; border-radius: 10px; background: none; color: var(--suave); font: 700 .95rem var(--cuerpo, system-ui); cursor: pointer; }
@@ -80,25 +80,13 @@
   .tarjeta h2 { font-size: 1.25rem; }
   .volver-txt { background: none; border: 0; color: var(--suave); font: 700 .95rem var(--cuerpo, system-ui); padding: 0 12px 0 0; min-height: 44px; cursor: pointer; }
   .volver-txt:hover { color: var(--texto); }
-  /* menú de saltos de una ruta: chips fijos arriba en el móvil, columna a la izquierda en pantallas anchas */
   html { scroll-behavior: smooth; }
-  #vista-ruta .tarjeta { scroll-margin-top: 76px; }
-  .menu-ruta { position: sticky; top: 0; z-index: 20; display: flex; gap: 8px; margin: 10px -16px 0; padding: 10px 16px; overflow-x: auto; background: var(--tinta);
-    border-bottom: 1px solid var(--border); scrollbar-width: none; }
-  .menu-ruta::-webkit-scrollbar { display: none; }
-  .menu-ruta a { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 20px; background: #232b26; color: var(--papel);
-    font: 700 .95rem/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; text-decoration: none; white-space: nowrap; }
-  .menu-ruta a.directo { box-shadow: inset 0 0 0 2px var(--accent); color: var(--accent); }
-  .menu-ruta a.activo { background: var(--accent); color: var(--tinta); box-shadow: none; }
-  @media (min-width: 1100px) {
-    .menu-ruta { position: fixed; top: 150px; left: calc(50% - 340px - 224px); width: 200px; margin: 0; padding: 0; flex-direction: column; overflow: visible; background: none; border: 0; }
-    .menu-ruta a { border-radius: 10px; min-height: 44px; }
-  }
+  #vista-ruta .tarjeta { scroll-margin-top: 16px; }
   .entra { animation: entra .28s ease-out both; }
   @keyframes entra { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
   @media (prefers-reduced-motion: reduce) { .entra { animation: none; } .btn { transition: none; } }
 </style>
-<link rel="stylesheet" href="/cartel-panel.css?v=21">
+<link rel="stylesheet" href="/cartel-panel.css?v=22">
 <link rel="stylesheet" href="/menu.css?v=1">
 <style>.ver-clave{display:flex;gap:8px;align-items:center;margin:8px 0 4px;font-size:.95rem;color:var(--suave,#aab)}.ver-clave input{width:20px;height:20px;margin:0}.nota-acceso{margin:18px 0 0;font-size:.85rem;opacity:.7}</style>
 </head>
@@ -149,7 +137,7 @@
     </div>
     <div class="tarjeta entra">
       <h2>Subir una ruta</h2>
-      <div class="paso"><span class="n">1</span><span>Exporta el GPX desde Strava, Komoot, Wikiloc o la web de la carrera.</span></div>
+      <p class="sub">Expórtalo desde Strava, Komoot, Wikiloc o la web de la carrera.</p>
       <label for="nombre-nueva">Nombre (opcional)</label>
       <input type="text" id="nombre-nueva" maxlength="60" placeholder="Mi trail 2027">
       <label for="gpx">Fichero GPX</label>
@@ -165,9 +153,6 @@
 
   <section id="vista-ruta" hidden>
     <button class="volver-txt" type="button" id="volver">‹ Mis rutas</button>
-    <nav class="menu-ruta" id="r-menu" aria-label="Pasos de esta ruta" hidden>
-      <a href="#card-datos">Datos</a><a href="#card-avit">Avituallamientos</a><a href="#card-subidas">Subidas</a><a href="#card-reloj">Reloj</a><a href="#card-publicar">Publicar</a><a href="#card-directo" class="directo">Correr en directo</a>
-    </nav>
     <div class="tarjeta entra" id="card-datos">
       <div class="paso"><span class="n">1</span><span><b>Tu ruta</b></span></div>
       <h2 id="r-titulo">Ruta</h2>
@@ -175,6 +160,7 @@
       <svg id="r-perfil" viewBox="0 0 320 110" role="img" aria-label="Perfil de la ruta"></svg>
       <label for="r-nombre">Nombre</label>
       <input type="text" id="r-nombre" maxlength="60">
+      <details><summary id="subidas-tit">Subidas</summary><ul class="subidas" id="subidas"></ul></details>
     </div>
     <div class="tarjeta entra" id="card-avit">
       <div class="paso"><span class="n">2</span><span><b>Avituallamientos</b> (opcional)</span></div>
@@ -183,9 +169,17 @@
       <button class="btn principal" type="button" id="guardar">Guardar</button>
       <div class="msg" id="msg-ruta" role="status"></div>
     </div>
-    <div class="tarjeta entra" id="card-subidas">
-      <div class="paso"><span class="n">3</span><span><b>Subidas</b> (salen solas)</span></div>
-      <ul class="subidas" id="subidas"></ul>
+    <div class="tarjeta entra" id="card-directo">
+      <div class="paso"><span class="n">3</span><span><b>Correrla en directo</b>: pon día y hora y te siguen en un mapa</span></div>
+      <label for="d-fecha">Día de la carrera</label>
+      <input type="date" id="d-fecha">
+      <label for="d-hora">Hora de salida</label>
+      <input type="time" id="d-hora" value="10:00">
+      <label for="d-nombre">Tu nombre en el directo</label>
+      <input type="text" id="d-nombre" maxlength="30" placeholder="Tu nombre o apodo">
+      <p class="nota-dir">La carrera sale en la web: cualquiera ve la ruta entera (también de dónde sale), tu nombre y, mientras corres, tu posición.</p>
+      <button class="btn principal" type="button" id="d-crear">Crear la carrera en directo</button>
+      <div class="msg" id="msg-directo" role="status"></div>
     </div>
     <div class="tarjeta entra" id="card-reloj">
       <div class="paso"><span class="n">4</span><span><b>Al reloj</b></span></div>
@@ -219,18 +213,6 @@
       </div>
       <div class="msg" id="msg-pub" role="status"></div>
     </div>
-    <div class="tarjeta entra" id="card-directo">
-      <div class="paso"><span class="n">6</span><span><b>Correrla en directo</b>: pon día y hora y te siguen en un mapa</span></div>
-      <label for="d-fecha">Día de la carrera</label>
-      <input type="date" id="d-fecha">
-      <label for="d-hora">Hora de salida</label>
-      <input type="time" id="d-hora" value="10:00">
-      <label for="d-nombre">Tu nombre en el directo</label>
-      <input type="text" id="d-nombre" maxlength="30" placeholder="Tu nombre o apodo">
-      <p class="nota-dir">La carrera sale en la web: cualquiera ve la ruta entera (también de dónde sale), tu nombre y, mientras corres, tu posición.</p>
-      <button class="btn principal" type="button" id="d-crear">Crear la carrera en directo</button>
-      <div class="msg" id="msg-directo" role="status"></div>
-    </div>
     <button class="btn peligro" type="button" id="borrar">Borrar esta ruta</button>
   </section>
 </main>
@@ -248,7 +230,7 @@
 <script src="/avisos-movil.js?v=3"></script>
 <script src="/directo-movil.js?v=7"></script>
 <script src="/foto-corredor.js?v=2"></script>
-<script src="/mis-rutas.js?v=37"></script>
+<script src="/mis-rutas.js?v=38"></script>
 <script src="/marca-usuario.js?v=17" defer></script>
 </body>
 </html>

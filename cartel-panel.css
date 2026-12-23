@@ -84,7 +84,7 @@ a { color: var(--acento); }
 .quitar-aviso { border-radius: var(--r1); }
 
 /* ---------- campos ---------- */
-.field input, .field select, .field textarea, .fila-avit input, .fila-aviso textarea, input[type="text"], input[type="number"], input[type="password"], select, textarea {
+.field input, .field select, .field textarea, .fila-avit input, .fila-aviso textarea, input[type="text"], input[type="number"], input[type="password"], input[type="date"], input[type="time"], select, textarea {
   border-radius: var(--r1); background: var(--fondo); color: var(--texto); border: 1px solid #2a322d; }
 .field input:focus, .field select:focus, .field textarea:focus { outline: 2px solid var(--acento); outline-offset: 0; }
 input[type="checkbox"], input[type="radio"] { accent-color: var(--acento); }

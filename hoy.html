@@ -8,12 +8,12 @@
 :root{--fondo:#0e1110;--sup:#161b18;--sup2:#1f2622;--linea:rgba(238,241,234,.1);--texto:#eef1ea;--suave:#9aa596;--acento:#d9f24a;--tinta:#0e1110;--aviso:#ffd27a;--display:"Anton",Impact,sans-serif;--cuerpo:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 *{box-sizing:border-box}body{margin:0;background:var(--fondo);color:var(--texto);font:16px/1.45 var(--cuerpo)}
 a{color:inherit}[hidden]{display:none!important}
-.cab{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:24px;min-height:56px;padding:0 clamp(16px,3vw,36px);border-bottom:1px solid var(--linea)}
-.cab .logo{justify-self:start;font-weight:800;font-size:.85rem;letter-spacing:.06em;text-transform:uppercase;text-decoration:none}
-.cab nav{display:flex;gap:26px;margin:0}.cab nav a{text-decoration:none;color:var(--suave);font-weight:700;font-size:.92rem;padding:8px 0}.cab nav a:hover{color:var(--texto)}
-.cab .der{display:flex;align-items:center;gap:12px;justify-self:end}.cab .logo,.cab nav a,.cab .der *{white-space:nowrap}
-.salir{color:var(--acento);font-weight:800;font-size:.9rem;background:none;border:1.5px solid var(--acento);border-radius:999px;cursor:pointer;font-family:inherit;padding:0 18px;min-height:44px}.salir:hover{background:var(--acento);color:var(--tinta)}
-.seg{color:var(--suave);font-weight:700;font-size:.92rem;text-decoration:none;padding:10px 0}.seg:hover,.seg.on{color:var(--texto)}
+.cab{display:flex;align-items:center;gap:12px;min-height:56px;padding:0 clamp(16px,3vw,36px);border-bottom:1px solid var(--linea)}
+.cab .logo{font-weight:800;font-size:.85rem;letter-spacing:.06em;text-transform:uppercase;text-decoration:none}
+.cab nav{display:flex;gap:4px;margin:0 auto 0 12px}.cab nav a{display:flex;align-items:center;min-height:44px;text-decoration:none;color:var(--suave);font-weight:700;font-size:.92rem;padding:0 12px}.cab nav a:hover{color:var(--texto)}
+.cab .der{display:flex;align-items:center;gap:12px}.cab .logo,.cab nav a,.cab .der *{white-space:nowrap}
+.cab .der .salir{display:none}
+.salir{display:inline-flex;align-items:center;text-decoration:none;color:var(--acento);font-weight:800;font-size:.9rem;background:none;border:1.5px solid var(--acento);border-radius:999px;cursor:pointer;font-family:inherit;padding:0 18px;min-height:44px}.salir:hover{background:var(--acento);color:var(--tinta)}
 .reserva{font:700 1.05rem/1.7 ui-monospace,Consolas,monospace;columns:2;white-space:pre-line;margin:10px 0}
 .chip{display:inline-flex;align-items:center;gap:7px;font-size:.78rem;font-weight:700;padding:6px 11px;border-radius:99px;background:var(--sup2);color:var(--suave)}
 .chip i{width:8px;height:8px;border-radius:50%;background:var(--acento)}
@@ -49,6 +49,8 @@ input{width:100%;background:var(--fondo);border:1px solid var(--linea);border-ra
 .quitar{min-height:44px;background:none;border:0;color:var(--suave);font:600 .9rem var(--cuerpo);cursor:pointer;text-decoration:underline}
 .nuevo{display:grid;grid-template-columns:2fr 1fr auto;gap:10px;align-items:end;margin-top:12px;padding-top:14px;border-top:1px solid var(--linea)}
 .pie{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:20px}
+.pie.pend{position:sticky;bottom:12px;z-index:5;background:var(--sup2);border-radius:14px;padding:10px 10px 10px 18px;font-weight:700}
+.tit{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 16px}
 .mapa{background:var(--sup);border-radius:14px;padding:12px}.mapa svg{display:block;width:100%;height:auto;max-height:280px}
 .cifras{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:16px}.cifras div{background:var(--sup);border-radius:14px;padding:14px 16px}
 .cifras b{display:block;font:400 2rem/1.05 var(--display)}.cifras b small{font:600 .85rem var(--cuerpo);color:var(--suave)}.cifras>div>small{color:var(--suave);font-weight:600;font-size:.78rem;text-transform:uppercase;letter-spacing:.04em}
@@ -56,7 +58,7 @@ input{width:100%;background:var(--fondo);border:1px solid var(--linea);border-ra
 .ok2{background:#1d2615;border-radius:14px;padding:14px 16px;color:#b9c79a}.ok2 b{display:block;color:var(--acento)}
 .big{font:400 3rem/1 var(--display)}
 .caja.destacada{border:2px solid var(--acento)}
-.mas-opc summary{cursor:pointer;list-style:none}.mas-opc summary::-webkit-details-marker{display:none}.mas-opc summary small{color:var(--suave)}
+.mas-opc summary{display:flex;align-items:baseline;gap:10px;min-height:28px;cursor:pointer;list-style:none}.mas-opc summary small{flex:1}.mas-opc summary::after{content:"+";font:400 1.5rem/1 var(--display);color:var(--acento)}.mas-opc[open] summary::after{content:"–"}.mas-opc summary::-webkit-details-marker{display:none}.mas-opc summary small{color:var(--suave)}
 .mas-opc h3{font:700 .8rem var(--cuerpo);letter-spacing:.08em;text-transform:uppercase;color:var(--suave);margin:20px 0 10px}
 .foto-yo{width:48px;height:48px;border-radius:50%;object-fit:cover;flex:none}
 .campos3{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:14px}
@@ -79,29 +81,31 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .tabs{display:none}
 a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--acento);outline-offset:2px}
 @media (max-width:899px){
-  .cab{display:flex;padding:8px 16px;gap:12px}.cab nav{display:none}.cab .der{margin-left:auto}
+  .cab{display:flex;padding:8px 16px;gap:12px}.cab nav{display:none}.cab .der{margin-left:auto}.cab .der .salir{display:inline-flex}
+  .botones .btn{flex:1 1 auto;padding:0 14px}
   .marco{display:block;padding:16px 16px 100px}.lado{display:none}
   .dos,.campos,.campos3{grid-template-columns:1fr}.cifras{grid-template-columns:1fr 1fr}
   .falta{flex-wrap:wrap}.falta .btn{width:100%}
-  .fila{flex-wrap:wrap}.fila>div{flex:1 1 170px}.fila .btn.t{flex:1 1 auto}#c-avit .fila>div{flex-basis:80px}#toast{bottom:92px}
+  .fila{flex-wrap:wrap}.fila>div{flex:1 1 170px}.fila .btn.t{flex:1 1 auto}#c-avit .fila>div{flex-basis:80px}#inv-lista .fila{gap:8px}#inv-lista .fila>div{flex-basis:100%}#inv-lista .btn{padding:0 10px}#toast{bottom:92px}
   .cab #chip{display:none}
-  .nuevo{grid-template-columns:1fr 1fr}.nuevo .btn{grid-column:1/-1}
+  .nuevo{grid-template-columns:1fr 1fr}.nuevo .btn,.nuevo[style]>div{grid-column:1/-1}
   .tabs{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:10;background:#0b0e0d;border-top:1px solid var(--linea);padding:6px 8px calc(12px + env(safe-area-inset-bottom))}
   .tabs a{flex:1;text-align:center;color:var(--suave);text-decoration:none;font-size:.78rem;font-weight:700;padding:8px 2px}.tabs a svg{display:block;margin:0 auto 3px}.tabs a.on{color:var(--acento)}
-  .pie{flex-direction:column-reverse;align-items:stretch}
+  .pie{flex-direction:column-reverse;align-items:stretch}.pie.pend{flex-direction:row;align-items:center;bottom:calc(84px + env(safe-area-inset-bottom))}
 }
-@media (max-width:374px){.cab{gap:8px;padding:8px 12px}.cab .logo,.salir,.seg{font-size:.8rem}.cab .der{gap:8px}.salir{padding:0 12px}}
+@media (max-width:374px){.cab{gap:8px;padding:8px 12px}.cab .logo,.salir{font-size:.8rem}.cab .der{gap:8px}.salir{padding:0 12px}}
 </style><link rel="stylesheet" href="/menu.css?v=1"></head><body>
 <header class="cab">
   <a class="logo" href="/inicio">Sígueme CC</a>
   <nav aria-label="Web"><a href="/inicio">Inicio</a><a href="/carreras/">Carreras</a><a href="/rutas">Rutas y relojes</a></nav>
-  <div class="der"><span id="chip"></span><a class="seg" href="#seguridad" data-sec="seguridad">Seguridad</a><button class="salir" id="salir" type="button">Cerrar sesión</button></div>
+  <div class="der"><span id="chip"></span><a class="salir" href="/inicio">Ver la web</a></div>
 </header>
 <div class="marco">
   <aside class="lado" aria-label="Mi panel">
     <a href="#hoy" data-sec="hoy"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Hoy</a>
     <a href="#carrera" data-sec="carrera"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V4h11l-2 4 2 4H4"/></svg>Mis carreras</a>
     <a href="#rutas" data-sec="rutas"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19c4 0 3-7 8-7s4-7 8-7"/><circle cx="4" cy="19" r="1.5"/><circle cx="20" cy="5" r="1.5"/></svg>Mis rutas</a>
+    <a href="#cuenta" data-sec="cuenta"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.5-6.5 8-6.5s8 2.5 8 6.5"/></svg>Cuenta</a>
   </aside>
   <main>
     <section id="sec-hoy"><p class="sub">Cargando…</p></section>
@@ -109,15 +113,15 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(-
     <section id="sec-rutas" hidden>
       <h1>Mis rutas</h1>
       <iframe class="marco-rutas" id="marco-rutas" title="Tus rutas"></iframe>
+    </section>
+    <section id="sec-cuenta" hidden>
+      <div class="tit"><h1>Cuenta</h1><button class="btn t" type="button" id="salir">Cerrar sesión</button></div>
       <div class="caja"><h2>Invitados</h2><div id="inv-lista"><p class="sub">Cargando…</p></div>
         <div id="inv-nuevo" hidden class="nuevo" style="grid-template-columns:2fr auto"><div><label for="inv-usuario">Usuario</label><input id="inv-usuario" placeholder="nombre en minúsculas" autocomplete="off"></div><button class="btn p" id="inv-crear" type="button">Crear</button></div>
         <div id="inv-codigo" hidden class="ok2" style="margin-top:14px"><b>Código de <span id="inv-c-usuario"></span>: <span class="codigo" id="inv-c-codigo"></span></b><button class="enlace" id="inv-copiar" type="button">Copiar el mensaje para mandárselo</button></div>
         <button class="btn s" id="inv-anadir" type="button" style="margin-top:14px">+ Añadir invitado</button>
       </div>
       <div class="caja" id="inv-suyo-caja" hidden><h2>Publicado por invitados</h2><div id="inv-suyo"></div></div>
-    </section>
-    <section id="sec-seguridad" hidden>
-      <h1>Seguridad</h1>
       <div class="caja"><h2>Verificación en dos pasos</h2>
         <p class="sub" id="seg-estado">Cargando…</p>
         <form id="seg-activar" class="nuevo" style="grid-template-columns:2fr auto" hidden><div><label for="seg-clave">Tu clave</label><input id="seg-clave" type="password" autocomplete="current-password" required></div><button class="btn p" type="submit">Activar</button></form>
@@ -139,6 +143,7 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(-
   <a href="#hoy" data-sec="hoy"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Hoy</a>
   <a href="#carrera" data-sec="carrera"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V4h11l-2 4 2 4H4"/></svg>Carreras</a>
   <a href="#rutas" data-sec="rutas"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19c4 0 3-7 8-7s4-7 8-7"/><circle cx="4" cy="19" r="1.5"/><circle cx="20" cy="5" r="1.5"/></svg>Rutas</a>
+  <a href="#cuenta" data-sec="cuenta"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.5-6.5 8-6.5s8 2.5 8 6.5"/></svg>Cuenta</a>
 </nav>
 <dialog id="dlg-movil" aria-labelledby="dlg-t">
   <h2 id="dlg-t">Conectar el móvil</h2>
@@ -160,5 +165,5 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(-
 <div id="toast" role="status" hidden></div>
 <script src="/lib/qrcode-generator-1.4.4.js"></script>
 <script src="/marca-usuario.js?v=17" defer></script>
-<script src="/hoy.js?v=16"></script>
+<script src="/hoy.js?v=17"></script>
 </body></html>

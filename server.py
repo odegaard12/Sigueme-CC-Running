@@ -2080,6 +2080,18 @@ class _Servidor(http.server.ThreadingHTTPServer):
             self._plazas.release()
 
 
+ESTILOS_WEB = '<link rel="stylesheet" href="/cartel.css?v=42"><link rel="stylesheet" href="/menu.css?v=1">'
+
+
+def cabecera_web(actual=""):
+    """La cabecera con el menú de las páginas que escribe el servidor (la lista de carreras y los errores)."""
+    enlaces = "".join(f'<a href="{u}"{" aria-current=page" if u == actual else ""}>{t}</a>'
+                      for u, t in (("/inicio", "Inicio"), ("/carreras/", "Carreras"), ("/rutas", "Rutas y relojes")))
+    return ('<header class="barra"><a class="marca" href="/inicio" aria-label="Inicio"></a>'
+            f'<nav class="pestanas-sitio" aria-label="Secciones">{enlaces}</nav>'
+            '<nav class="cuenta" aria-label="Tu cuenta"><a href="/mis-rutas.html">Entrar</a></nav></header>')
+
+
 class Handler(http.server.SimpleHTTPRequestHandler):
     server_version = "SiguemeCC"   # antes "SimpleHTTP/0.6 Python/3.x"
     sys_version = ""
@@ -2089,17 +2101,18 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         """Errores en español y con la cara de la web (la página por defecto,
         en inglés, delataba http.server)."""
         textos = {400: ("Petición no válida", "Algo en la dirección no está bien."),
-                  404: ("No encontrado", "Esta página no existe."),
+                  404: ("Esta página no existe", "Puede que el enlace esté mal copiado o que ya se haya borrado."),
                   405: ("No permitido", "Esta acción no está permitida."),
                   500: ("Error del servidor", "Algo ha fallado. Prueba otra vez en un momento.")}
         titulo, texto = textos.get(code, ("Error", "No se ha podido atender la petición."))
-        cuerpo = ('<!doctype html><html lang="es"><head><meta charset="utf-8">'
-                  '<meta name="viewport" content="width=device-width,initial-scale=1">'
-                  f'<title>{code} · {titulo} · Sígueme CC</title><style>body{{background:#0e1110;color:#eef1ea;'
-                  'font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;'
-                  'text-align:center}h1{font:400 5rem/1 Anton,Impact,sans-serif;margin:0}a{color:#d9f24a;font-weight:700}'
-                  '@font-face{font-family:Anton;src:url(/fonts/anton.woff2)}</style></head><body><main>'
-                  f'<h1>{code}</h1><p>{texto}</p><p><a href="/">Volver a Sígueme CC</a></p></main></body></html>').encode()
+        cuerpo = ('<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="robots" content="noindex">'
+                  '<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0e1110">'
+                  f'<title>{code} · {titulo} · Sígueme CC</title><link rel="icon" type="image/png" href="/favicon.png?v=4">{ESTILOS_WEB}'
+                  f'</head><body class="cartel"><div class="campo">{cabecera_web()}<h1 class="gigante">{titulo}</h1>'
+                  f'<div class="bajo"><p>{texto} <small>(error {code})</small></p></div></div>'
+                  '<main><section class="oscuro"><div class="hero-botones" style="margin-top:18px"><a class="boton-hero" href="/inicio">Ir al inicio</a>'
+                  '<a class="boton-hero claro" href="/carreras/">Ver las carreras</a></div></section></main>'
+                  '<script src="/marca-usuario.js?v=17" defer></script></body></html>').encode()
         self.send_response(code, titulo)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(cuerpo)))
@@ -2511,9 +2524,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         html = ('<!doctype html><html lang="es"><head><meta charset="utf-8">'
                 '<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0e1110">'
                 f'<title>Carreras · {sitio}</title><meta name="description" content="Todas las carreras seguidas con Sígueme CC">'
-                '<link rel="icon" type="image/png" href="/favicon.png?v=4"><link rel="stylesheet" href="/cartel.css?v=41"><link rel="stylesheet" href="/menu.css?v=1">'
+                '<link rel="icon" type="image/png" href="/favicon.png?v=4">'
+                f'{ESTILOS_WEB}'
                 '</head><body class="cartel"><div class="campo">'
-                f'<header class="barra"><a class="marca" href="/inicio" aria-label="Inicio"></a><nav class="pestanas-sitio" aria-label="Secciones"><a href="/inicio">Inicio</a><a href="/carreras/" aria-current="page">Carreras</a><a href="/rutas">Rutas y relojes</a></nav><nav class="cuenta" aria-label="Tu cuenta"><a href="/mis-rutas.html">Entrar</a></nav></header>'
+                f'{cabecera_web("/carreras/")}'
                 '<h1 class="gigante">Carreras</h1>'
                 f'<div class="bajo"><p>{bajo}</p></div></div>'
                 f'<main>{en_marcha}<section class="oscuro" aria-label="Todas las carreras">'

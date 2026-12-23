@@ -114,22 +114,6 @@ async function lista() {
   });
 }
 
-// ---- menú de saltos de una ruta (v1.59): marca el paso que se está viendo
-(function () {
-  const menu = document.getElementById('r-menu'); if (!menu || !('IntersectionObserver' in window)) return;
-  const enlaces = [...menu.querySelectorAll('a')];
-  const io = new IntersectionObserver(es => {
-    for (const e of es) if (e.isIntersecting) {
-      enlaces.forEach(a => a.classList.toggle('activo', a.getAttribute('href') === '#' + e.target.id));
-      if (e.target.id === 'card-directo') vistoDirecto = true;
-      const a = menu.querySelector('a.activo'); if (a && menu.scrollWidth > menu.clientWidth) menu.scrollTo({ left: a.offsetLeft - (menu.clientWidth - a.offsetWidth) / 2 });
-    }
-  }, { rootMargin: '-30% 0px -60% 0px' });
-  enlaces.forEach(a => { const t = document.querySelector(a.getAttribute('href')); if (t) io.observe(t); });
-  // al llegar al final de la página, la última tarjeta es la activa aunque no cruce la franja
-  addEventListener('scroll', () => { if (innerHeight + scrollY >= document.documentElement.scrollHeight - 6 && document.getElementById('vista-ruta') && !document.getElementById('vista-ruta').hidden) { enlaces.forEach((a, i) => a.classList.toggle('activo', i === enlaces.length - 1)); vistoDirecto = true; } }, { passive: true });
-})();
-
 // ---- carreras en directo (v1.54): las tuyas y en las que corres; «Tu móvil» se configura de un toque
 async function cargarDirectos(abierta) {
   const d = await api('/directos');
@@ -356,7 +340,7 @@ function pintarRuta(r) {
   perfilSvg(r.perfil, r.avituallamientos);
   const av = $('avits'); av.textContent = '';
   for (const a of r.avituallamientos) av.append(filaAvit(a));
-  const s = $('subidas'); s.textContent = '';
+  const s = $('subidas'); s.textContent = ''; $('subidas-tit').textContent = r.subidas.length ? r.subidas.length + (r.subidas.length === 1 ? ' subida' : ' subidas') : 'Subidas';
   if (!r.subidas.length) { const li = document.createElement('li'); li.textContent = 'No se han detectado subidas largas (o el GPX no trae altitud).'; s.append(li); }
   for (const q of r.subidas) {
     const li = document.createElement('li');
@@ -396,15 +380,8 @@ $('pub-copiar').addEventListener('click', async () => {
 });
 
 $('mas-avit').addEventListener('click', () => { const f = filaAvit({}); $('avits').append(f); f.querySelector('input').focus(); });
-let vistoDirecto = false, avisadoSalir = false, hayDirectos = true;
+let hayDirectos = true;
 $('volver').addEventListener('click', () => {
-  // quien aún no tiene ninguna carrera en directo y no ha visto el final de la ruta: se le avisa una vez
-  if (!vistoDirecto && !hayDirectos && !avisadoSalir && !acceso.dueno) {
-    avisadoSalir = true;
-    if (confirm('Antes de salir: al final de esta página está «Correr en directo», donde se configura tu móvil para correr con seguimiento. ¿Quieres verlo ahora? (Aceptar = verlo · Cancelar = salir)')) {
-      $('card-directo').scrollIntoView({ block: 'start', behavior: 'smooth' }); return;
-    }
-  }
   if (sucio && !confirm('Hay cambios sin guardar en esta ruta. ¿Salir sin guardarlos?')) return;
   sucio = false;
   lista().catch(e => { if (e.message !== 'sesion') { aviso('msg-ruta', e.message, 'err'); alert(e.message); } });
@@ -443,7 +420,7 @@ function textoAcceso() {
 const GUIA = [
   { t: 'Esto es lo tuyo', sel: () => $('pest-panel'), x: 'En «Mis rutas» subes un recorrido y te lo llevas al reloj. En «Mis carreras» lo corres en directo para que te sigan. Te lo enseño en un minuto.' },
   { t: 'Sube tu recorrido', pest: 'rutas', sel: () => $('gpx').closest('.tarjeta'), x: 'Elige el GPX (de Strava, Komoot, Wikiloc o la web de la carrera), ponle nombre y pulsa «Subir ruta». Dentro, los avituallamientos y el GPX para tu reloj.' },
-  { t: 'Ponle día y hora', pest: 'rutas', sel: () => $('lista'), x: 'Abre la ruta y baja a «Crear la carrera en directo». Desde ese momento sale en la portada.' },
+  { t: 'Ponle día y hora', pest: 'rutas', sel: () => $('lista'), x: 'Abre la ruta y baja a «Correrla en directo». Desde ese momento sale en la portada.' },
   { t: 'Conecta tu móvil', pest: 'carreras', sel: () => document.querySelector('#directos .b-movil') || $('card-directos'), x: 'En la carrera, pulsa «Mi móvil y mi foto» y sigue los pasos hasta que ponga «Móvil conectado». El día de la carrera solo hay que encenderlo.' },
   { t: 'Que te sigan y que corran contigo', pest: 'carreras', sel: () => document.querySelector('#directos .dir-botones') || $('card-directos'), x: 'A quien te sigue, mándale el enlace de «Ver el directo». A quien corre contigo, «Invitar a correr».' },
   { t: 'Tu acceso', sel: null, x: null },

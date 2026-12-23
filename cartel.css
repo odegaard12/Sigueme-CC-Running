@@ -109,6 +109,7 @@ a.fila:hover, a.fila:focus-visible { background: var(--sup2); }
 .ficha-grande .hero-titulo a:hover { color: var(--acento); }
 .ficha-grande .acciones { margin-top: 4px; }
 .ficha-grande .hero-traza { display: block; }
+@media (max-width: 760px) { .ficha-grande .hero-traza { order: -1; } }      /* el dibujo primero, como en la portada */
 /* carreras en directo de varios corredores (/d/<id>) */
 .tarjeta-dir { margin: 16px 0 0; padding: 18px 20px; border-radius: var(--r2); background: var(--sup); }
 .tarjeta-dir .titulo { margin: 0 0 8px; }
