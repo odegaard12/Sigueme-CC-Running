@@ -100,7 +100,7 @@ function pintarHoy(d) {
     h = cab + red + `<div class="cifras"><div><small>Tiempo</small><b>${hms(seg)}</b></div><div><small>Distancia</small><b>${km(kmHecho)} <small>km</small></b></div><div><small>Ritmo medio</small><b>${P.bici ? (seg > 0 && kmHecho >= 0.3 ? km(kmHecho / seg * 3600) : '—') + ' <small>km/h' : ritmo(seg, kmHecho) + ' <small>/km'}</small></b></div><div><small>Llegada</small><b>${hhmm(L.finished_at)}</b></div></div>
       <div class="dos">${mapa(L)}<div class="caja"><h2>Resultado</h2><p class="sub" style="margin-bottom:14px">Guárdalo para que quede en «Carreras».</p><button class="btn p" type="button" data-a="0">Guardar el resultado</button></div></div>`;
   } else if (vivo) {
-    ch = sin ? chip('Sin señal', 'mal') : chip('En directo', 'vivo');
+    ch = sin ? chip('Sin señal', 'mal') : '';
     const eta = kmHecho >= 1 && rkm > kmHecho ? hhmm(t0 + seg / kmHecho * rkm * 1000) : '—';
     h = cab + red + `<div class="cifras"><div><small>Kilómetros</small><b>${km(kmHecho)} <small>${rkm ? 'de ' + km(rkm) : ''}</small></b></div><div><small>Tiempo</small><b>${hms(seg)}</b></div><div><small>Ritmo</small><b>${P.bici ? (seg > 0 && kmHecho >= 0.3 ? km(kmHecho / seg * 3600) : '—') + ' <small>km/h' : ritmo(seg, kmHecho) + ' <small>/km'}</small></b></div><div><small>Llegada prevista</small><b>${eta}</b></div></div>
       <div class="dos">${mapa(L, sin)}<div>` +
