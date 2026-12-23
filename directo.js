@@ -250,18 +250,22 @@ function arrancarMapa(d) {
       layers: [{ id: 'sat', type: 'raster', source: 'sat' }] },
     bounds: [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], fitBoundsOptions: { padding: 40 } });
   mapa.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
-  // «Ver en 3D»: el mismo satélite sobre el relieve real (AWS Terrain Tiles); «Ver en 2D» lo deja plano otra vez
-  const b3 = document.createElement('button'); b3.type = 'button'; b3.className = 'ver3d'; b3.textContent = 'Ver en 3D'; b3.setAttribute('aria-pressed', 'false');
+  // 3D: el mismo satélite sobre el relieve real (AWS Terrain Tiles); 2D lo deja plano otra vez
+  const ctrl = document.createElement('div'); ctrl.className = 'mapa-ctrl';
+  ctrl.innerHTML = '<div class="mapa-vista" role="group" aria-label="Vista del mapa"><button type="button" aria-pressed="true">2D</button><button type="button" aria-pressed="false">3D</button></div>';
+  const b3 = ctrl.firstChild;
   let en3d = false;
-  b3.addEventListener('click', () => {
-    en3d = !en3d;
+  b3.addEventListener('click', e => {
+    const b = e.target.closest('button'), pide = b && b === b3.lastChild;
+    if (!b || pide === en3d) return;
+    en3d = pide;
     if (en3d) {
       if (!mapa.getSource('terreno')) mapa.addSource('terreno', { type: 'raster-dem', tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], tileSize: 256, encoding: 'terrarium', maxzoom: 14 });
       mapa.setTerrain({ source: 'terreno', exaggeration: 1.4 }); mapa.easeTo({ pitch: 55, bearing: -20, duration: 900 });
     } else { mapa.setTerrain(null); mapa.easeTo({ pitch: 0, bearing: 0, duration: 700 }); }
-    b3.textContent = en3d ? 'Ver en 2D' : 'Ver en 3D'; b3.setAttribute('aria-pressed', String(en3d));
+    b3.classList.toggle('en3d', en3d); [...b3.children].forEach((x, i) => x.setAttribute('aria-pressed', String(!!i === en3d)));
   });
-  $('mapa').append(b3);
+  $('mapa').append(ctrl); $('mapa').classList.add('con-vista');
   // ⚠️ 'style.load' y no 'load' ni isStyleLoaded(): esos esperan a las fotos del satélite, y con mala cobertura el mapa
   // se quedaba sin el recorrido (en una carrera terminada, para siempre: ya no se refresca)
   mapa.on('style.load', () => { estiloListo = true; ponerRuta(datos); pintarMarcas(); });
@@ -354,7 +358,7 @@ fetch('/api/invitado/yo', { credentials: 'same-origin' }).then(r => r.ok ? r.jso
   return fetch('/api/invitado/directos', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null);
 }).then(d => {
   const c = d && (d.directos || []).find(x => x.id === ID && x.invitacion); if (!c) return;
-  const b = document.createElement('button'); b.type = 'button'; b.className = 'boton'; b.textContent = 'Invitar a quien corra contigo';
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'boton'; b.textContent = 'Invitar a correr';
   b.addEventListener('click', async () => {
     window.compartirEnlace(document.title + ' · apúntate', location.origin + '/d/' + ID + '#unirse=' + c.invitacion, b, 'Invitación copiada');
   });

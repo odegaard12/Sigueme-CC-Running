@@ -4,6 +4,18 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.7.1 · 23 dic 2026
+
+**Páginas**
+
+- Los botones del mapa son iguales en todas las páginas y van arriba: ya no tapan el perfil de altura ni el relieve. «2D | 3D» marca el que se está viendo.
+- La cámara centra al corredor en el trozo de mapa que se ve, sin perfil ni botones encima.
+- El perfil lleva un velo debajo y se lee sobre cualquier terreno.
+- En el ordenador, «Compartir» lleva su nombre y al copiar dice «Enlace copiado»; el estado de la carrera va junto a su título.
+- «Mis carreras»: ver, invitar y mi móvil van juntos; retirarse y borrar quedan aparte, en pequeño.
+- En la portada, el recorrido se dibuja al entrar.
+- La leyenda del mapa solo sale si hay avituallamientos de más de un tipo.
+
 ## v2.7.0 · 23 dic 2026
 
 **Datos personales**

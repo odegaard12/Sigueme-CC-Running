@@ -150,16 +150,17 @@ async function cargarDirectos(abierta) {
     if (c.id === abierta) item.append(el('p', 'listo-cab', '✓ Tu carrera está lista'));
     const fin = c.estado === 'terminada';          // ya pasó: sin invitar, ni configurar el móvil, ni retirarse
     item.append(el('b', '', c.nombre), el('span', 'sub', (fin ? 'Terminada · ' : c.estado === 'en_directo' ? 'En directo ahora · ' : '') + fecha(c.fecha) + ' · salida ' + c.hora_salida + ' · ' + c.corredores.join(', ')));
-    const ver = el('a', 'btn principal', fin ? 'Ver la carrera' : 'Ver el directo'); ver.href = '/d/' + c.id; item.append(ver);
-    // orden: ver, invitar (lo que hace falta para correr juntos), mi móvil y mi foto, y abajo retirarse o borrar
-    const movil = el('div'), msg = el('div', 'msg');
+    const ver = el('a', 'btn' + (fin ? '' : ' principal'), fin ? 'Ver la carrera' : 'Ver el directo'); ver.href = '/d/' + c.id;
+    // arriba, en botones, lo que se usa: ver, invitar y mi móvil; abajo, en pequeño, retirarse o borrar
+    const movil = el('div'), msg = el('div', 'msg'), botones = el('div', 'dir-botones'), menos = el('div', 'dir-menos');
+    botones.append(ver); item.append(botones);
     if (c.invitacion && !fin) {
-      const inv = el('button', 'btn', 'Invitar a quien corra contigo'); inv.type = 'button';
+      const inv = el('button', 'btn', 'Invitar a correr'); inv.type = 'button';
       inv.addEventListener('click', async () => {
         const url = location.origin + '/d/' + c.id + '#unirse=' + c.invitacion;
         window.compartirEnlace(c.nombre + ' · apúntate', url, inv, () => { msg.textContent = 'Invitación copiada: mándala por WhatsApp.'; msg.className = 'msg ok'; });
       });
-      item.append(inv, el('p', 'sub', 'Le llega un enlace para apuntarse y salir en el mapa contigo. Para que solo te sigan, manda el enlace de «Ver el directo».'), msg);
+      botones.append(inv); item.append(el('p', 'sub', '«Invitar» es para quien corre contigo. A quien solo te sigue, mándale el enlace de «Ver el directo».'));
     }
     if (c.ident && !fin) {
       const conf = el('button', 'btn', 'Mi móvil y mi foto'); conf.type = 'button';
@@ -171,8 +172,8 @@ async function cargarDirectos(abierta) {
       };
       conf.addEventListener('click', () => { movil.hidden = !movil.hidden; if (!movil.hidden) abrir(); });
       movil.hidden = c.id !== abierta; if (!movil.hidden) abrir();
-      item.append(conf, movil);
-      const ret = el('button', 'btn', c.retirado ? 'Volver a la carrera' : 'Retirarme de esta carrera'); ret.type = 'button';
+      botones.append(conf); item.append(movil);
+      const ret = el('button', 'enl', c.retirado ? 'Volver a la carrera' : 'Retirarme'); ret.type = 'button';
       const rmsg = el('div', 'msg');
       if (c.retirado) { rmsg.textContent = 'Te retiraste de esta carrera. Si fue sin querer, vuelve a ella.'; rmsg.className = 'msg'; }
       ret.addEventListener('click', async () => {
@@ -182,10 +183,10 @@ async function cargarDirectos(abierta) {
           await cargarDirectos();
         } catch (err) { rmsg.textContent = err.message; rmsg.className = 'msg err'; }
       });
-      item.append(ret, rmsg);
+      menos.append(ret); item.append(rmsg);
     }
     if (c.ident && fin && c.foto) {      // terminada: la foto sigue a la vista y se tiene que poder quitar
-      const qf = el('button', 'btn', 'Quitar mi foto'), fmsg = el('div', 'msg'); qf.type = 'button';
+      const qf = el('button', 'enl', 'Quitar mi foto'), fmsg = el('div', 'msg'); qf.type = 'button';
       qf.addEventListener('click', async () => {
         try {
           const r = await fetch('/api/invitado/foto', { method: 'POST', credentials: 'same-origin', headers: { 'X-Ident': c.ident, 'X-Quitar': '1' } });
@@ -193,25 +194,26 @@ async function cargarDirectos(abierta) {
           qf.remove(); fmsg.textContent = 'Foto quitada.'; fmsg.className = 'msg ok';
         } catch (err) { fmsg.textContent = err instanceof TypeError ? 'Sin conexión. Prueba otra vez.' : err.message; fmsg.className = 'msg err'; }
       });
-      item.append(qf, fmsg);
+      menos.append(qf); item.append(fmsg);
     }
     if (c.invitacion) {
-      const borrar = el('button', 'btn peligro', 'Borrar esta carrera'); borrar.type = 'button';
+      const borrar = el('button', 'enl peligro', 'Borrar esta carrera'); borrar.type = 'button';
       borrar.addEventListener('click', async () => {
         if (!confirm('¿Borrar «' + c.nombre + '» del ' + fecha(c.fecha) + '? Se borra para todos los apuntados.')) return;
         try { await post('/directo', { accion: 'borrar', id: c.id }); await cargarDirectos(); } catch (err) { msg.textContent = err.message; msg.className = 'msg err'; }
       });
-      item.append(borrar);
+      menos.append(borrar);
     } else if (c.ident) {
-      const quitar = el('button', 'btn peligro', 'Borrar mis datos de esta carrera'), qmsg = el('div', 'msg'); quitar.type = 'button';
+      const quitar = el('button', 'enl peligro', 'Borrar mis datos de esta carrera'), qmsg = el('div', 'msg'); quitar.type = 'button';
       quitar.addEventListener('click', async () => {
         if (!confirm('¿Borrar tus datos de «' + c.nombre + '»? Se borran tu nombre, tu tiempo, tus posiciones y tu foto. No se puede deshacer.')) return;
         try { await post('/borrarme', { ident: c.ident }); try { localStorage.removeItem('directo.' + c.id); localStorage.removeItem('directo.' + c.id + '.cuenta'); } catch (e) { /* da igual */ } await cargarDirectos(); }
         catch (err) { qmsg.textContent = err.message; qmsg.className = 'msg err'; }
       });
-      item.append(quitar, qmsg);
+      menos.append(quitar); item.append(qmsg);
     }
-    cont.append(item);
+    if (menos.children.length) item.append(menos);
+    item.append(msg); cont.append(item);
   }
   if (abierta) $('card-directos').scrollIntoView({ block: 'start' });
   cargarAbiertas().catch(() => {});
@@ -439,7 +441,7 @@ const GUIA = [
   { t: 'Ponle avituallamientos', x: 'Al abrir una ruta verás seis pasos, de arriba abajo. En el segundo puedes añadir cada avituallamiento con su nombre y su kilómetro. Se llevan al reloj como puntos de control.' },
   { t: 'Llévatela al reloj', x: 'Descarga el GPX con el botón «GPX para el reloj» y súbelo con la app de tu reloj. Debajo tienes un botón por marca (Xiaomi, Huawei, Amazfit, Garmin, Coros…) que te explica cómo.' },
   { t: 'Córrela en directo', x: 'Al abrir una ruta, el paso 6: pon el día y la hora y pulsa «Crear la carrera en directo». Luego «Mi móvil y mi foto» deja la app Sígueme CC (Android) o Traccar (iPhone) listos de un toque, e «Invitar» manda el enlace a quien corra contigo. Sale sola en la portada; el día de la carrera solo hay que tener el móvil encendido. En iPhone, activa también «los avisos de subidas» en ese mismo apartado.' },
-  { t: 'Correr con otros', pest: 'carreras', sel: () => $('card-directos'), x: 'En «Tus directos» está cada carrera: «Invitar a quien corra contigo» manda el enlace para apuntarse. En «Directos a los que te puedes apuntar» te unes a las de otros. Si al final no corres, «Retirarme» (y «Volver a la carrera» si fue sin querer).' },
+  { t: 'Correr con otros', pest: 'carreras', sel: () => $('card-directos'), x: 'En «Tus directos» está cada carrera: «Invitar a correr» manda el enlace para apuntarse. En «Directos a los que te puedes apuntar» te unes a las de otros. Si al final no corres, «Retirarme» (y «Volver a la carrera» si fue sin querer).' },
   { t: 'Tu acceso', sel: null, x: null },
 ];
 let guiaPaso = -1;

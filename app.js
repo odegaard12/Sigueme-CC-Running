@@ -254,9 +254,8 @@ let tamanoCorredorActual = 0;
 const map3dDiv = document.getElementById('map3d');
 const btnRecenter = document.getElementById('btn-recenter');
 if (btnRecenter) {
-  btnRecenter.innerHTML = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" ' +
-    'stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
-    '<circle cx="12" cy="7.5" r="3.2"/><path d="M5.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/></svg><span class="t">Seguir</span>';
+  btnRecenter.innerHTML = '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">' +
+    '<circle cx="12" cy="12" r="7.2"/><path d="M12 1.8v3M12 19.2v3M1.8 12h3M19.2 12h3"/><circle class="punto" cx="12" cy="12" r="3.6" stroke="none"/></svg><span class="t">Seguir</span>';
 }
 const geoHint = document.getElementById('geo-hint');
 
@@ -269,9 +268,9 @@ if (botonCompartir) {
     if (navigator.share) { try { await navigator.share(datos); return; } catch (e) { if (e.name === 'AbortError') return; } }
     try {
       await navigator.clipboard.writeText(datos.url);
-      botonCompartir.classList.add('hecho');
-      botonCompartir.title = 'Enlace copiado';
-      setTimeout(() => { botonCompartir.classList.remove('hecho'); botonCompartir.title = 'Compartir el enlace'; }, 1800);
+      const t = botonCompartir.querySelector('.t');
+      botonCompartir.classList.add('hecho'); t.textContent = 'Enlace copiado';
+      setTimeout(() => { botonCompartir.classList.remove('hecho'); t.textContent = 'Compartir'; }, 1800);
     } catch (e) { prompt('Copia este enlace:', datos.url); }
   });
 }
@@ -597,6 +596,7 @@ function onMapReady() {
   if (!avitusCargados) return;      // hasta saber si hay avituallamientos
   chinchetasPuestas = true;
 
+  map3d.setPadding({ top: 56, bottom: innerWidth < 900 ? 112 : 132, left: 0, right: 0 });      // el centro es el del trozo que se ve: ni botones ni perfil encima
   map3d.fitBounds(
     [[routeBounds[0], routeBounds[1]], [routeBounds[2], routeBounds[3]]],
     { padding: 30, pitch: 50, bearing: -20, duration: 0 }
@@ -704,7 +704,7 @@ function loadAidStations() {
     .then(stations => {
       aidStations = stations || [];
       avitusCargados = true;
-      document.querySelector('.leyenda').hidden = !aidStations.length;
+      document.querySelector('.leyenda').hidden = !aidStations.some(s => s.principal || s.taller);      // con un solo tipo sobra: van numerados y en la lista
       const hay = { normal: aidStations.some(s => !s.principal && !s.taller), principal: aidStations.some(s => s.principal),
                     taller: aidStations.some(s => s.taller) };
       document.querySelectorAll('.leyenda [data-tipo]').forEach(el => { el.hidden = !hay[el.dataset.tipo]; });
@@ -1064,12 +1064,14 @@ btnRecenter.addEventListener('click', recenterOnRider);
 const btnVista = document.getElementById('btn-vista');
 let vista3d = true;
 function pintarBotonVista() {
-  btnVista.textContent = vista3d ? 'Ver en 2D' : 'Ver en 3D';
-  btnVista.setAttribute('aria-label', vista3d ? 'Ver el mapa en 2D' : 'Ver el mapa en 3D');
+  btnVista.classList.toggle('en3d', vista3d);
+  btnVista.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', String(!!i === vista3d)));
 }
 pintarBotonVista();
-btnVista.addEventListener('click', () => {
-  vista3d = !vista3d;
+btnVista.addEventListener('click', e => {
+  const b = e.target.closest('button'), pide3d = b && b === btnVista.lastElementChild;
+  if (!b || pide3d === vista3d) return;
+  vista3d = pide3d;
   pintarBotonVista();
   if (!mapReady) return;
   map3d.easeTo({ pitch: vista3d ? 50 : 0, bearing: vista3d ? -20 : 0, duration: QUIETO ? 0 : 700 });

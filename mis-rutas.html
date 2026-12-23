@@ -38,6 +38,13 @@
   .btn.principal { background: var(--accent); color: var(--tinta); }
   .btn.peligro { color: #ff8a7a; }
   .btn:disabled { opacity: .5; cursor: default; }
+  .dir-botones { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; } .dir-botones .btn { margin: 0; padding: 0 4px; text-align: center; font-size: clamp(.92rem, 3.9vw, 1.15rem); }
+  .dir-botones .btn:first-child { grid-column: 1 / -1; font-size: 1.35rem; }
+  @media (min-width: 700px) { .dir-botones { grid-template-columns: repeat(3, 1fr); } .dir-botones .btn:first-child { grid-column: auto; font-size: 1.15rem; } }
+  .dir-botones + .sub { display: block; margin-top: 10px; }
+  .dir-menos, .pie-cuenta { display: flex; flex-wrap: wrap; gap: 0 24px; margin-top: 6px; }
+  .enl { min-height: 44px; padding: 0; border: 0; background: none; color: #a9b3a5; font: 600 .95rem system-ui, sans-serif; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+  .enl:hover { color: var(--papel); } .enl.peligro { color: #ff8a7a; }
   .btn.chico { width: auto; min-height: 44px; margin: 0; padding: 0 16px; font-size: 1.15rem; }
   .msg { margin-top: 10px; font-size: .95rem; } .msg:empty { margin: 0; }
   footer.pie { max-width: 680px; margin: 0 auto; padding: 24px 16px calc(24px + env(safe-area-inset-bottom)); font-size: .85rem; color: var(--suave); } .msg.ok { color: var(--accent); } .msg.err { color: #ff8a7a; }
@@ -152,8 +159,8 @@
       <div class="msg" id="msg-lista" role="status"></div>
     </div>
     </details>
-    <button class="btn" type="button" id="salir">Cerrar sesión</button>
-    <button class="btn peligro" type="button" id="borrar-cuenta">Borrar mi cuenta y mis datos</button>
+    <div class="pie-cuenta"><button class="enl" type="button" id="salir">Cerrar sesión</button>
+    <button class="enl peligro" type="button" id="borrar-cuenta">Borrar mi cuenta y mis datos</button></div>
     <div class="msg" id="msg-salir" role="status"></div>
   </section>
 
@@ -242,7 +249,7 @@
 <script src="/avisos-movil.js?v=3"></script>
 <script src="/directo-movil.js?v=6"></script>
 <script src="/foto-corredor.js?v=2"></script>
-<script src="/mis-rutas.js?v=35"></script>
+<script src="/mis-rutas.js?v=36"></script>
 <script src="/marca-usuario.js?v=16" defer></script>
 </body>
 </html>

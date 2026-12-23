@@ -1,0 +1,35 @@
+/* Los botones sobre el mapa: los mismos y en el mismo sitio en la carrera, en las de varios y en las rutas. Arriba, para no
+   tapar el perfil de altura ni el relieve. */
+.mapa-ctrl { position: absolute; z-index: 4; top: 10px; left: 10px; right: 10px; display: flex; align-items: flex-start; gap: 8px; pointer-events: none; }
+.mapa-ctrl > * { pointer-events: auto; }
+.mapa-btn, .mapa-vista, .maplibregl-ctrl-group:not(:empty) { border: 0; border-radius: 999px; background: rgba(14, 17, 16, .9); color: #eef1ea; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16); }
+.mapa-btn { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px; font: 700 .9rem/1 var(--cuerpo); cursor: pointer; transition: color .2s, box-shadow .2s, transform .1s; }
+.mapa-btn.activo { color: var(--acento); box-shadow: inset 0 0 0 1px var(--acento); }
+.mapa-btn:active { transform: scale(.96); }
+.mapa-btn svg .punto { transform-origin: 12px 12px; transition: transform .25s cubic-bezier(.2, .8, .2, 1); transform: scale(.45); fill: currentColor; }
+.mapa-btn.activo svg .punto { transform: none; }
+/* 2D | 3D: se ve cuál está puesto, y la marca se desliza al cambiar */
+.mapa-vista { position: relative; display: inline-grid; grid-template-columns: 1fr 1fr; margin-left: auto; padding: 0; }
+.mapa-vista::before { content: ""; position: absolute; top: 5px; bottom: 5px; left: 5px; width: calc(50% - 5px); border-radius: 999px; background: #eef1ea; transition: transform .28s cubic-bezier(.2, .8, .2, 1); }
+.mapa-vista.en3d::before { transform: translateX(100%); }
+.mapa-vista button { position: relative; min-width: 46px; height: 44px; padding: 0 5px; border: 0; border-radius: 999px; background: none; color: #c3cbbf; font: 800 .85rem/1 var(--cuerpo); cursor: pointer; transition: color .2s; }
+.mapa-vista button[aria-pressed="true"] { color: #0e1110; }
+.mapa-btn:focus-visible, .mapa-vista button:focus-visible { outline: 3px solid var(--acento); outline-offset: 2px; }
+@media (hover: hover) { .mapa-btn:hover, .mapa-vista button[aria-pressed="false"]:hover { color: #fff; } .mapa-btn.activo:hover { color: var(--acento); } }
+/* + y −, del mismo color que los demás */
+.maplibregl-ctrl-group:not(:empty) { overflow: hidden; border-radius: 22px; }
+.maplibregl-ctrl-group button { width: 44px !important; height: 44px !important; }
+.maplibregl-ctrl-group button + button { border-top: 1px solid rgba(255, 255, 255, .16); }
+.maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(1); }
+.maplibregl-ctrl-group button:not(:disabled):hover { background: rgba(255, 255, 255, .1); }
+.con-vista > .maplibregl-control-container > .maplibregl-ctrl-top-right { top: 54px; }
+@media (prefers-reduced-motion: reduce) { .mapa-btn, .mapa-btn svg .punto, .mapa-vista::before, .mapa-vista button { transition: none; } }
+/* nombres y créditos sobre el mapa. Con .mapa delante: la hoja de la librería se carga después y si no, manda ella */
+.mapa .maplibregl-popup-content { padding: 8px 12px; border-radius: 10px; background: #0e1110; color: #eef1ea; font: 700 .95rem var(--cuerpo); box-shadow: 0 4px 16px rgba(0, 0, 0, .4); }
+.mapa .maplibregl-popup-anchor-bottom .maplibregl-popup-tip { border-top-color: #0e1110; }
+.mapa .maplibregl-popup-anchor-top .maplibregl-popup-tip { border-bottom-color: #0e1110; }
+.mapa .maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color: #0e1110; }
+.mapa .maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: #0e1110; }
+.mapa .maplibregl-ctrl-attrib.maplibregl-compact { background: rgba(14, 17, 16, .8); color: #c3cbbf; }
+.mapa .maplibregl-ctrl-attrib, .mapa .maplibregl-ctrl-attrib a { color: #c3cbbf; font: .75rem/1.6 var(--cuerpo); }
+.mapa .maplibregl-ctrl-attrib-button { filter: invert(1); }
