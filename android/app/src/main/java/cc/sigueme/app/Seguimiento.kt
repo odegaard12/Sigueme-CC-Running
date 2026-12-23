@@ -85,7 +85,7 @@ class Seguimiento : Service(), LocationListener {
         // GPS: sin esto, la cola tardaba en salir al volver la cobertura. Cuesta algo
         // de batería; se prefiere a que la familia no vea la posición.
         cierre = (getSystemService(POWER_SERVICE) as PowerManager)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "sigueme:carrera").apply { acquire(16 * 3600 * 1000L) }
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "sigueme:carrera").apply { acquire(maxOf(16 * 3600_000L, finMaximo() - System.currentTimeMillis())) }
         try { (getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager).registerDefaultNetworkCallback(alVolverLaRed) } catch (_: Exception) {}
         ultimaLectura = System.currentTimeMillis()
         vigia.postDelayed(mirarGps, 60_000)
@@ -97,6 +97,9 @@ class Seguimiento : Service(), LocationListener {
             stopSelf()
         }
     }
+
+    /** Hasta cuándo sigue como mucho: sin plan, 14 h desde EMPEZAR. */
+    private fun finMaximo(): Long = prefs(this).getLong("empezar_t", 0L).let { t -> (if (t > 0) t else System.currentTimeMillis()).let { plan?.finMaximo(it) ?: (it + 14 * 3600_000L) } }
 
     // si Android mata el proceso, que lo vuelva a arrancar en cuanto pueda
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int) = START_STICKY
@@ -132,6 +135,11 @@ class Seguimiento : Service(), LocationListener {
         recargarPlan()
         val ahora = System.currentTimeMillis()
         ultimaLectura = ahora; avisadoSinGps = false
+        // retirado y sin pulsar PARAR: antes seguía mandando dónde estaba, sin fin
+        if (ahora > finMaximo()) {
+            avisar(this, "Seguimiento parado · pasó el límite de la carrera")
+            p.edit().remove("km_t").remove("meta_t").apply(); stopSelf(); return
+        }
         val e = p.edit()                     // un solo guardado por lectura (antes, tres)
         var texto = "Sin plan de avisos"
         val pl = plan
@@ -160,7 +168,7 @@ class Seguimiento : Service(), LocationListener {
                     if (meta == 0L) {
                         e.putLong("meta_t", ahora)
                         avisar(this, "¡Meta! · el seguimiento se para solo en 15 min")
-                    } else if (ahora - meta > 15 * 60_000 && pend == 0) {
+                    } else if (acabada(ahora - meta, pend)) {
                         e.remove("km_t").remove("meta_t").apply(); stopSelf(); return      // acabada: la próxima, desde cero
                     }
                 }
@@ -168,7 +176,7 @@ class Seguimiento : Service(), LocationListener {
         }
         // lejos de la ruta después de meta (camino del coche): también se para a los 15 min
         val metaT = p.getLong("meta_t", 0)
-        if (metaT > 0 && ahora - metaT > 15 * 60_000 && pend == 0) { e.remove("km_t").remove("meta_t").apply(); stopSelf(); return }
+        if (metaT > 0 && acabada(ahora - metaT, pend)) { e.remove("km_t").remove("meta_t").apply(); stopSelf(); return }
         e.putString("estado_km", texto).apply()
         // la notificación fija, una vez por minuto: cada 5 s gastaba y alguna app de
         // pulsera la podía reenviar
@@ -183,6 +191,9 @@ class Seguimiento : Service(), LocationListener {
             red.execute { enviarCola(c) }
         }
     }
+
+    /** A los 15 min de meta con todo mandado; sin cobertura, como mucho 2 h (lo que quede sale al abrir la app con red). */
+    private fun acabada(desdeMeta: Long, pend: Int) = desdeMeta > 15 * 60_000 && (pend == 0 || desdeMeta > 2 * 3600_000L)
 
     @Deprecated("API vieja") override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) {}
     override fun onProviderEnabled(provider: String) {}
@@ -254,7 +265,7 @@ class Seguimiento : Service(), LocationListener {
                     .put("speed", if (l.hasSpeed()) l.speed.toDouble() else -1.0)
                     .put("accuracy", if (l.hasAccuracy()) l.accuracy.toDouble() else 0.0)
                     .put("altitude", if (l.hasAltitude()) l.altitude else 0.0))
-                .put("battery", JSONObject().put("level", bateria / 100.0))
+                .apply { if (bateria in 0..100) put("battery", JSONObject().put("level", bateria / 100.0)) }
                 .put("extras", JSONObject().put("origen", "app"))
             // con el móvil sin espacio no se cae el servicio: ese punto se pierde y ya
             try {
@@ -291,6 +302,8 @@ class Seguimiento : Service(), LocationListener {
                 else if (permanente) "identificador no válido: vuelve a escanear el código del panel"
                 else if (codigo == 403) "la red rechazó el acceso: se reintenta en 15 min"
                 else "demasiados intentos: se reintenta en 15 min").apply()
+            // hasta volver a conectarla no llega nada a la web: que lo sepa quien corre, no solo quien mire la pantalla
+            if (permanente && corriendo) avisar(c, "La web no reconoce este móvil · abre la app y vuelve a escanear el código")
             return permanente
         }
         fun desbloquear(c: Context) = prefs(c).edit().remove("bloqueado_hasta").remove("malos").apply()

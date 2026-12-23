@@ -1,6 +1,42 @@
 // Arriba del todo sale el usuario de quien ha entrado (los invitados) o «Mi panel» (el dueño con sesión).
 // Se llama sola al cargar y la puede volver a llamar la página tras entrar (window.marcaUsuario). Texto con textContent.
 'use strict';
+// Al cerrar la sesión se borra de este navegador lo de esa cuenta (identificadores de sus carreras, su nombre, lo último del panel).
+// Lo de quien se apuntó sin cuenta con un enlace (.anonimo) se queda: es lo único que tiene para volver a su carrera.
+window.limpiarCuenta = function () {
+  try {
+    for (const k of Object.keys(localStorage)) {
+      const m = /^directo\.([0-9a-f]{10})$/.exec(k);
+      if (!m || localStorage.getItem(k + '.anonimo')) continue;
+      localStorage.removeItem('avisos_subidas.' + localStorage.getItem(k)); localStorage.removeItem(k); localStorage.removeItem(k + '.cuenta');
+    }
+    localStorage.removeItem('nombre_carrera'); localStorage.removeItem('hoy.ultimo');
+  } catch (e) { /* sin almacenamiento */ }
+};
+// La cookie solo la puede quitar el servidor: sin red no se finge que se ha salido (en un móvil prestado, el siguiente entraba)
+window.cerrarSesion = async function (url) {
+  let r = null;
+  try { r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); } catch (e) { /* sin red */ }
+  if (!r || (!r.ok && r.status !== 403)) throw new Error('Sin conexión: la sesión sigue abierta. Prueba otra vez con red.');
+  window.limpiarCuenta();
+};
+// Compartir: el menú del móvil; si no hay, se copia; y si tampoco se puede, se enseña para copiarlo a mano
+window.compartirEnlace = async function (titulo, url, b, hecho) {
+  if (navigator.share) { try { await navigator.share({ title: titulo, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  try {
+    await navigator.clipboard.writeText(url);
+    if (typeof hecho === 'function') return hecho();
+    const antes = b.textContent; b.textContent = hecho || 'Enlace copiado'; setTimeout(() => { b.textContent = antes; }, 2500);
+  } catch (e) { prompt('Copia este enlace:', url); }
+};
+// ¿Este navegador sigue pudiendo recibir avisos? (se quita el permiso en los ajustes y el botón seguía diciendo «activados»)
+window.avisosVivos = async function () {
+  try {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return false;
+    const reg = await navigator.serviceWorker.getRegistration('/avisos/');
+    return !!(reg && await reg.pushManager.getSubscription());
+  } catch (e) { return false; }
+};
 window.marcaUsuario = function () {
   fetch('/api/invitado/yo', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : {}).then(d => {
     const entrar = document.querySelector('.barra nav a[href="/mis-rutas.html"], .barra-cartel nav a[href="/mis-rutas.html"], .cd-entrar-w a[href="/mis-rutas.html"]');
@@ -11,7 +47,7 @@ window.marcaUsuario = function () {
         const a = document.createElement('a');
         if (aqui === '/hoy.html' || aqui === '/admin.html') {                  // ya en el panel: lo que toca es poder salir
           a.textContent = 'Cerrar sesión'; a.href = '/';
-          a.addEventListener('click', e => { e.preventDefault(); try { localStorage.removeItem('hoy.ultimo'); } catch (x) { /* da igual */ } fetch('/api/logout', { method: 'POST' }).finally(() => location.replace('/')); });
+          a.addEventListener('click', e => { e.preventDefault(); window.cerrarSesion('/api/logout').then(() => location.replace('/'), x => alert(x.message)); });
         } else {
           a.textContent = 'Mi panel'; a.href = '/hoy.html';
           // punto rojo si falta algo para la próxima carrera (lo mismo que cuenta «Hoy»)
@@ -37,8 +73,8 @@ window.marcaUsuario = function () {
 };
 window.marcaUsuario();
 
-// ● EN DIRECTO en el menú de arriba de TODAS las páginas mientras la carrera está en marcha (salida dada, sin meta y de
-// menos de 12 h: una carrera que se quedó sin cerrar no se anuncia para siempre). Lleva al directo («/» redirige a él).
+// ● EN DIRECTO en el menú de arriba de TODAS las páginas mientras la carrera está en marcha (lo dice el servidor: salida
+// dada, sin meta y dentro de su límite). Lleva al directo («/» redirige a él).
 (function () {
   if (!document.getElementById('estilo-en-directo')) {
     const st = document.createElement('style'); st.id = 'estilo-en-directo';
@@ -48,8 +84,7 @@ window.marcaUsuario();
     document.head.append(st);
   }
   fetch('/live.json?_=' + Math.floor(Date.now() / 30000), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(L => {
-    const t0 = L && L.started_at ? Date.parse(L.started_at) : NaN;
-    if (!(t0 && !L.finished_at && Date.now() - t0 < 12 * 3600e3 && Date.now() > t0)) return;
+    if (!L || !L.en_marcha) return;
     document.querySelectorAll('.pestanas-sitio, .cab nav').forEach(nav => {
       if (nav.querySelector('.en-directo')) return;
       const a = document.createElement('a'); a.className = 'en-directo'; a.href = '/';
@@ -80,6 +115,14 @@ window.marcaUsuario();
   };
   if (ios) setTimeout(() => poner('Ponla en tu iPhone: toca Compartir y «Añadir a pantalla de inicio».'), 4000);
   else window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); poner('Ponla en tu móvil para seguir la carrera con un toque.', () => { e.prompt(); cerrar(); }); });
+})();
+
+// «Privacidad» en el pie de todas las páginas (menos dentro del panel)
+(function () {
+  if (window.parent !== window || location.pathname === '/privacidad' || location.pathname === '/hoy.html') return;
+  let pie = document.querySelector('footer');
+  if (!pie) { const m = document.querySelector('main'); if (!m) return; pie = document.createElement('footer'); pie.className = 'pie'; m.after(pie); }
+  const a = document.createElement('a'); a.href = '/privacidad'; a.textContent = 'Privacidad y cookies'; a.className = 'pie-priv'; pie.append(a);
 })();
 
 // la web sin cobertura: el service worker se instala desde aquí porque esta cabecera está en todas las páginas

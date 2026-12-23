@@ -39,7 +39,8 @@
   .btn.peligro { color: #ff8a7a; }
   .btn:disabled { opacity: .5; cursor: default; }
   .btn.chico { width: auto; min-height: 44px; margin: 0; padding: 0 16px; font-size: 1.15rem; }
-  .msg { min-height: 1.4em; margin-top: 10px; font-size: .95rem; } .msg.ok { color: var(--accent); } .msg.err { color: #ff8a7a; }
+  .msg { margin-top: 10px; font-size: .95rem; } .msg:empty { margin: 0; }
+  footer.pie { max-width: 680px; margin: 0 auto; padding: 24px 16px calc(24px + env(safe-area-inset-bottom)); font-size: .85rem; color: var(--suave); } .msg.ok { color: var(--accent); } .msg.err { color: #ff8a7a; }
   .ruta-fila { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-top: 1px solid var(--border); }
   .ruta-fila:first-of-type { border-top: 0; }
   .ruta-fila .dato { flex: 1; min-width: 0; } .ruta-fila b { display: block; overflow-wrap: anywhere; font: 400 1.5rem/1.05 var(--display); text-transform: uppercase; }
@@ -71,7 +72,7 @@
   #vista-lista[data-pest="rutas"] #propias > summary { display: none; }
   .embebido .pest-panel { display: none; }
   .tarjeta h2 { font-size: 1.25rem; }
-  .volver-txt { background: none; border: 0; color: var(--suave); font: 700 .95rem var(--cuerpo, system-ui); padding: 8px 0; cursor: pointer; }
+  .volver-txt { background: none; border: 0; color: var(--suave); font: 700 .95rem var(--cuerpo, system-ui); padding: 0 12px 0 0; min-height: 44px; cursor: pointer; }
   .volver-txt:hover { color: var(--texto); }
   /* menú de saltos de una ruta: chips fijos arriba en el móvil, columna a la izquierda en pantallas anchas */
   html { scroll-behavior: smooth; }
@@ -79,7 +80,7 @@
   .menu-ruta { position: sticky; top: 0; z-index: 20; display: flex; gap: 8px; margin: 10px -16px 0; padding: 10px 16px; overflow-x: auto; background: var(--tinta);
     border-bottom: 1px solid var(--border); scrollbar-width: none; }
   .menu-ruta::-webkit-scrollbar { display: none; }
-  .menu-ruta a { flex: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 20px; background: #232b26; color: var(--papel);
+  .menu-ruta a { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 20px; background: #232b26; color: var(--papel);
     font: 700 .95rem/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; text-decoration: none; white-space: nowrap; }
   .menu-ruta a.directo { box-shadow: inset 0 0 0 2px var(--accent); color: var(--accent); }
   .menu-ruta a.activo { background: var(--accent); color: var(--tinta); box-shadow: none; }
@@ -91,7 +92,7 @@
   @keyframes entra { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
   @media (prefers-reduced-motion: reduce) { .entra { animation: none; } .btn { transition: none; } }
 </style>
-<link rel="stylesheet" href="/cartel-panel.css?v=19">
+<link rel="stylesheet" href="/cartel-panel.css?v=20">
 <style>.ver-clave{display:flex;gap:8px;align-items:center;margin:8px 0 4px;font-size:.95rem;color:var(--suave,#aab)}.ver-clave input{width:20px;height:20px;margin:0}.nota-acceso{margin:18px 0 0;font-size:.85rem;opacity:.7}</style>
 </head>
 <body class="mis">
@@ -151,7 +152,9 @@
       <div class="msg" id="msg-lista" role="status"></div>
     </div>
     </details>
-    <button class="btn peligro" type="button" id="salir">Salir</button>
+    <button class="btn" type="button" id="salir">Cerrar sesión</button>
+    <button class="btn peligro" type="button" id="borrar-cuenta">Borrar mi cuenta y mis datos</button>
+    <div class="msg" id="msg-salir" role="status"></div>
   </section>
 
   <section id="vista-ruta" hidden>
@@ -180,7 +183,7 @@
     </div>
     <div class="tarjeta entra" id="card-reloj">
       <div class="paso"><span class="n">4</span><span><b>Al reloj</b></span></div>
-      <a class="btn principal" id="bajar" href="#" download>Descargar GPX para el reloj</a>
+      <a class="btn principal" id="bajar" href="#" download>GPX para el reloj</a>
       <details>
         <summary>Cómo meterla en mi reloj</summary>
         <p>Abre el GPX con la app de tu reloj y envíalo al reloj. No todos los modelos admiten rutas: en la guía está cada marca, con los modelos que sí y el menú exacto. En iPhone, el fichero se guarda en la app Archivos.</p>
@@ -203,7 +206,7 @@
         <button class="btn principal" type="button" id="publicar">Publicar esta ruta</button>
       </div>
       <div id="pub-si" hidden>
-        <p><b>✓ Publicada.</b> Se ve en la portada mientras tu acceso esté vigente.</p>
+        <p><b>✓ Publicada.</b> Sale en «Rutas y relojes» mientras tu acceso esté vigente.</p>
         <a class="btn" id="pub-ver" href="#" target="_blank" rel="noopener">Ver la página pública</a>
         <button class="btn" type="button" id="pub-copiar">Copiar el enlace</button>
         <button class="btn peligro" type="button" id="despublicar">Dejar de publicar</button>
@@ -218,7 +221,7 @@
       <input type="time" id="d-hora" value="10:00">
       <label for="d-nombre">Tu nombre en el directo</label>
       <input type="text" id="d-nombre" maxlength="30" placeholder="Tu nombre o apodo">
-      <p class="nota-dir">Quien tenga el enlace ve la ruta entera, también de dónde sales.</p>
+      <p class="nota-dir">La carrera sale en la web: cualquiera ve la ruta entera (también de dónde sale), tu nombre y, mientras corres, tu posición.</p>
       <button class="btn principal" type="button" id="d-crear">Crear la carrera en directo</button>
       <div class="msg" id="msg-directo" role="status"></div>
     </div>
@@ -236,10 +239,10 @@
     <button type="button" class="guia-sig" id="guia-sig">Siguiente ›</button>
   </div>
 </div>
-<script src="/avisos-movil.js?v=2"></script>
+<script src="/avisos-movil.js?v=3"></script>
 <script src="/directo-movil.js?v=6"></script>
-<script src="/foto-corredor.js?v=1"></script>
-<script src="/mis-rutas.js?v=34"></script>
-<script src="/marca-usuario.js?v=15" defer></script>
+<script src="/foto-corredor.js?v=2"></script>
+<script src="/mis-rutas.js?v=35"></script>
+<script src="/marca-usuario.js?v=16" defer></script>
 </body>
 </html>

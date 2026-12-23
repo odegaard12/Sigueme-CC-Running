@@ -22,17 +22,20 @@ if (EMBEBIDO) {
 }
 
 function ver(vista) {
+  const yaEstaba = !$('vista-' + vista).hidden;
   for (const v of ['login', 'lista', 'ruta']) $('vista-' + v).hidden = v !== vista;
   if (vista === 'login') { const g = $('btn-guia'); if (g) g.hidden = true; }
-  window.scrollTo(0, 0);
+  if (!yaEstaba) window.scrollTo(0, 0);      // al guardar no se salta arriba: el «Guardado» quedaba fuera de la vista
 }
 function fecha(iso) { const [a, m, d] = iso.split('-'); return d + '/' + m + '/' + a; }
 
 async function api(ruta, opciones = {}) {
-  const res = await fetch(base + ruta, Object.assign({ credentials: 'same-origin', signal: AbortSignal.timeout ? AbortSignal.timeout(60000) : undefined }, opciones));
+  let res;
+  try { res = await fetch(base + ruta, Object.assign({ credentials: 'same-origin', signal: AbortSignal.timeout ? AbortSignal.timeout(60000) : undefined }, opciones)); }
+  catch (e) { throw new Error('Sin conexión. Prueba otra vez.'); }
   let datos = null;
   try { datos = await res.json(); } catch (e) { /* GPX u otra cosa */ }
-  if (res.status === 403 && ruta !== '/login') { if (!$('vista-ruta').hidden) aMedias = acceso.nombre || ''; ver('login'); aviso('msg-login', 'La sesión ha caducado: entra otra vez.', 'err'); throw new Error('sesion'); }
+  if (res.status === 403 && ruta !== '/login') { if (!$('vista-ruta').hidden) aMedias = sucio ? acceso.usuario : ''; ver('login'); aviso('msg-login', 'La sesión ha caducado: entra otra vez.', 'err'); throw new Error('sesion'); }
   if (!res.ok) throw Object.assign(new Error((datos && datos.error) || 'No se pudo completar. Prueba otra vez.'), { dosPasos: !!(datos && datos.dos_pasos) });
   return datos;
 }
@@ -49,10 +52,10 @@ $('form-login').addEventListener('submit', async e => {
     $('codigo').value = $('codigo2').value = ''; $('paso2').hidden = true;
     aviso('msg-login', '');
     // la sesión caducó con una ruta a medio rellenar: se vuelve a ella con lo escrito, no a la lista
-    const volver = aMedias && acceso.nombre === aMedias;
+    const quien = aMedias;
     aMedias = '';
     await lista();
-    if (volver) { ver('ruta'); aviso('msg-ruta', 'Sesión renovada. Lo que habías escrito sigue aquí: pulsa «Guardar».', 'ok'); }
+    if (quien && acceso.usuario === quien) { ver('ruta'); aviso('msg-ruta', 'Sesión renovada. Lo que habías escrito sigue aquí: pulsa «Guardar».', 'ok'); }
   } catch (err) {
     if (err.dosPasos) {                 // la clave vale y falta el código de la app de verificación
       const primera = $('paso2').hidden; $('paso2').hidden = false;
@@ -62,25 +65,31 @@ $('form-login').addEventListener('submit', async e => {
     aviso('msg-login', err.message === 'sesion' ? '' : err.message, 'err'); $('codigo').select(); }
   finally { b.disabled = false; }
 });
-$('salir').addEventListener('click', async () => { try { await post('/logout', {}); } catch (e) { /* da igual */ }
-  try { Object.keys(localStorage).filter(k => k.startsWith('directo.')).forEach(k => localStorage.removeItem(k)); } catch (e) { /* da igual */ } ver('login'); aviso('msg-login', 'Hasta la próxima.', 'ok'); });
+$('salir').addEventListener('click', async () => {
+  try { await window.cerrarSesion(base + '/logout'); location.replace('/mis-rutas.html'); } catch (e) { aviso('msg-salir', e.message, 'err'); }
+});
+$('borrar-cuenta').addEventListener('click', async () => {
+  if (!confirm('¿Borrar tu cuenta y todo lo tuyo? Se borran tus rutas, tus carreras y, en las de otros, tu nombre, tu tiempo y tu foto. No se puede deshacer.')) return;
+  try { await post('/borrar_cuenta', { usuario: acceso.usuario }); window.limpiarCuenta(); alert('Tu cuenta y tus datos se han borrado.'); location.replace('/inicio'); }
+  catch (e) { if (e.message !== 'sesion') aviso('msg-salir', e.message, 'err'); }
+});
 
 // ---- lista de rutas
 async function lista() {
   const d = await api('/rutas');
   if (window.marcaUsuario) window.marcaUsuario();
   $('cabecera').textContent = d.dueno ? 'Las rutas del dueño de la web, sin caducidad.' : 'Hola, ' + d.nombre + (d.caduca === '2099-12-31' ? '. Tu acceso no caduca.' : '. Tu acceso vale hasta el ' + fecha(d.caduca) + '; después se borra todo lo tuyo.');
-  $('salir').hidden = !!d.dueno;
+  $('salir').hidden = $('borrar-cuenta').hidden = !!d.dueno;
   $('volver').textContent = '‹ Mis rutas';
   if (d.dueno && !EMBEBIDO) {                                                     // el dueño tiene todo en su panel (pestaña «Rutas»)
     const ok = await fetch('/api/sesion', { credentials: 'same-origin' }).then(r => r.json()).catch(() => ({}));
-    if (ok.sesion) { const v = new URLSearchParams(location.search).get('volver'); location.replace('/hoy.html'); return; }
+    if (ok.sesion) { location.replace('/hoy.html'); return; }
+    if (ok.sesion !== false) throw new Error('Sin conexión. Prueba otra vez.');          // no se sabe: no se toca la sesión
     try { await post('/logout', {}); } catch (e) { /* da igual */ }                     // sesión a medias de antes: se limpia y se recarga limpia
     location.reload(); return;
   }
-  acceso = { caduca: d.caduca, dueno: !!d.dueno, nombre: d.dueno ? '' : d.nombre };
+  acceso = { caduca: d.caduca, dueno: !!d.dueno, nombre: d.dueno ? '' : d.nombre, usuario: d.usuario };
   $('btn-guia').hidden = false;
-  guiaPrimeraVez();
   const cont = $('lista'); cont.textContent = '';
   $('lista-vacia').hidden = d.rutas.length > 0;
   nRutas = d.rutas.length; plegarPropias();
@@ -89,14 +98,20 @@ async function lista() {
     const dato = document.createElement('div'); dato.className = 'dato';
     const nombre = document.createElement('b'); nombre.textContent = r.nombre;
     const info = document.createElement('span'); info.className = 'sub';
-    info.textContent = km(r.distancia_km) + ' km · +' + r.desnivel_m + ' m' + (r.avituallamientos ? ' · ' + r.avituallamientos + ' avit.' : '') + (r.publica ? ' · pública' : '');
+    info.textContent = km(r.distancia_km) + ' km · +' + miles(r.desnivel_m) + ' m' + (r.avituallamientos ? ' · ' + r.avituallamientos + ' avit.' : '') + (r.publica ? ' · pública' : '');
     dato.append(nombre, info);
     const abrir = document.createElement('button'); abrir.type = 'button'; abrir.className = 'btn chico principal'; abrir.textContent = 'Abrir';
     abrir.addEventListener('click', () => abrirRuta(r.id));
     fila.append(dato, abrir); cont.append(fila);
   }
   ver('lista');
-  cargarDirectos().catch(() => {});
+  cargarDirectos().catch(e => {
+    if (e.message === 'sesion') return;
+    $('card-directos').hidden = false;
+    const p = document.createElement('p'), b = document.createElement('button'); p.className = 'sub'; p.textContent = 'No se han podido cargar tus directos.';
+    b.type = 'button'; b.className = 'btn'; b.textContent = 'Volver a intentarlo'; b.addEventListener('click', () => lista().catch(() => {}));
+    $('directos').replaceChildren(p, b);
+  });
 }
 
 // ---- menú de saltos de una ruta (v1.59): marca el paso que se está viendo
@@ -130,7 +145,7 @@ async function cargarDirectos(abierta) {
   const peso = x => x.estado === 'en_directo' ? 0 : x.estado === 'terminada' ? 2 : 1;
   d.directos.sort((a, b) => peso(a) - peso(b));
   for (const c of d.directos) {
-    if (c.ident) { try { localStorage.setItem('directo.' + c.id, c.ident); localStorage.setItem('directo.' + c.id + '.cuenta', '1'); } catch (e) { /* da igual */ } }
+    if (c.ident) { try { localStorage.setItem('directo.' + c.id, c.ident); localStorage.setItem('directo.' + c.id + '.cuenta', acceso.usuario); localStorage.removeItem('directo.' + c.id + '.anonimo'); } catch (e) { /* da igual */ } }
     const item = el('div', 'dir-item');
     if (c.id === abierta) item.append(el('p', 'listo-cab', '✓ Tu carrera está lista'));
     const fin = c.estado === 'terminada';          // ya pasó: sin invitar, ni configurar el móvil, ni retirarse
@@ -142,8 +157,7 @@ async function cargarDirectos(abierta) {
       const inv = el('button', 'btn', 'Invitar a quien corra contigo'); inv.type = 'button';
       inv.addEventListener('click', async () => {
         const url = location.origin + '/d/' + c.id + '#unirse=' + c.invitacion;
-        try { if (navigator.share) await navigator.share({ title: c.nombre + ' · apúntate', url }); else { await navigator.clipboard.writeText(url); msg.textContent = 'Invitación copiada: mándala por WhatsApp.'; msg.className = 'msg ok'; } }
-        catch (e) { msg.textContent = url; }
+        window.compartirEnlace(c.nombre + ' · apúntate', url, inv, () => { msg.textContent = 'Invitación copiada: mándala por WhatsApp.'; msg.className = 'msg ok'; });
       });
       item.append(inv, el('p', 'sub', 'Le llega un enlace para apuntarse y salir en el mapa contigo. Para que solo te sigan, manda el enlace de «Ver el directo».'), msg);
     }
@@ -170,6 +184,17 @@ async function cargarDirectos(abierta) {
       });
       item.append(ret, rmsg);
     }
+    if (c.ident && fin && c.foto) {      // terminada: la foto sigue a la vista y se tiene que poder quitar
+      const qf = el('button', 'btn', 'Quitar mi foto'), fmsg = el('div', 'msg'); qf.type = 'button';
+      qf.addEventListener('click', async () => {
+        try {
+          const r = await fetch('/api/invitado/foto', { method: 'POST', credentials: 'same-origin', headers: { 'X-Ident': c.ident, 'X-Quitar': '1' } });
+          if (!r.ok) throw new Error('No se pudo quitar. Prueba otra vez.');
+          qf.remove(); fmsg.textContent = 'Foto quitada.'; fmsg.className = 'msg ok';
+        } catch (err) { fmsg.textContent = err instanceof TypeError ? 'Sin conexión. Prueba otra vez.' : err.message; fmsg.className = 'msg err'; }
+      });
+      item.append(qf, fmsg);
+    }
     if (c.invitacion) {
       const borrar = el('button', 'btn peligro', 'Borrar esta carrera'); borrar.type = 'button';
       borrar.addEventListener('click', async () => {
@@ -177,6 +202,14 @@ async function cargarDirectos(abierta) {
         try { await post('/directo', { accion: 'borrar', id: c.id }); await cargarDirectos(); } catch (err) { msg.textContent = err.message; msg.className = 'msg err'; }
       });
       item.append(borrar);
+    } else if (c.ident) {
+      const quitar = el('button', 'btn peligro', 'Borrar mis datos de esta carrera'), qmsg = el('div', 'msg'); quitar.type = 'button';
+      quitar.addEventListener('click', async () => {
+        if (!confirm('¿Borrar tus datos de «' + c.nombre + '»? Se borran tu nombre, tu tiempo, tus posiciones y tu foto. No se puede deshacer.')) return;
+        try { await post('/borrarme', { ident: c.ident }); try { localStorage.removeItem('directo.' + c.id); localStorage.removeItem('directo.' + c.id + '.cuenta'); } catch (e) { /* da igual */ } await cargarDirectos(); }
+        catch (err) { qmsg.textContent = err.message; qmsg.className = 'msg err'; }
+      });
+      item.append(quitar, qmsg);
     }
     cont.append(item);
   }
@@ -217,7 +250,7 @@ async function cargarAbiertas() {
       catch (err) { msg.textContent = err.message; msg.className = 'msg err'; ap.disabled = false; }
     });
     const ver = el('a', 'btn', 'Ver el directo'); ver.href = '/d/' + c.id;
-    item.append(nom, ap, ver, msg); cont.append(item);
+    item.append(nom, el('p', 'sub', 'Tu nombre y tu posición durante la carrera los ve cualquiera en esta web.'), ap, ver, msg); cont.append(item);
   }
 }
 
@@ -226,13 +259,14 @@ $('d-crear').addEventListener('click', async () => {
   if (!fechaD) { aviso('msg-directo', 'Pon el día de la carrera.', 'err'); return; }
   if (!hora) { aviso('msg-directo', 'Pon la hora de salida.', 'err'); return; }
   if (!nombre) { aviso('msg-directo', 'Pon tu nombre: es el que verán en el mapa.', 'err'); $('d-nombre').focus(); return; }
+  if (sucio) { try { await guardarRuta(); } catch (err) { if (err.message !== 'sesion') aviso('msg-directo', err.message, 'err'); return; } }      // la carrera sale con lo escrito
   // en el directo se ve la ruta entera; quien al publicarla pidió ocultar su principio tiene que saberlo antes
   if (actual.publica && actual.ocultar_m && !confirm('Al publicar esta ruta ocultaste los primeros y últimos ' + actual.ocultar_m + ' m. En el directo se ve entera, también de dónde sale. ¿Crear la carrera?')) return;
   const b = $('d-crear'); b.disabled = true; aviso('msg-directo', 'Creando la carrera…');
   try {
     const d = await post('/directo', { ruta: actual.id, fecha: fechaD, hora, nombre });
     aviso('msg-directo', '');
-    if (EMBEBIDO) { window.top.location.hash = 'carrera'; await lista(); return; }      // en el panel, sus carreras están en la otra pestaña
+    if (EMBEBIDO) { await lista(); window.parent.postMessage({ carreraCreada: true }, location.origin); return; }      // en el panel, sus carreras están en la otra pestaña
     await lista();
     document.querySelector('#pest-panel [data-p="carreras"]').click();
     await cargarDirectos(d.id);
@@ -265,7 +299,7 @@ function filaAvit(a) {
   const n = document.createElement('input'); n.type = 'text'; n.maxLength = 40; n.placeholder = 'Nombre'; n.value = a.name || ''; n.setAttribute('aria-label', 'Nombre del avituallamiento');
   const k = document.createElement('input'); k.type = 'number'; k.step = '0.1'; k.min = '0'; k.inputMode = 'decimal'; k.placeholder = 'Km'; k.value = a.km ?? ''; k.setAttribute('aria-label', 'Kilómetro');
   const x = document.createElement('button'); x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', 'Quitar este avituallamiento');
-  x.addEventListener('click', () => f.remove());
+  x.addEventListener('click', () => { f.remove(); sucio = true; });
   f.append(n, k, x);
   return f;
 }
@@ -289,11 +323,29 @@ function perfilSvg(perfil, avits) {
   }
 }
 
+// lo escrito y sin guardar (nombre y avituallamientos): se perdía al volver, al publicar o al crear la carrera
+let sucio = false;
+$('r-nombre').addEventListener('input', () => { sucio = true; });
+$('avits').addEventListener('input', () => { sucio = true; });
+window.addEventListener('beforeunload', e => { if (sucio && !$('vista-ruta').hidden) e.preventDefault(); });
+async function guardarRuta() {
+  const filas = [...document.querySelectorAll('#avits .avit')].map(f => { const [n, k] = f.querySelectorAll('input'); return { name: n.value.trim(), km: k.value }; })
+    .filter(a => a.name || a.km !== '');
+  actual = (await post('/ruta', { id: actual.id, nombre: $('r-nombre').value, avituallamientos: filas })).ruta;
+  sucio = false; $('r-titulo').textContent = actual.nombre;
+  return actual;
+}
+$('bajar').addEventListener('click', async e => {
+  if (!sucio) return;
+  e.preventDefault();
+  try { await guardarRuta(); location.href = $('bajar').href; } catch (err) { if (err.message !== 'sesion') { aviso('msg-ruta', err.message, 'err'); $('msg-ruta').scrollIntoView({ block: 'center' }); } }
+});
+
 function pintarRuta(r) {
-  actual = r;
+  actual = r; sucio = false;
   $('r-titulo').textContent = r.nombre;
   $('r-nombre').value = r.nombre;
-  $('r-datos').textContent = km(r.distancia_km) + ' km · +' + r.desnivel_m + ' m de desnivel';
+  $('r-datos').textContent = km(r.distancia_km) + ' km · +' + miles(r.desnivel_m) + ' m de desnivel';
   perfilSvg(r.perfil, r.avituallamientos);
   const av = $('avits'); av.textContent = '';
   for (const a of r.avituallamientos) av.append(filaAvit(a));
@@ -322,17 +374,18 @@ function pintarPublicacion(r) {
 async function publicacion(publica) {
   const b = publica ? $('publicar') : $('despublicar'); b.disabled = true; aviso('msg-pub', publica ? 'Publicando…' : 'Quitando…');
   try {
+    if (sucio) await guardarRuta();
     const d = await post('/ruta', { id: actual.id, publica, ocultar_m: Number($('pub-ocultar').value || 0), autor: $('pub-autor').value });
     actual = d.ruta; pintarPublicacion(actual);
-    aviso('msg-pub', publica ? 'Publicada. Ya sale en la portada.' : 'Ya no es pública.', 'ok');
+    aviso('msg-pub', publica ? 'Publicada. Ya sale en «Rutas y relojes».' : 'Ya no es pública.', 'ok');
   } catch (err) { if (err.message !== 'sesion') aviso('msg-pub', err.message, 'err'); }
   finally { b.disabled = false; }
 }
 $('publicar').addEventListener('click', () => publicacion(true));
-$('despublicar').addEventListener('click', () => { if (confirm('¿Dejar de publicar «' + actual.nombre + '»? Desaparece de la portada.')) publicacion(false); });
+$('despublicar').addEventListener('click', () => { if (confirm('¿Dejar de publicar «' + actual.nombre + '»? Desaparece de «Rutas y relojes».')) publicacion(false); });
 $('pub-copiar').addEventListener('click', async () => {
   const url = location.origin + '/r/' + actual.id;
-  try { await navigator.clipboard.writeText(url); aviso('msg-pub', 'Enlace copiado.', 'ok'); } catch (e) { aviso('msg-pub', url, 'ok'); }
+  window.compartirEnlace(actual.nombre, url, $('pub-copiar'), () => aviso('msg-pub', 'Enlace copiado.', 'ok'));
 });
 
 $('mas-avit').addEventListener('click', () => { const f = filaAvit({}); $('avits').append(f); f.querySelector('input').focus(); });
@@ -345,15 +398,15 @@ $('volver').addEventListener('click', () => {
       $('card-directo').scrollIntoView({ block: 'start', behavior: 'smooth' }); return;
     }
   }
-  lista().catch(() => {});
+  if (sucio && !confirm('Hay cambios sin guardar en esta ruta. ¿Salir sin guardarlos?')) return;
+  sucio = false;
+  lista().catch(e => { if (e.message !== 'sesion') { aviso('msg-ruta', e.message, 'err'); alert(e.message); } });
 });
 
 $('guardar').addEventListener('click', async () => {
-  const filas = [...document.querySelectorAll('#avits .avit')].map(f => { const [n, k] = f.querySelectorAll('input'); return { name: n.value.trim(), km: k.value }; })
-    .filter(a => a.name || a.km !== '');
   const b = $('guardar'); b.disabled = true; aviso('msg-ruta', 'Guardando…');
   try {
-    pintarRuta((await post('/ruta', { id: actual.id, nombre: $('r-nombre').value, avituallamientos: filas })).ruta);
+    pintarRuta(await guardarRuta());
     aviso('msg-ruta', 'Guardado. Ya puedes descargar el GPX.', 'ok');
   } catch (err) { if (err.message !== 'sesion') aviso('msg-ruta', err.message, 'err'); }
   finally { b.disabled = false; }
@@ -361,19 +414,20 @@ $('guardar').addEventListener('click', async () => {
 
 $('borrar').addEventListener('click', async () => {
   if (!confirm('¿Borrar «' + actual.nombre + '»? No se puede deshacer.')) return;
-  try { await post('/borrar', { id: actual.id }); await lista(); } catch (err) { if (err.message !== 'sesion') aviso('msg-ruta', err.message, 'err'); }
+  try { await post('/borrar', { id: actual.id }); sucio = false; await lista(); } catch (err) { if (err.message !== 'sesion') aviso('msg-ruta', err.message, 'err'); }
 });
 
 // si ya hay sesión (cookie), se entra directo
 const entrarAviso = () => { ver('login'); if (new URLSearchParams(location.search).get('volver') !== null) aviso('msg-login', 'Entra con tu usuario y tu clave para abrir tu panel.', 'ok'); };
 // (mientras se pregunta no se enseña nada: antes asomaba «Entrar» a quien ya estaba dentro; si tarda, sale igual)
 const esperaYo = setTimeout(entrarAviso, 4000);
-api('/yo').then(d => { clearTimeout(esperaYo); return d.sesion ? lista() : entrarAviso(); }).catch(() => { clearTimeout(esperaYo); entrarAviso(); });
+api('/yo').then(d => { clearTimeout(esperaYo); return d.sesion ? lista() : entrarAviso(); }).catch(e => { clearTimeout(esperaYo); entrarAviso(); if (e.message !== 'sesion') aviso('msg-login', e.message, 'err'); });
 
 // (el enlace de arriba a la derecha —«Entrar», el nombre o «Mi panel»— lo pone marca-usuario.js, igual que en el resto de la web)
 
 // ---------- guía de primera vez y botón «? Ayuda» ----------
-let acceso = { caduca: '', dueno: false };
+const miles = v => String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+let acceso = { caduca: '', dueno: false, usuario: '' };
 function textoAcceso() {
   if (acceso.dueno) return 'Eres el dueño: tus rutas no caducan. Si publicas una, sale en «Rutas y relojes»; tus carreras en directo salen en la portada.';
   if (acceso.caduca === '2099-12-31') return 'Tu acceso no caduca. Si publicas una ruta, sale en «Rutas y relojes»; tus carreras en directo, en la portada.';
@@ -381,11 +435,11 @@ function textoAcceso() {
 }
 const GUIA = [
   { t: 'Bienvenido a Mis carreras', x: 'Aquí subes tus rutas, te las llevas al reloj y, si quieres, las corres en directo para que te sigan. Te lo enseño en un minuto. Siempre podrás volver a verlo con el botón «? Ayuda».' },
-  { t: 'Sube tu GPX', sel: () => $('gpx').closest('.tarjeta'), x: 'El fichero sale de Strava, Komoot, Wikiloc o de la web de la carrera. Ponle un nombre y pulsa «Subir ruta».' },
+  { t: 'Sube tu GPX', pest: 'rutas', sel: () => $('gpx').closest('.tarjeta'), x: 'En la pestaña «Mis rutas». El fichero sale de Strava, Komoot, Wikiloc o de la web de la carrera. Ponle un nombre y pulsa «Subir ruta».' },
   { t: 'Ponle avituallamientos', x: 'Al abrir una ruta verás seis pasos, de arriba abajo. En el segundo puedes añadir cada avituallamiento con su nombre y su kilómetro. Se llevan al reloj como puntos de control.' },
-  { t: 'Llévatela al reloj', x: 'Descarga el GPX con el botón «Descargar GPX para el reloj» y súbelo con la app de tu reloj. Debajo tienes un botón por marca (Xiaomi, Huawei, Amazfit, Garmin, Coros…) que te explica cómo.' },
+  { t: 'Llévatela al reloj', x: 'Descarga el GPX con el botón «GPX para el reloj» y súbelo con la app de tu reloj. Debajo tienes un botón por marca (Xiaomi, Huawei, Amazfit, Garmin, Coros…) que te explica cómo.' },
   { t: 'Córrela en directo', x: 'Al abrir una ruta, el paso 6: pon el día y la hora y pulsa «Crear la carrera en directo». Luego «Mi móvil y mi foto» deja la app Sígueme CC (Android) o Traccar (iPhone) listos de un toque, e «Invitar» manda el enlace a quien corra contigo. Sale sola en la portada; el día de la carrera solo hay que tener el móvil encendido. En iPhone, activa también «los avisos de subidas» en ese mismo apartado.' },
-  { t: 'Correr con otros', sel: () => $('card-directos'), x: 'Aquí arriba, en «Tus carreras en directo», está cada carrera: «Invitar a quien corra contigo» manda el enlace para apuntarse. En «Carreras en las que te puedes apuntar» te unes a las de otros. Si al final no corres, «Retirarme» (y «Volver a la carrera» si fue sin querer).' },
+  { t: 'Correr con otros', pest: 'carreras', sel: () => $('card-directos'), x: 'En «Tus directos» está cada carrera: «Invitar a quien corra contigo» manda el enlace para apuntarse. En «Directos a los que te puedes apuntar» te unes a las de otros. Si al final no corres, «Retirarme» (y «Volver a la carrera» si fue sin querer).' },
   { t: 'Tu acceso', sel: null, x: null },
 ];
 let guiaPaso = -1;
@@ -404,7 +458,7 @@ function guiaElemento(p) { try { return p.sel ? p.sel() : null; } catch (e) { re
 function guiaMostrar(i) {
   guiaPaso = i;
   const p = GUIA[i];
-  if (p.t === 'Sube tu GPX') ver('lista');
+  if (p.pest) { ver('lista'); window.pestInvitado(p.pest); }
   const el = guiaElemento(p);
   const quieto = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (el && el.offsetParent !== null) el.scrollIntoView({ block: 'center', behavior: quieto ? 'auto' : 'smooth' });
@@ -425,9 +479,6 @@ function guiaCerrar() {
   window.scrollTo({ top: 0 });
   guiaId('btn-guia').focus({ preventScroll: true });
 }
-// ⚠️ 1/11/2026: abierta sola al entrar, la guía tapaba justo la lista de rutas y el invitado no veía la suya.
-// Ahora solo se abre con «? Ayuda».
-function guiaPrimeraVez() {}
 guiaId('btn-guia').addEventListener('click', () => { if (guiaPaso < 0) guiaMostrar(0); });
 guiaId('guia-saltar').addEventListener('click', guiaCerrar);
 guiaId('guia-atras').addEventListener('click', () => guiaMostrar(Math.max(0, guiaPaso - 1)));
@@ -459,6 +510,7 @@ window.addEventListener('resize', guiaRepintar);
     try { localStorage.setItem('pest.invitado', p); } catch (e) { /* da igual */ }
   };
   nav.addEventListener('click', e => { const b = e.target.closest('button[data-p]'); if (b) poner(b.dataset.p); });
+  window.pestInvitado = poner;
   let ini = 'carreras'; try { ini = localStorage.getItem('pest.invitado') || 'carreras'; } catch (e) { /* da igual */ }
   poner(document.documentElement.classList.contains('embebido') ? 'rutas' : ini);
 })();

@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <img alt="versión" src="https://img.shields.io/badge/versión-v2.4.12-1f8a4c">
+  <img alt="versión" src="https://img.shields.io/badge/versión-v2.7.0-1f8a4c">
   <img alt="Python" src="https://img.shields.io/badge/servidor-Python%203%20·%20stdlib-3776ab">
   <img alt="MapLibre" src="https://img.shields.io/badge/mapa-MapLibre%204.7-396cb2">
   <img alt="Zepp OS" src="https://img.shields.io/badge/reloj-Zepp%20OS%203-ff6a00">
@@ -254,7 +254,7 @@ La dirección sale de `slug` en `carrera.json` o, si no hay, del año y el lugar
 
 **No van al repo** (`.gitignore`): `live.json` (estado), `gps.clave`
 (identificador de la app, Traccar y el reloj), `historial.jsonl` (registro de
-todo lo recibido), `avisos.json`, `resultado.json`, `carreras/` (el archivo) y
+la carrera, solo de su día), `avisos.json`, `resultado.json`, `carreras/` (el archivo) y
 los FIT.
 
 ## Seguridad
@@ -265,8 +265,7 @@ los FIT.
   iGPSPORT, batería del móvil ni datos internos (el panel pide el estado completo
   con su sesión). Con `ocultar_m`, sin posición cerca de salida y meta.
 - Identificador de la app, Traccar y el reloj de 36 caracteres al azar (se crea
-  al primer arranque y se cambia desde el panel); el servidor no guarda registros de peticiones y descarta puntos de
-  hace más de un día.
+  al primer arranque y se cambia desde el panel); el servidor descarta puntos de hace más de un día.
 - Panel con usuario y clave (hash scrypt), sesión en cookie HttpOnly +
   SameSite=Strict (+ Secure por https), comprobación de origen (CSRF), freno a
   la fuerza bruta por IP real (10 fallos: 15 min bloqueada esa IP, no las
@@ -277,7 +276,25 @@ los FIT.
 - Cabeceras `nosniff`, `X-Frame-Options`, `Referrer-Policy`,
   `Permissions-Policy`, HSTS y CSP (en la web, scripts por hash y solo las
   teselas de Esri y AWS); el panel además con `noindex`.
+- `/.well-known/security.txt` dice cómo avisar de un fallo ([SECURITY.md](SECURITY.md)).
 - Sin base de datos (todo son ficheros JSON): no hay inyección SQL posible.
+
+## Datos personales
+
+La web pone la posición de personas a la vista de cualquiera: antes de abrirla a otros, lee esto. La página `/privacidad`
+lo explica a quien mira y a quien corre, y está enlazada en el pie de todas las páginas.
+
+- **Pon quién responde.** Crea `privacidad.json` junto a `server.py` (no va al repo):
+  `{"responsable": "Tu nombre", "contacto": "correo@ejemplo.org"}`. Sin él, la página lo dice de forma genérica, y en España
+  el RGPD pide que se sepa quién es.
+- **Cuánto se guarda.** Las posiciones de los corredores se borran a los 90 días de la carrera (`SIGUEME_DIAS_PUNTOS` cambia el
+  plazo); quedan su nombre, su tiempo y sus parciales. Las suscripciones de avisos, un día después. Las cuentas de invitado y
+  sus rutas, al caducar.
+- **Borrar.** Cada corredor tiene «Borrar mis datos» en la página de su carrera, y cada invitado «Borrar mi cuenta y mis datos».
+- **Lo que no se enseña.** La posición de quien se aleja más de 1 km del recorrido, ni la de una carrera que se quedó sin cerrar.
+- **Direcciones IP.** Solo las de quien falla la clave (en el registro del sistema) y las de los últimos 30 accesos al panel.
+- **Cookies.** Solo las de sesión y la que recuerda el equipo; sin analítica ni publicidad, así que no hace falta pedir permiso.
+  El navegador del que mira pide las fotos del mapa a Esri y a AWS.
 
 ## Versiones
 

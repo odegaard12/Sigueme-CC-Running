@@ -45,12 +45,19 @@ def _escribir(ruta, datos):
     """Atómico: o el fichero viejo entero o el nuevo entero; solo lo lee su dueño."""
     os.makedirs(os.path.dirname(ruta), mode=0o700, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(ruta), prefix=".", suffix=".tmp")
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        json.dump(datos, f, ensure_ascii=False)
-        f.flush()
-        os.fsync(f.fileno())
-    os.chmod(tmp, 0o600)
-    os.replace(tmp, ruta)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(datos, f, ensure_ascii=False)
+            f.flush()
+            os.fsync(f.fileno())
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, ruta)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
 
 
 def _leer(ruta, defecto):
@@ -72,7 +79,10 @@ def _usuarios_seguro(raiz):
         with open(_fichero(raiz), encoding="utf-8") as f:
             d = json.load(f)
     except FileNotFoundError:
-        return {}
+        # sin lista pero con carpetas de gente (una copia a medias): no es que no haya nadie, es que falta el fichero
+        base = _dir(raiz)
+        hay = os.path.isdir(base) and any(os.path.isdir(os.path.join(base, n)) and n != "dueno" for n in os.listdir(base))
+        return None if hay else {}
     except (OSError, ValueError):
         return None
     u = d.get("usuarios") if isinstance(d, dict) else None

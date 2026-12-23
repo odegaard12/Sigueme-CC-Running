@@ -72,7 +72,7 @@ function dibujarMapa(r) {
       bounds: [[r.bbox[0], r.bbox[1]], [r.bbox[2], r.bbox[3]]], fitBoundsOptions: { padding: 40 }
     });
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
-    map.on('load', () => {
+    map.on('style.load', () => {      // ('load' espera a las fotos del mapa: con mala cobertura la ruta no salía)
       map.addSource('ruta', { type: 'geojson', data: { type: 'Feature', geometry: { type: 'LineString', coordinates: r.coords } } });
       map.addLayer({ id: 'borde', type: 'line', source: 'ruta', paint: { 'line-color': '#0c0f0e', 'line-width': 8 }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
       map.addLayer({ id: 'linea', type: 'line', source: 'ruta', paint: { 'line-color': '#d9f24a', 'line-width': 4 }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
@@ -110,8 +110,7 @@ function pintar(r) {
   c.hidden = false;
   $('bajar').href = '/api/ruta-publica/reloj.gpx?id=' + id; $('acciones').hidden = false;
   $('compartir').addEventListener('click', async () => {
-    const url = location.href;
-    try { if (navigator.share) await navigator.share({ title: r.nombre, url }); else { await navigator.clipboard.writeText(url); $('compartir').textContent = 'Enlace copiado'; } } catch (e) { /* cancelado */ }
+    window.compartirEnlace(r.nombre, location.href, $('compartir'));
   });
   $('detalle').hidden = false; dibujarPerfil(r); dibujarMapa(r);
   let espera; addEventListener('resize', () => { clearTimeout(espera); espera = setTimeout(() => dibujarPerfil(r), 200); });

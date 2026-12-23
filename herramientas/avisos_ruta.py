@@ -22,22 +22,38 @@ def alta(root, av, ident, sub):
     """Guarda la suscripción de ESTE móvil para ese corredor. `av` es la herramienta avisos_web."""
     if not ident or not av.valida(sub):
         return False
-    d = av._leer(root, SUBS, {})
-    if ident not in d and len(d) >= MAX_IDENT:
-        return False
-    nuevas = [s for s in d.get(ident, []) if s.get("endpoint") != sub["endpoint"]] + [{"endpoint": sub["endpoint"], "keys": sub["keys"]}]
-    d[ident] = nuevas[-MAX_POR_IDENT:]
-    av._escribir(root, SUBS, d)
+    with av.LOCK:
+        d = av._leer(root, SUBS, {})
+        if ident not in d and len(d) >= MAX_IDENT:
+            return False
+        nuevas = [s for s in d.get(ident, []) if s.get("endpoint") != sub["endpoint"]] + [{"endpoint": sub["endpoint"], "keys": sub["keys"]}]
+        d[ident] = nuevas[-MAX_POR_IDENT:]
+        av._escribir(root, SUBS, d)
     return True
 
 
 def baja(root, av, ident, endpoint):
-    d = av._leer(root, SUBS, {})
-    if ident in d:
-        d[ident] = [s for s in d[ident] if s.get("endpoint") != endpoint]
-        if not d[ident]:
-            del d[ident]
-        av._escribir(root, SUBS, d)
+    _quitar(root, av, ident, {endpoint})
+
+
+def _quitar(root, av, ident, endpoints):
+    with av.LOCK:
+        d = av._leer(root, SUBS, {})
+        if ident in d:
+            d[ident] = [s for s in d[ident] if s.get("endpoint") not in endpoints]
+            if not d[ident]:
+                del d[ident]
+            av._escribir(root, SUBS, d)
+
+
+def purgar(root, av, vivos):
+    """Fuera las suscripciones de carreras acabadas o borradas (se quedaban para siempre y, con 100, no cabía nadie nuevo)."""
+    with av.LOCK:
+        for nombre in (SUBS, ESTADO):
+            d = av._leer(root, nombre, {})
+            quedan = {k: v for k, v in d.items() if k in vivos and v}
+            if len(quedan) != len(d):
+                av._escribir(root, nombre, quedan)
 
 
 _ULT_PRUEBA = {}
@@ -55,9 +71,7 @@ def prueba(root, av, ident, ahora=None):
     _ULT_PRUEBA[ident] = ahora
     caducadas = av.enviar(subs, {"title": "Sígueme CC", "body": "Aviso de prueba: así te llegarán las subidas. ¿Lo ves en el reloj?", "tag": "prueba", "url": "/"})
     if caducadas:
-        d = av._leer(root, SUBS, {})
-        d[ident] = [s for s in d.get(ident, []) if s.get("endpoint") not in caducadas]
-        av._escribir(root, SUBS, d)
+        _quitar(root, av, ident, caducadas)
     return "ok"
 
 
@@ -81,8 +95,9 @@ def _id(a):
     return str(a.get("id") if a.get("id") is not None else f"{a.get('tipo')}{a.get('km')}")
 
 
-def _enviar_si_toca(root, av, estado, ident, clave_carrera, avisos, km_ahora, subs):
-    """Los avisos del plan a los que ya ha llegado: se manda el último que sigue vigente; los de antes se dan por pasados."""
+def _aviso_si_toca(estado, ident, clave_carrera, avisos, km_ahora):
+    """El aviso que toca mandar a ese corredor (o nada). De los del plan a los que ya ha llegado, el último que sigue vigente; los de
+    antes se dan por pasados."""
     est = estado.get(ident) if (estado.get(ident) or {}).get("carrera") == clave_carrera else {"carrera": clave_carrera, "enviados": []}
     hechos = set(est.get("enviados", []))
     llegados = [a for a in avisos if isinstance(a.get("km"), (int, float)) and a["km"] <= km_ahora]
@@ -91,18 +106,10 @@ def _enviar_si_toca(root, av, estado, ident, clave_carrera, avisos, km_ahora, su
     est["km"] = km_ahora
     estado[ident] = est
     if not vigentes:
-        return 0
+        return []
     a = sorted(vigentes, key=lambda x: x["km"])[-1]
     texto = str(a.get("texto") or "").strip()
-    if texto:
-        caducadas = av.enviar(subs, {"title": "Sígueme CC", "body": texto, "tag": "subida-" + _id(a), "url": "/"})
-        if caducadas:
-            with av.LOCK:
-                d = av._leer(root, SUBS, {})
-                d[ident] = [s for s in d.get(ident, []) if s.get("endpoint") not in caducadas]
-                av._escribir(root, SUBS, d)
-        return 1
-    return 0
+    return [(ident, {"title": "Sígueme CC", "body": texto, "tag": "subida-" + _id(a), "url": "/"})] if texto else []
 
 
 def revisar(root, av, live, plan, ruta, clave_dueno, dm, ahora=None):
@@ -113,7 +120,7 @@ def revisar(root, av, live, plan, ruta, clave_dueno, dm, ahora=None):
         return 0
     estado = av._leer(root, ESTADO, {})
     antes = json.dumps(estado, sort_keys=True)
-    enviados = 0
+    envios = []
     # la carrera del dueño: su identificador es la clave del GPS
     ult = live.get("gps_ult") or []
     if clave_dueno in subs and live.get("started_at") and not live.get("finished_at") and len(ult) == 3 and ahora - ult[2] < FRESCO_S:
@@ -127,7 +134,7 @@ def revisar(root, av, live, plan, ruta, clave_dueno, dm, ahora=None):
             k = km_en_ruta(coords, ult[0], ult[1], prev.get("km", 0.0), dt, prev.get("fuera", 0) >= FUERA_LIBRE)
             fuera = 0 if k is not None else prev.get("fuera", 0) + 1
             if k is not None:
-                enviados += _enviar_si_toca(root, av, estado, clave_dueno, "dueno:" + str(live.get("started_at")), (plan or {}).get("avisos", []), k, subs[clave_dueno])
+                envios += _aviso_si_toca(estado, clave_dueno, "dueno:" + str(live.get("started_at")), (plan or {}).get("avisos", []), k)
             e = estado.setdefault(clave_dueno, {})
             e["tg"], e["fuera"] = ult[2], fuera
     # las carreras en directo de varios corredores: el km de cada uno ya lo lleva su estado
@@ -139,7 +146,11 @@ def revisar(root, av, live, plan, ruta, clave_dueno, dm, ahora=None):
             st = dm.estado(root, id_, co["cid"])
             u = st.get("ult") or []
             if st.get("salida_real") and not st.get("llegada") and not st.get("retirado") and len(u) == 3 and ahora - u[2] < FRESCO_S:
-                enviados += _enviar_si_toca(root, av, estado, co["ident"], "dir:" + id_, (c.get("plan") or {}).get("avisos", []), st.get("km", 0.0), subs[co["ident"]])
+                envios += _aviso_si_toca(estado, co["ident"], "dir:" + id_, (c.get("plan") or {}).get("avisos", []), st.get("km", 0.0))
     if json.dumps(estado, sort_keys=True) != antes:
-        av._escribir(root, ESTADO, estado)
-    return enviados
+        av._escribir(root, ESTADO, estado)      # antes de mandar: si no se puede apuntar, no se manda (se repetiría cada 15 s)
+    for ident, aviso in envios:
+        caducadas = av.enviar(subs[ident], aviso)
+        if caducadas:
+            _quitar(root, av, ident, caducadas)
+    return len(envios)

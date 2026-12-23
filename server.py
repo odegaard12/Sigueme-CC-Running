@@ -272,8 +272,10 @@ def live_publico():
     d = read_live()
     p = {k: d[k] for k in CAMPOS_PUBLICOS if k in d}
     p["en_seguimiento"] = bool(d.get("livetrack_url"))
-    if not d.get("started_at"):
-        p["lat"] = p["lon"] = None              # sin carrera empezada no se publica dónde está nadie
+    p["en_marcha"] = corriendo_ahora(d)         # con su límite de horas de verdad: cada página se inventaba el suyo
+    if not d.get("started_at") or (hace_segundos(d["started_at"]) > 0 and not d.get("finished_at") and not p["en_marcha"]):
+        # sin empezar, o pasado el límite sin cerrarla (se seguiría viendo dónde está al día siguiente)
+        p["lat"] = p["lon"] = None
     elif p.get("lat") is not None and p.get("lon") is not None:
         # puesta en marcha antes de la hora (desde 1 h antes): hasta la salida solo se ve si ya está en ella, no en casa ni en el coche
         try:
@@ -282,6 +284,12 @@ def live_publico():
                 p["lat"] = p["lon"] = None
         except (OSError, ValueError, KeyError, IndexError, TypeError):
             p["lat"] = p["lon"] = None
+    # lejos del recorrido ya no va en carrera (se fue a casa sin pulsar «Finalizar»): su sitio no se publica, igual que en /d/
+    if p.get("lat") is not None and p.get("lon") is not None:
+        dm, ruta = herramienta("directos"), ruta_aclarada()
+        if ruta and min(km_entre((p["lat"], p["lon"]), x) for x in ruta) > dm.LEJOS_KM:
+            p["lat"] = p["lon"] = None
+            p["lejos"] = True
     # carrera.json "ocultar_m": si la salida o la meta son en casa, la posición
     # no se publica a menos de esos metros de ellas
     ocultar = carrera().get("ocultar_m") or 0
@@ -316,6 +324,12 @@ def slug_de(c):
     return f"{(c.get('fecha') or time.strftime('%Y'))[:4]}-{base or 'carrera'}"
 
 
+def _hm(s):
+    """«2h 06m», «53m»; vacío si no hay tiempo."""
+    h, m = divmod(int(s or 0) // 60, 60)
+    return (f"{h}h {m:02d}m" if h else f"{m}m") if s else ""
+
+
 def carreras_archivadas():
     """[(slug, carrera, resultado)] de la más reciente a la más antigua."""
     salida = []
@@ -340,13 +354,29 @@ def carreras_archivadas():
     return sorted(salida, key=lambda x: str(x[1].get("fecha") or x[0]), reverse=True)
 
 
+# días que se guardan las posiciones de los corredores tras la carrera (su nombre, tiempo y parciales se quedan)
+DIAS_PUNTOS = max(1, int(os.environ.get("SIGUEME_DIAS_PUNTOS") or 90))
+
+
 def purgar_invitados():
     """Borra a los invitados caducados y, de las carreras en directo, los datos de quien ya no existe (se queda el recorrido)."""
     inv = invitados_mod()
     inv.purgar(ROOT)
     todos = inv._usuarios_seguro(ROOT)
+    dm = herramienta("directos")
     if todos is not None:                              # lista ilegible: no se toca nada
-        herramienta("directos").purgar_ausentes(ROOT, set(todos) | {inv.DUENO})
+        dm.purgar_ausentes(ROOT, set(todos) | {inv.DUENO})
+    dm.purgar_viejos(ROOT, DIAS_PUNTOS)
+    herramienta("avisos_ruta").purgar(ROOT, herramienta("avisos_web"), dm.vigentes(ROOT) | {clave_gps()})
+    # escrituras que se quedaron a medias (un apagón): copias parciales con los mismos datos, que nadie volvía a mirar
+    for carpeta in (ROOT, os.path.join(ROOT, "directos"), os.path.join(ROOT, "invitados")):
+        try:
+            for n in os.listdir(carpeta):
+                f = os.path.join(carpeta, n)
+                if n.startswith(".") and n.endswith(".tmp") and os.path.isfile(f) and time.time() - os.path.getmtime(f) > 3600:
+                    os.remove(f)
+        except OSError:
+            pass
 
 
 def traza_svg(slug, puntos=None):
@@ -668,7 +698,9 @@ def preparacion():
             "avituallamientos": len(avit), "avisos": len((plan or {}).get("avisos", [])),
             "subidas": len((plan or {}).get("subidas", [])), "id_largo": len(clave_gps()) >= 30,
             "resultado_pendiente": os.path.exists(os.path.join(ROOT, "resultado.json")),
-            "app_at": live.get("app_at"), "gps_t": live.get("gps_t")}
+            "app_at": live.get("app_at"), "gps_t": live.get("gps_t"),
+            "salida_ts": salida_oficial().timestamp() if salida_oficial() else None, "en_marcha": corriendo_ahora(live),
+            "bici": bool(c.get("bici") or re.search(r"\b(btt|mtb|bici|ciclis)", str(c.get("nombre") or ""), re.I))}
 
 
 def nombre_sitio(host):
@@ -1262,7 +1294,7 @@ def write_live(current):
         json.dump(current, f, ensure_ascii=False, indent=2)
         f.flush()
         os.fsync(f.fileno())
-    os.replace(tmp, LIVE_PATH)
+    herramienta("directos").reemplazar(tmp, LIVE_PATH)
 
 
 def merge_live(patch):
@@ -1445,7 +1477,7 @@ def apuntar_historial(fuente, **datos):
     """Una línea por dato recibido: para poder auditar después qué llegó y
     cuándo (el día de la carrera solo se guardaba el último punto)."""
     try:
-        with open(HISTORIAL_PATH, "a", encoding="utf-8") as f:
+        with open(os.open(HISTORIAL_PATH, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600), "a", encoding="utf-8") as f:
             f.write(json.dumps({"recibido": datetime.now(timezone.utc).isoformat(),
                                 "fuente": fuente, **datos}, ensure_ascii=False) + "\n")
     except OSError:
@@ -1526,7 +1558,7 @@ def puntos_traccar(query, cuerpo):
                 v = _numero(c.get("speed"))
                 crudos.append({"lat": c.get("latitude"), "lon": c.get("longitude"),
                                "t": _segundos(loc.get("timestamp")),
-                               "kmh": v * 3.6 if v is not None and v >= 0 else None,
+                               "kmh": _numero(v * 3.6) if v is not None and v >= 0 else None,
                                "precision": c.get("accuracy"),
                                "bateria": _fraccion((loc.get("battery") or {}).get("level")),
                                # el reloj (miniapp de Amazfit) manda el pulso aquí
@@ -1540,7 +1572,7 @@ def puntos_traccar(query, cuerpo):
     if "lat" in q and "lon" in q:
         v = _numero(q.get("speed"))
         crudos.append({"lat": q["lat"], "lon": q["lon"], "t": _segundos(q.get("timestamp")),
-                       "kmh": v * 1.852 if v is not None and v >= 0 else None,
+                       "kmh": _numero(v * 1.852) if v is not None and v >= 0 else None,
                        "precision": q.get("accuracy"), "bateria": q.get("batt"), "hr": q.get("hr")})
     ident = ident or q.get("id") or q.get("deviceid")
 
@@ -1557,6 +1589,7 @@ def puntos_traccar(query, cuerpo):
         hr = _numero(p.get("hr"))
         hr = hr if hr is not None and 30 <= hr <= 240 else None
         bateria = _numero(p["bateria"])
+        bateria = bateria if bateria is not None and 0 <= bateria <= 100 else None      # hay móviles que no la saben y mandan un disparate
         lat, lon = _numero(p["lat"]), _numero(p["lon"])
         precision = _numero(p["precision"])
         valida = not (lat is None or lon is None or not (-90 <= lat <= 90 and -180 <= lon <= 180)
@@ -1652,11 +1685,15 @@ def recibir_gps(puntos):
         p.pop("t0", None)
     if not puntos:
         return
-    for p in puntos:
+    actual, oficial = read_live(), salida_oficial()
+    # las posiciones solo se apuntan con la carrera en marcha o en su día: con el móvil mandando siempre, era un diario de dónde
+    # está el dueño a cada hora, para siempre
+    apuntar = corriendo_ahora(actual) or bool(oficial and timedelta(hours=-3) <= datetime.now(timezone.utc) - oficial <= timedelta(hours=24))
+    for p in puntos if apuntar else ():
         apuntar_historial("gps", lat=p["lat"], lon=p["lon"],
                           hora=datetime.fromtimestamp(p["t"], timezone.utc).isoformat(),
                           kmh=p["kmh"], precision=p["precision"], bateria=p["bateria"], hr=p["hr"])
-    live = arranque_por_gps(read_live(), puntos)
+    live = arranque_por_gps(actual, puntos)
     extra = {}
     # pulso del reloj: el más reciente, y la media de todo lo recibido
     nuevos_hr = [p for p in puntos if p["hr"] is not None and p["t"] > (live.get("hr_t") or 0)]
@@ -1920,6 +1957,20 @@ def puntos_de_la_ruta():
     return [(lat, lon) for lon, lat in coords]
 
 
+_aclarada = {"m": None, "p": []}
+
+
+def ruta_aclarada():
+    """Unos 600 puntos de la ruta principal (se piden cada 3 s: solo se relee si cambia). [] si no hay ruta que valga."""
+    try:
+        m = os.stat(os.path.join(ROOT, "route.geojson")).st_mtime_ns
+        if _aclarada["m"] != m:
+            _aclarada.update(p=herramienta("directos").aclarar(puntos_de_la_ruta(), 600), m=m)
+        return _aclarada["p"]
+    except (OSError, ValueError, KeyError, IndexError, TypeError):
+        return []
+
+
 def simular_loop(stop_event, segundos, puntos):
     total = len(puntos)
     inicio = time.time()
@@ -2143,6 +2194,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 if hecho and ident in espejos_del_dueno():          # el móvil del dueño: también vale para la página principal
                     with gps_lock:
                         recibir_gps([dict(p) for p in puntos])
+            except OSError as exc:                                  # tarjeta llena o con errores: que el móvil los guarde y reintente
+                print(f"[directo] no se pudo guardar: {exc!r}", flush=True)
+                _puntos_vistos.clear()
+                return self._send_json(503, {"error": "no se pudo guardar: reintenta"})
             except Exception as exc:
                 print(f"[directo] error con {len(puntos)} puntos: {exc!r}", flush=True)
                 hecho = True                 # 200 igual: si no, el móvil reintenta ese lote para siempre
@@ -2180,9 +2235,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             try:
                 with gps_lock:
                     recibir_gps(puntos)
+            except OSError as exc:
+                # sin poder guardar (tarjeta llena), un 200 le haría borrar de su cola puntos que no tenemos
+                print(f"[gps] no se pudo guardar: {exc!r}", flush=True)
+                _puntos_vistos.clear()               # al reintentar no son «repetidos»
+                return self._send_json(503, {"error": "no se pudo guardar: reintenta"})
             except Exception as exc:
-                # contestar igual: si no, el móvil reintenta ese lote para
-                # siempre. Los puntos ya quedaron en el historial.
+                # contestar igual: si no, el móvil reintenta ese lote para siempre
                 print(f"[gps] error procesando {len(puntos)} puntos: {exc!r}", flush=True)
         # Traccar solo borra los puntos de su cola si le contestamos 200
         self._send_json(200, {"ok": True, "puntos": len(puntos)})
@@ -2205,8 +2264,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self._redirigir("/mis-rutas.html", 301)       # el espacio del invitado se llama /mis-rutas.html
         if crudo == "/app.html":
             return self._pagina("app.html")
-        if crudo in ("/inicio.html", "/pulseras.html", "/ruta.html"):   # plantillas: tal cual, saldría {{SITIO}}
-            return self._redirigir({"/inicio.html": "/inicio", "/pulseras.html": "/pulseras", "/ruta.html": "/rutas"}[crudo], 301)
+        if crudo in ("/inicio.html", "/pulseras.html", "/ruta.html", "/privacidad.html"):   # plantillas: tal cual, saldría {{SITIO}}
+            return self._redirigir({"/inicio.html": "/inicio", "/pulseras.html": "/pulseras", "/ruta.html": "/rutas",
+                                     "/privacidad.html": "/privacidad"}[crudo], 301)
         if crudo in ("/api/rutas-publicas", "/api/ruta-publica", "/api/ruta-publica/reloj.gpx", "/api/carreras"):
             return self._publico_get(crudo)
         if crudo == "/api/directo/parciales":
@@ -2249,7 +2309,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Content-Type", "image/png")
             self.send_header("Content-Length", str(len(cuerpo)))
-            self.send_header("Cache-Control", "public, max-age=86400")
+            self.send_header("Cache-Control", "public, max-age=300")            # poco: «Quitar mi foto» tiene que notarse
+            self.send_header("Cloudflare-CDN-Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.end_headers()
             if self.command != "HEAD":
@@ -2258,13 +2319,32 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         m_dir = re.fullmatch(r"/d/([0-9a-f]{10})", crudo)
         if m_dir:
             c = herramienta("directos").carrera(ROOT, m_dir.group(1))
-            return self._pagina("directo.html", {"TITULO": c["nombre"] if c else "Carrera no disponible"}, 200 if c else 404)
+            acabada = bool(c) and herramienta("directos").publico(ROOT, c["id"])["estado"] == "terminada"
+            return self._pagina("directo.html", {"TITULO": c["nombre"] if c else "Carrera no disponible", "ESTADO": "resultado" if acabada else "en directo",
+                                                 "DESC": "La clasificación, con el recorrido y el tiempo de cada corredor." if acabada
+                                                 else "Síguela en directo: el mapa con cada corredor y su tiempo."}, 200 if c else 404)
         if crudo == "/inicio":
             return self._pagina("inicio.html")
         if crudo == "/pulseras":
             return self._pagina("pulseras.html")
         if crudo == "/rutas":
             return self._pagina("rutas.html")
+        if crudo == "/privacidad":
+            q = leer_json("privacidad.json")             # quién responde y cómo escribirle: de cada instalación, no del repositorio
+            q = q if isinstance(q, dict) else {}
+            return self._pagina("privacidad.html", {"RESPONSABLE": str(q.get("responsable") or "La persona que lleva esta web")[:120],
+                                                    "CONTACTO": str(q.get("contacto") or "la persona que te pasó el enlace")[:160], "DIAS": DIAS_PUNTOS})
+        if crudo == "/.well-known/security.txt":
+            hasta = (datetime.now(timezone.utc) + timedelta(days=180)).strftime("%Y-%m-%dT00:00:00Z")
+            cuerpo = (f"Contact: https://github.com/odegaard12/Sigueme-CC-Running/security/advisories/new\nExpires: {hasta}\n"
+                      "Preferred-Languages: es, gl, en\n").encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", str(len(cuerpo)))
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(cuerpo)
+            return
         if crudo == "/ruta-carrera.gpx":
             return self._gpx_publico(ROOT)
         m_ruta = re.fullmatch(r"/r/([0-9a-f]{12})", crudo)
@@ -2375,11 +2455,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         esc = lambda t: str(t).replace("&", "&amp;").replace("<", "&lt;").replace('"', "&quot;")
         filas = []
         for slug, c, r in carreras_archivadas():
-            h, m = divmod(int(r.get("tiempo_oficial_s") or 0) // 60, 60)
             f = str(c.get("fecha") or "")
             fecha = (f"{int(f[8:10])} {'ene feb mar abr may jun jul ago sep oct nov dic'.split()[int(f[5:7]) - 1]} {f[:4]}"
                      if re.match(r"^\d{4}-(0[1-9]|1[0-2])-\d{2}$", f) else f)
-            tiempo = f"{h}h {m:02d}m" if r.get("tiempo_oficial_s") else ""
+            tiempo = _hm(r.get("tiempo_oficial_s"))
             dist = c.get("distancia_km") or r.get("distancia_km")      # la oficial, como en la portada
             km = f"{round(float(dist), 1):g}".replace(".", ",") if dist else ""
             des = c.get("desnivel_m") or r.get("desnivel_m")           # el de la ruta, como en la portada
@@ -2395,7 +2474,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                          f'<a class="hero-traza" href="{enlace}" tabindex="-1" aria-hidden="true">{traza_svg(slug)}</a></article>')
         sitio = esc(os.environ.get("SIGUEME_SITIO") or nombre_sitio(re.sub(r":\d+$", "", self.headers.get("Host", ""))))
         live = read_live()          # «en directo» solo si de verdad corre (una carrera preparada para otro día no lo está)
-        en_marcha = '<a class="aviso" href="/">En directo ahora<small>Sigue la carrera</small></a>' if corriendo_ahora(live) else ""
+        en_marcha = '<a class="aviso" href="/">En directo: ' + esc(carrera().get("nombre") or "la carrera") + '<small>Sigue la carrera</small></a>' if corriendo_ahora(live) else ""
         dm, filas_dir = herramienta("directos"), []
         archivadas = {(c.get("fecha"), c.get("hora_salida")) for _, c, _ in carreras_archivadas()}
         def repetida(id_):       # la misma carrera del dueño ya sale arriba, archivada; las de los invitados de ese día, no
@@ -2409,13 +2488,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             f = str(p.get("fecha") or "")
             fecha = (f"{int(f[8:10])} {'ene feb mar abr may jun jul ago sep oct nov dic'.split()[int(f[5:7]) - 1]} {f[:4]}"
                      if re.match(r"^\d{4}-(0[1-9]|1[0-2])-\d{2}$", f) else f)
-            hm = lambda s: f"{s // 3600}h {s % 3600 // 60:02d}m"
             con_tiempo = [g for g in p["corredores"] if g.get("tiempo_s") and g["situacion"] == "en_meta"]
             km = f"{round(float(p['distancia_km']), 1):g}".replace(".", ",") if p.get("distancia_km") else ""
             des = f"{int(p['desnivel_m']):,}".replace(",", ".") if p.get("desnivel_m") else ""
-            mejor = hm(min(g["tiempo_s"] for g in con_tiempo)) if con_tiempo else ""
+            mejor = _hm(min(g["tiempo_s"] for g in con_tiempo)) if con_tiempo else ""
             cifras = "".join(f'<div class="cifra"><b>{esc(v)}</b><span>{u}</span></div>' for v, u in ((km, "KM"), (des, "D+"), (mejor, "MEJOR")) if v)
-            gente = " · ".join(esc(g["nombre"]) + (" " + hm(g["tiempo_s"]) if g in con_tiempo else (" retirado" if g["situacion"] == "retirado" else ""))
+            gente = " · ".join(esc(g["nombre"]) + (" " + _hm(g["tiempo_s"]) if g in con_tiempo else (" retirado" if g["situacion"] == "retirado" else ""))
                                for g in p["corredores"])
             enlace = f"/d/{esc(p['id'])}"
             filas_dir.append(f'<article class="hero-tarj ficha-grande"><div class="hero-txt">'
@@ -2433,14 +2511,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         html = ('<!doctype html><html lang="es"><head><meta charset="utf-8">'
                 '<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0e1110">'
                 f'<title>Carreras · {sitio}</title><meta name="description" content="Todas las carreras seguidas con Sígueme CC">'
-                '<link rel="icon" type="image/png" href="/favicon.png?v=4"><link rel="stylesheet" href="/cartel.css?v=38">'
+                '<link rel="icon" type="image/png" href="/favicon.png?v=4"><link rel="stylesheet" href="/cartel.css?v=39">'
                 '</head><body class="cartel"><div class="campo">'
                 f'<header class="barra"><a class="marca" href="/inicio" aria-label="Inicio"></a><nav><a href="/mis-rutas.html">Entrar</a></nav></header>' + '<nav class="pestanas-sitio" aria-label="Secciones"><a href="/inicio">Inicio</a><a href="/carreras/" aria-current="page">Carreras</a><a href="/rutas">Rutas y relojes</a></nav>'
                 '<h1 class="gigante">Carreras</h1>'
                 f'<div class="bajo"><p>{bajo}</p></div></div>'
                 f'<main>{en_marcha}<section class="oscuro" aria-label="Todas las carreras">'
                 f'{"".join(filas) or "<p class=vacio>Todavía no hay carreras archivadas.</p>"}</section></main>'
-                f'<footer class="pie"></footer><script src="/marca-usuario.js?v=15" defer></script></body></html>').encode("utf-8")
+                f'<footer class="pie"></footer><script src="/marca-usuario.js?v=16" defer></script></body></html>').encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(html)))
@@ -2460,8 +2538,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             except (OSError, ValueError):
                 c = {}
             nombre = c.get("nombre") or r.get("carrera") or "la carrera"
-            h, m = divmod(int(r.get("tiempo_oficial_s") or 0) // 60, 60)
-            desc = f"{nombre}: terminada en {h}h {m:02d}m · {str(r.get('distancia_km', '')).replace('.', ',')} km"
+            dist = f"{round(float(r.get('distancia_km') or 0), 1):g}".replace(".", ",")
+            desc = f"{nombre}: terminada en {_hm(r.get('tiempo_oficial_s'))} · {dist} km"
             with open(os.path.join(ROOT, "index.html"), encoding="utf-8") as f:
                 html = f.read()
             titulo = f"Resultado · {nombre}"
@@ -2574,6 +2652,16 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         local = datetime.now(zona_carrera()).replace(
             hour=h, minute=m, second=0, microsecond=0)
         return local.astimezone(timezone.utc).isoformat()
+
+    @staticmethod
+    def _salida_iso(hora):
+        """El instante de salida a esa hora. Cerca de la medianoche manda el día de la carrera: EMPEZAR a las 23:45 para salir a las
+        00:00 es del día siguiente, y pegar el enlace a las 00:30 de una que salió a las 22:00, del anterior."""
+        inicio, oficial = Handler.hora_a_iso(hora) if hora else None, salida_oficial()
+        if inicio and oficial and hora == carrera().get("hora_salida") \
+                and timedelta(hours=-6) <= datetime.now(timezone.utc) - oficial < timedelta(hours=20):
+            return oficial.astimezone(timezone.utc).isoformat()
+        return inicio
 
     def hora_de_llegada(self, data, actual):
         """Hora de llegada al pulsar "Finalizar": la que se escriba en el
@@ -2843,6 +2931,20 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             acierto_de(ip)
             self._send_json(200, {"ok": True})
             return
+        if ruta == "/api/invitado/borrarme":         # borrar todo lo suyo de esa carrera: también quien se apuntó sin cuenta
+            ip = "ret:" + self.ip_cliente()
+            if segundos_de_castigo(ip) > 5:
+                self._send_json(429, {"error": "demasiados intentos: espera unos minutos"})
+                return
+            d = self._inv_json(2048)
+            if not herramienta("directos").borrar_corredor(ROOT, str(d.get("ident") or "") if isinstance(d, dict) else ""):
+                fallo_de(ip)
+                self._send_json(403, {"error": "identificador incorrecto"})
+                return
+            acierto_de(ip)
+            purgar_invitados()                       # y sus avisos
+            self._send_json(200, {"ok": True})
+            return
         if ruta == "/api/invitado/situacion":        # ¿se había retirado? (para enseñar el botón que toca al recargar)
             ip = "ret:" + self.ip_cliente()
             if segundos_de_castigo(ip) > 5:
@@ -2855,7 +2957,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 fallo_de(ip)
                 self._send_json(403, {"error": "identificador incorrecto"})
                 return
-            self._send_json(200, {"retirado": bool(dm.estado(ROOT, c["id"], co["cid"]).get("retirado"))})
+            st = dm.estado(ROOT, c["id"], co["cid"])
+            self._send_json(200, {"retirado": bool(st.get("retirado")), "foto": bool(st.get("foto"))})
             return
         if ruta == "/api/invitado/volver":           # deshacer «Retirarme»: basta el identificador del móvil
             ip = "ret:" + self.ip_cliente()
@@ -2897,6 +3000,18 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                                      d.get("publica"), d.get("ocultar_m"), d.get("autor"))
                 self._send_json(200 if r else 404, {"ok": True, "ruta": r} if r else {"error": "esa ruta no existe"})
                 return
+            if ruta == "/api/invitado/borrar_cuenta":
+                if usuario == inv.DUENO:
+                    self._send_json(400, {"error": "la cuenta del dueño no se borra desde aquí"})
+                    return
+                if d.get("usuario") != usuario:              # confirmación: su propio nombre de usuario
+                    self._send_json(400, {"error": "no se ha confirmado"})
+                    return
+                herramienta("directos").borrar_solitarias(ROOT, usuario)
+                inv.borrar(ROOT, usuario)
+                purgar_invitados()
+                self._send_json(200, {"ok": True}, cookie="", galleta="inv")
+                return
             if ruta == "/api/invitado/borrar":
                 hecho = inv.borrar_ruta(ROOT, usuario, d.get("id"))
                 self._send_json(200 if hecho else 404, {"ok": True} if hecho else {"error": "esa ruta no existe"})
@@ -2912,7 +3027,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     self._send_json(200 if hecho else 404, {"ok": True} if hecho else {"error": "esa carrera no existe"})
                     return
                 r = inv._leer_ruta(ROOT, usuario, str(d.get("ruta") or ""))
-                c, yo = dm.crear(ROOT, usuario, d.get("nombre"), r, dm.fecha_creible(d.get("fecha")), d.get("hora"), herramienta("plan_avisos").calcular)
+                # la compartida de la carrera principal dura lo mismo que ella (la portada lleva a una y a otra)
+                c0 = carrera()
+                es_la_misma = usuario == inv.DUENO and d.get("fecha") == c0.get("fecha") and d.get("hora") == c0.get("hora_salida")
+                limite = float(c0.get("limite_h") or 12) if es_la_misma else None
+                c, yo = dm.crear(ROOT, usuario, d.get("nombre"), r, dm.fecha_creible(d.get("fecha")), d.get("hora"), herramienta("plan_avisos").calcular, limite,
+                                  c0.get("ocultar_m") if es_la_misma else 0)
                 self._send_json(200, {"ok": True, "id": c["id"], "invitacion": c["invitacion"], "ident": yo["ident"]})
                 return
         except ValueError as e:
@@ -2952,7 +3072,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self._send_json(200, {"rutas": inv.publicas(ROOT)}, cache=cache)
             return
         if ruta == "/api/carreras":
-            lista = [{"slug": slug, "nombre": c.get("nombre"), "lugar": c.get("lugar"), "fecha": c.get("fecha"),
+            lista = [{"slug": slug, "nombre": c.get("nombre"), "lugar": c.get("lugar"), "fecha": c.get("fecha"), "hora_salida": c.get("hora_salida"),
                       "modalidad": c.get("modalidad"), "distancia_km": c.get("distancia_km") or r.get("distancia_km"),
                       "desnivel_m": c.get("desnivel_m"), "tiempo_s": r.get("tiempo_oficial_s"), "traza": traza_puntos(slug)}
                      for slug, c, r in carreras_archivadas()]
@@ -3270,12 +3390,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         """Carrera en marcha: el crono cuenta desde la hora OFICIAL (si se empieza
         a las 09:45 para salir a las 10:00, la web dice «en la salida» hasta las
         10:00 y luego cuenta desde las 10:00, no desde las 09:45)."""
-        inicio = self.hora_a_iso(hora) if hora else None
-        oficial = salida_oficial()
-        # salidas cerca de medianoche: EMPEZAR a las 23:45 para salir a las 00:00 es del día SIGUIENTE, no de hoy
-        if inicio and oficial and hora == carrera().get("hora_salida") \
-                and timedelta(hours=-6) <= datetime.now(timezone.utc) - oficial < timedelta(hours=20):
-            inicio = oficial.astimezone(timezone.utc).isoformat()
+        inicio = self._salida_iso(hora)
         parar_simulacion()
         stop_previous_poller()
         apuntar_historial("empezar", hora_salida=hora, origen=origen)
@@ -3427,9 +3542,17 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         return self._send_json(200 if si else 400, {"ok": si})
 
     def do_POST(self):
+        try:
+            self._post()
+        except UnicodeEncodeError:              # medio emoji suelto en un texto no se puede ni cifrar ni guardar
+            self._send_json(400, {"error": "hay un carácter que no vale"})
+
+    def _post(self):
         # la Pi de respaldo no recibe datos de carrera: la réplica desde la titular los borraría a los 20 s y el
         # móvil creería que llegaron. Con 503 el móvil o Traccar los guardan y reintentan (la titular los coge).
-        if (self.path.startswith("/api/gps") or self.path == "/api/plan") and not soy_titular():
+        # y tampoco borrados, altas ni retiradas: dirían «hecho» y volverían a aparecer
+        if (self.path.startswith("/api/gps") or self.path == "/api/plan" or (self.path.startswith("/api/invitado/")
+                and not self.path.startswith(("/api/invitado/login", "/api/invitado/logout")))) and not soy_titular():
             self._send_json(503, {"error": "esta Pi no es la titular: reintenta"})
             return
         if self.path.startswith("/api/gps"):
@@ -3728,11 +3851,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                               "ruta_km": None, "lejos_de_meta": None, "aviso_id": None, "aviso_t": None,
                               "aviso_texto": None, "elapsed": None})
                 actual["started_at"] = None
+            # (y en marcha no se toca: tras la medianoche, «las 22:00 de hoy» era una salida futura)
             guardada = actual.get("hora_salida")
-            if guardada and self.hora_a_iso(guardada):
-                patch["started_at"] = self.hora_a_iso(guardada)
-            elif not actual.get("started_at"):
-                patch["started_at"] = datetime.now(timezone.utc).isoformat()
+            if not actual.get("started_at"):
+                patch["started_at"] = self._salida_iso(guardada) or datetime.now(timezone.utc).isoformat()
             apuntar_historial("enlace", id=igpsport_id(new_url), url=new_url[:300])
             print(f"[admin] enlace nuevo: id={igpsport_id(new_url)}", flush=True)
             patch["igpsport_aviso"] = None
@@ -3745,7 +3867,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if not valor:
                 patch["hora_salida"] = None
             else:
-                iso = self.hora_a_iso(valor)
+                iso = self._salida_iso(valor)
                 if iso:
                     patch["hora_salida"] = valor
                     en_marcha = new_url or read_live().get("livetrack_url")

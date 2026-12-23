@@ -588,7 +588,7 @@ class MainActivity : Activity() {
             return
         }
         val quedan = if (otro) Seguimiento.pendientes(this) else 0
-        mostrar("¿Usar este servidor?", "Tu posición se mandará a:\n\n$host\n\nIdentificador: ${id.take(8)}…" +
+        mostrar("¿Usar este servidor?", "Tu posición se mandará a:\n\n$host\n\nMientras corres la ve cualquiera que entre en esa web. Qué se guarda y cómo borrarlo: $host/privacidad\n\nIdentificador: ${id.take(8)}…" +
                 (if (quedan > 0) "\n\nSe borran $quedan posiciones de la carrera anterior que aún no se habían mandado." else ""),
             Boton("Sí, usarlo") {
                 val e = prefs.edit().putString("url", u).putString("id", id).remove("bloqueado_hasta").remove("malos")

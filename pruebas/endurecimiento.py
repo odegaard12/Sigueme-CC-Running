@@ -53,8 +53,14 @@ with tempfile.TemporaryDirectory() as t:
         ok(True, 'lista ilegible: crear se niega (no la sobrescribe)')
     ok((t / 'invitados' / 'usuarios.dat').read_text(encoding='utf-8').startswith('{ esto'), 'el fichero ilegible sigue intacto')
 
-    # sin fichero de usuarios sí se puede crear el primero
     (t / 'invitados' / 'usuarios.dat').unlink()
+    try:
+        invitados.crear(raiz, 'luis', 30)
+        ok(False, 'falta la lista pero hay gente: crear debería negarse')
+    except ValueError:
+        ok((d / 'r1.ruta').exists(), 'falta la lista pero hay carpetas de gente: ni se crea otra encima ni se borran')
+    # sin nadie todavía sí se puede crear el primero
+    (d / 'r1.ruta').unlink(); d.rmdir()
     codigo = invitados.crear(raiz, 'luis', 30)
     ok(bool(codigo), 'sin lista todavía: se crea el primer invitado')
 

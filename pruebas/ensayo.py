@@ -3,6 +3,7 @@ local: preparar → EMPEZAR desde la app → carrera con un corte de cobertura (
 app manda la cola al volver) → meta detectada sola → Finalizar → FIT →
 archivar → índice y portada. Datos inventados."""
 import hashlib, json, math, os, pathlib, shutil, struct, subprocess, sys, time, urllib.request, urllib.error
+from zoneinfo import ZoneInfo
 from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -19,7 +20,7 @@ sal = os.urandom(16)
 env = dict(os.environ, ADMIN_USER='prueba', BIND_HOST='127.0.0.1', PYTHONIOENCODING='utf-8',
            ADMIN_HASH='scrypt:' + sal.hex() + ':' + hashlib.scrypt(b'clave', salt=sal, n=2**14, r=8, p=1, dklen=32).hex())
 PUERTO = puerto_libre()
-srv = subprocess.Popen([sys.executable, 'server.py', str(PUERTO)], cwd=W, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+srv = subprocess.Popen([sys.executable, 'server.py', str(PUERTO)], cwd=W, env=env, stdout=subprocess.DEVNULL, stderr=open(W / '.servidor.log', 'w'))      # a un fichero: una tubería llena paraba el servidor
 import atexit; atexit.register(srv.terminate)   # que un fallo a medias no deje el servidor vivo
 U = f'http://127.0.0.1:{PUERTO}'
 for _ in range(60):
@@ -57,13 +58,14 @@ gpx = ('<?xml version="1.0"?><gpx version="1.1"><trk><trkseg>' + ''.join(
 try:
     st, d, r = pedir('/api/login', {'usuario': 'prueba', 'password': 'clave'})
     galleta = r.headers['Set-Cookie'].split(';')[0]
-    ahora = datetime.now().astimezone()
+    # de madrugada, en una zona donde aún es la tarde de ayer: la salida (hace 95 min) tiene que ser del mismo día
+    ZONA = 'Europe/Madrid' if 2 <= datetime.now(ZoneInfo('Europe/Madrid')).hour < 23 else 'America/New_York'
+    Z = ZoneInfo(ZONA)
+    ahora = datetime.now(Z)
     salida = (ahora - timedelta(minutes=95)).replace(second=0, microsecond=0)
-    if salida.date() != ahora.date():
-        print('(son menos de las 01:35: el ensayo necesita que la salida sea hoy)'); sys.exit(0)
 
     # 1) preparar
-    st, d, _ = pedir('/api/live', {'action': 'guardar_carrera', 'carrera': {'nombre': 'Ensayo 2027', 'lugar': 'Mi pueblo',
+    st, d, _ = pedir('/api/live', {'action': 'guardar_carrera', 'carrera': {'nombre': 'Ensayo 2027', 'zona_horaria': ZONA, 'lugar': 'Mi pueblo',
         'fecha': ahora.strftime('%Y-%m-%d'), 'hora_salida': salida.strftime('%H:%M'), 'limite_h': 4, 'slug': '2027-ensayo',
         'corredor': {'nombre': 'Corredor', 'dorsal': '7', 'club': 'Club'}}})
     ok(st == 200, 'preparar: datos de la carrera')
@@ -83,7 +85,7 @@ try:
     ok(publico().get('lat') is None, 'sin EMPEZAR: la posición no se publica')
 
     # la distancia oficial cambiada en el panel reescala el perfil (antes, avisos de la app y km de la web en dos escalas)
-    base = {'nombre': 'Ensayo 2027', 'lugar': 'Mi pueblo', 'fecha': ahora.strftime('%Y-%m-%d'), 'hora_salida': salida.strftime('%H:%M'),
+    base = {'nombre': 'Ensayo 2027', 'zona_horaria': ZONA, 'lugar': 'Mi pueblo', 'fecha': ahora.strftime('%Y-%m-%d'), 'hora_salida': salida.strftime('%H:%M'),
             'limite_h': 4, 'slug': '2027-ensayo', 'corredor': {'nombre': 'Corredor', 'dorsal': '7', 'club': 'Club'}}
     for nueva in (21.5, 21.1):
         pedir('/api/live', {'action': 'guardar_carrera', 'carrera': dict(base, distancia_km=nueva)})
@@ -107,10 +109,14 @@ try:
         t = t_salida + (fin - t_salida) * (i / total)
         return {'timestamp': t.isoformat(), 'coords': {'latitude': pts[i][0], 'longitude': pts[i][1], 'speed': 3.5, 'accuracy': 6},
                 'battery': {'level': 0.8}, 'extras': {'origen': 'app'}}
+    reintentos = []
     def mandar(desde, hasta, paso=10, lote=1):
         idx = list(range(desde, hasta + 1, paso))
         for n in range(0, len(idx), lote):
-            st, d, _ = pedir('/api/gps', {'device_id': ID, 'location': [punto(i) for i in idx[n:n + lote]]}, panel=False)
+            for _ in range(5):                    # con 503 (no se pudo guardar) la app se queda los puntos y reintenta
+                st, d, _ = pedir('/api/gps', {'device_id': ID, 'location': [punto(i) for i in idx[n:n + lote]]}, panel=False)
+                if st != 503: break
+                reintentos.append(n); time.sleep(0.5)
             if st != 200: return st
         return 200
     km_i = lambda km: int(total * km / 21)
@@ -202,7 +208,7 @@ try:
     ok(pedir('/2027-ensayo/', panel=False)[0] == 200 and pedir('/carreras/', panel=False)[0] == 200, 'nombre con «\»: archivo e índice siguen funcionando')
 
     # 8b) sin hora oficial de salida, el crono cuenta desde que se pulsó EMPEZAR en la app, aunque la petición llegue tarde
-    pedir('/api/live', {'action': 'guardar_carrera', 'carrera': {'nombre': 'Sin hora 2027', 'fecha': datetime.now().strftime('%Y-%m-%d'), 'hora_salida': '', 'slug': '2027-sinhora'}})
+    pedir('/api/live', {'action': 'guardar_carrera', 'carrera': {'nombre': 'Sin hora 2027', 'zona_horaria': ZONA, 'fecha': datetime.now(Z).strftime('%Y-%m-%d'), 'hora_salida': '', 'slug': '2027-sinhora'}})
     pulsado = datetime.now(timezone.utc) - timedelta(minutes=25)
     pedir('/api/plan', {'device_id': ID, 'accion': 'empezar', 't': int(pulsado.timestamp() * 1000)}, panel=False)
     ini = datetime.fromisoformat(publico()['started_at'])
@@ -210,9 +216,9 @@ try:
     pedir('/api/live', {'action': 'reset'})
 
     # 9) carrera nueva preparada para hoy: la portada es ella, no el último resultado
-    luego = (datetime.now().astimezone() + timedelta(minutes=30))
-    if luego.date() == datetime.now().date():
-        pedir('/api/live', {'action': 'guardar_carrera', 'carrera': {'nombre': 'Otra 2027', 'fecha': luego.strftime('%Y-%m-%d'),
+    luego = (datetime.now(Z) + timedelta(minutes=30))
+    if luego.date() == datetime.now(Z).date():
+        pedir('/api/live', {'action': 'guardar_carrera', 'carrera': {'nombre': 'Otra 2027', 'zona_horaria': ZONA, 'fecha': luego.strftime('%Y-%m-%d'),
                                                                      'hora_salida': luego.strftime('%H:%M'), 'slug': '2027-otra'}})
         try:
             r = sin_red.open(U + '/'); ok(r.status == 200, 'carrera preparada para hoy: la portada es la nueva')
@@ -228,9 +234,9 @@ try:
         pedir('/api/live', {'action': 'reset'})
 
     # 10) meta dentro de un lote de la cola: el paso por meta y 400 m más
-    antes = (datetime.now().astimezone() - timedelta(minutes=80)).replace(second=0, microsecond=0)
-    if antes.date() == datetime.now().date():
-        pedir('/api/live', {'action': 'guardar_carrera', 'carrera': {'nombre': 'Otra 2027', 'fecha': antes.strftime('%Y-%m-%d'), 'hora_salida': antes.strftime('%H:%M')}})
+    antes = (datetime.now(Z) - timedelta(minutes=80)).replace(second=0, microsecond=0)
+    if antes.date() == datetime.now(Z).date():
+        pedir('/api/live', {'action': 'guardar_carrera', 'carrera': {'nombre': 'Otra 2027', 'zona_horaria': ZONA, 'fecha': antes.strftime('%Y-%m-%d'), 'hora_salida': antes.strftime('%H:%M')}})
         pedir('/api/live', {'action': 'empezar', 'hora_salida': antes.strftime('%H:%M')})
         t_s = datetime.fromisoformat(publico()['started_at']); fin2 = datetime.now(timezone.utc) - timedelta(minutes=2)
         idx = list(range(0, total + 1, 10)) + list(range(10, 50, 10))      # vuelta entera y 400 m más
@@ -261,7 +267,7 @@ try:
     ok(st == 429, f'11 claves falsas sin Origin: bloqueado ({st})')
 finally:
     srv.terminate()
-    err = srv.stderr.read().decode(errors='replace')
+    err = (W / '.servidor.log').read_text(errors='replace')
     if 'Traceback' in err:
         print(err[-3000:]); malos.append('traceback en el servidor')
 print('\nTODO BIEN' if not malos else f'\nFALLOS: {len(malos)}')

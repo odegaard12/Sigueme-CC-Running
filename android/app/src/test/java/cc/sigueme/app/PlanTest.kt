@@ -103,6 +103,16 @@ class PlanTest {
         assertEquals(true, p.salida != null)
     }
 
+    @Test fun separaSolo() {
+        val h = 3600_000L
+        val p = Plan("""{"carrera": {"fecha": "2027-05-16", "hora_salida": "09:00", "limite_h": 3}, "ruta": []}""")
+        assertEquals(p.salida!! + 5 * h, p.finMaximo(p.salida!! - h))            // EMPEZAR una hora antes: cuenta desde la salida
+        assertEquals(p.salida!! + 6 * h, p.finMaximo(p.salida!! + h))            // empezó tarde
+        assertEquals(p.salida!! - 95 * h, p.finMaximo(p.salida!! - 100 * h))     // una prueba días antes no espera a la carrera
+        assertEquals(14 * h, Plan("""{"ruta": []}""").finMaximo(0))              // sin límite puesto: 12 h
+        assertEquals(14 * h, Plan("""{"carrera": {"limite_h": null}, "ruta": []}""").finMaximo(0))
+    }
+
     @Test fun textos() {
         assertEquals("250m", Plan.kmTxt(0.26))
         assertEquals("2,3km", Plan.kmTxt(2.34))

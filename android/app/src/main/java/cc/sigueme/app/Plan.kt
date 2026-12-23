@@ -24,6 +24,7 @@ class Plan(json: String) {
     val avisos: List<Aviso>
     val subidas: List<Subida>
     private val restante: List<Pair<Double, Int>>
+    private val limiteH: Double
 
     init {
         val j = JSONObject(json)
@@ -40,6 +41,7 @@ class Plan(json: String) {
         val cum = DoubleArray(lat.size)
         for (i in 1 until lat.size) cum[i] = cum[i - 1] + kmEntre(lat[i - 1], lon[i - 1], lat[i], lon[i])
         val medido = if (cum.isEmpty()) 0.0 else cum.last()
+        limiteH = c.optDouble("limite_h", 12.0).takeIf { it > 0 } ?: 12.0      // NaN también cae aquí
         distancia = c.optDouble("distancia_km", medido).takeIf { !it.isNaN() } ?: medido
         val f = if (medido > 0) distancia / medido else 1.0
         km = DoubleArray(cum.size) { cum[it] * f }
@@ -65,6 +67,11 @@ class Plan(json: String) {
 
     /** ¿Es el plan de una carrera de otro día, ya corrida? La app decía «Ya puedes salir» con la del mes pasado. */
     fun yaPaso(ahora: Long): Boolean = salida != null && ahora > salida + 24 * 3600_000L
+
+    /** Cuándo se para solo aunque no se llegue a meta (retirada, se olvidó pulsar PARAR): el límite de la carrera y 2 h más,
+     *  desde la salida oficial o desde EMPEZAR, lo que sea más tarde. Es cuando la web deja también de contar. */
+    fun finMaximo(empezarT: Long): Long =
+        maxOf(empezarT, salida?.takeIf { it - empezarT < 12 * 3600_000L } ?: 0L) + ((limiteH + 2) * 3600_000L).toLong()
 
     /** Km de ruta del punto, siempre hacia delante (salida y meta suelen estar
      *  juntas: buscar en toda la ruta saltaría a la meta en la salida). null si

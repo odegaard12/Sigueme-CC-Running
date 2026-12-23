@@ -1,6 +1,6 @@
 // Service worker de la web en directo. Con la cobertura cortada (un túnel, el monte, el avión) la página se abre
 // igual: el esqueleto, la ruta, el perfil y las teselas del mapa que ya se vieron salen de la caché, y app.js pinta el
-// último estado guardado en el móvil. NUNCA se toca /live.json ni /api/: lo vivo siempre va a la red.
+// último estado guardado en el móvil. /live.json y lo privado de /api/ no se tocan nunca; de lo público de /api/ solo se guarda la última copia.
 const V = 'sigueme-v4';
 const DATOS = V + '-datos', TESELAS = V + '-teselas';
 const MAX_TESELAS = 700;          // unas decenas de MB como mucho
@@ -17,7 +17,7 @@ const guardar = (c, k, resp) => c.put(k, resp).catch(err => console.log('no se g
 const conTope = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('tiempo')), ms))]);
 const sinConsulta = u => new Request(u.origin + u.pathname);       // los .json llevan ?_=hora: una sola copia por fichero
 
-// las páginas (el directo /d/<id>, rutas…): red primero (5 s); si no, la última guardada. «/» sin red lleva al último directo visto
+// las páginas (el directo /d/<id>, rutas…): red primero (5 s si hay copia; sin ella, lo que tarde); si no, la última guardada. «/» sin red lleva al último directo visto
 async function pagina(r, u) {
   const c = await caches.open(DATOS), clave = new Request(u.origin + (u.pathname === '/index.html' ? '/' : u.pathname));
   const vuelta = async () => {
@@ -27,22 +27,26 @@ async function pagina(r, u) {
     if (l) return Response.redirect(u.origin + await l.text(), 302);
     return u.pathname === '/' ? c.match(u.origin + '/inicio') : null;
   };
-  try {
-    const resp = await conTope(fetch(r), 5000);
-    if (resp.type === 'opaqueredirect') return resp;
-    if (resp.status === 404 || resp.status === 410) { c.delete(clave); return resp; }      // borrada de verdad: fuera la copia
-    if (!resp.ok) return (await vuelta()) || resp;       // el túnel o la Pi caídos contestan rápido con un 5xx: mejor la última copia
-    if (resp.type === 'basic' && !resp.redirected) {
+  // se guarda aunque llegue tarde: con cobertura mala de verdad, a los 5 s se decía «Sin conexión» a quien nunca había entrado
+  const red = fetch(r).then(resp => {
+    if (resp.status === 404 || resp.status === 410) c.delete(clave);      // borrada de verdad: fuera la copia
+    if (resp.ok && resp.type === 'basic' && !resp.redirected) {
       guardar(c, clave, resp.clone());
       if (u.pathname.startsWith('/d/')) guardar(c, new Request('/__ultimo'), new Response(u.pathname));
     }
+    return resp;
+  });
+  red.catch(() => {});
+  try {
+    const resp = await (await vuelta() ? conTope(red, 5000) : red);
+    if (resp.status >= 500) return (await vuelta()) || resp;       // el túnel o la Pi caídos contestan rápido con un 5xx: mejor la última copia
     return resp;
   } catch (err) {
     return (await vuelta()) || new Response(SIN_RED, { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
   }
 }
 
-// el estado del directo (/api/directo?id=…, público): red primero (6 s); sin red, el último, marcado con X-Sin-Red para que la página avise
+// lo público que cambia (el directo, las carreras, las rutas): red primero (6 s si hay copia); sin red, el último, marcado con X-Sin-Red para que la página avise
 async function estado(r, u) {
   const c = await caches.open(DATOS), clave = new Request(u.origin + u.pathname + u.search);
   const copia = async () => {
@@ -51,11 +55,15 @@ async function estado(r, u) {
     const h = new Headers(g.headers); h.set('X-Sin-Red', g.headers.get('Date') || '1');
     return new Response(g.body, { status: 200, headers: h });
   };
+  const red = fetch(r).then(resp => {
+    if (resp.ok) guardar(c, clave, resp.clone());
+    else if (resp.status === 404 || resp.status === 410) c.delete(clave);
+    return resp;
+  });
+  red.catch(() => {});
   try {
-    const resp = await conTope(fetch(r), 6000);
-    if (resp.ok) { guardar(c, clave, resp.clone()); return resp; }
-    if (resp.status === 404 || resp.status === 410) { c.delete(clave); return resp; }
-    return (await copia()) || resp;
+    const resp = await (await c.match(clave) ? conTope(red, 6000) : red);
+    return resp.status >= 500 ? (await copia()) || resp : resp;
   } catch (err) {
     const g = await copia();
     if (g) return g;
@@ -108,7 +116,7 @@ self.addEventListener('fetch', e => {
     if (/^(server\.arcgisonline\.com|s3\.amazonaws\.com)$/.test(u.hostname)) e.respondWith(tesela(r));
     return;
   }
-  if (p === '/api/directo') { e.respondWith(estado(r, u)); return; }
+  if (['/api/directo', '/api/carreras', '/api/rutas-publicas', '/api/ruta-publica'].includes(p)) { e.respondWith(estado(r, u)); return; }
   if (p.startsWith('/api/') || p === '/live.json' || p.startsWith('/admin') || p === '/sw.js') return;
   if (r.mode === 'navigate') {
     if (!/\.(gpx|png|jpg|svg|json|geojson)$/.test(p)) e.respondWith(pagina(r, u));      // cualquier página de la web (no /api/ ni /admin, que salen antes)

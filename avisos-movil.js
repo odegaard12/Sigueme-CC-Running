@@ -19,6 +19,7 @@ window.avisosMovil = function (cont, ident) {
   const pintar = () => { btn.textContent = activo ? 'Avisos activados · desactivar' : 'Activar los avisos de subidas'; btn.classList.toggle('claro', activo); pb.hidden = !activo; };
   const dec = t => { msg.textContent = t; };
   pintar();
+  if (activo && window.avisosVivos) window.avisosVivos().then(si => { if (!si) { activo = false; pintar(); dec('Los avisos están quitados en este móvil. Pulsa para activarlos otra vez.'); } });
   if (!puede) {
     dec(ios && !instalada
       ? 'Para recibir avisos en el iPhone hay que instalar la web: en Safari toca Compartir → «Añadir a pantalla de inicio», ábrela desde su icono, vuelve a esta pantalla y pulsa el botón.'

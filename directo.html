@@ -7,13 +7,13 @@
 <meta name="theme-color" content="#0e1110">
 <title>{{TITULO}} · {{SITIO}}</title>
 <meta property="og:type" content="website">
-<meta property="og:title" content="{{TITULO}} · en directo">
-<meta property="og:description" content="Síguela en directo: el mapa con cada corredor y su tiempo.">
+<meta property="og:title" content="{{TITULO}} · {{ESTADO}}">
+<meta property="og:description" content="{{DESC}}">
 <meta property="og:url" content="">
 <meta property="og:image" content="/og.jpg">
 <link rel="icon" href="/favicon.png?v=4">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="stylesheet" href="/cartel.css?v=38">
+<link rel="stylesheet" href="/cartel.css?v=39">
 <link rel="stylesheet" href="/lib/maplibre-gl-4.7.1.css">
 </head>
 <body class="cartel ruta">
@@ -38,23 +38,25 @@
       <p>Apúntate y tu móvil saldrá en el mapa con los demás. No hace falta cuenta.</p>
       <label class="campo-dir" for="u-nombre">Tu nombre en el directo</label>
       <input class="entrada-dir" id="u-nombre" type="text" maxlength="30" autocomplete="nickname" placeholder="Tu nombre o apodo">
+      <p class="nota-dir">Tu nombre y, mientras corres, tu posición los ve cualquiera en esta web. Puedes borrarlo todo cuando quieras. Si tienes menos de 14 años, tiene que apuntarte tu madre, tu padre o tu tutor. <a href="/privacidad">Privacidad</a></p>
       <button class="boton" id="u-boton" type="button">Apuntarme</button>
       <p class="msg-dir" id="u-msg" role="status"></p>
     </div>
   </section>
   <section class="oscuro" id="sec-movil" hidden>
     <div class="tarjeta-dir">
-      <h2 class="titulo">Tu móvil</h2>
+      <h2 class="titulo" id="tit-movil">Tu móvil</h2>
       <div id="movil"></div>
       <div id="foto-mia"></div>
-      <button class="boton claro" id="retirarme" type="button">Retirarme de la carrera</button>
+      <div class="acciones"><button class="boton claro" id="retirarme" type="button">Retirarme de la carrera</button>
+      <button class="boton claro" id="borrarme" type="button">Borrar mis datos</button></div>
       <p class="msg-dir" id="r-msg" role="status"></p>
     </div>
   </section>
   <section class="oscuro">
     <div class="mapa" id="mapa" role="region" aria-label="Mapa de la carrera con cada corredor"></div>
   </section>
-  <section class="oscuro">
+  <section class="oscuro" id="sec-clas">
     <h2 class="titulo">Clasificación</h2>
     <div class="lista-filas" id="gente"></div>
     <div class="parciales" id="parciales" hidden>
@@ -62,14 +64,14 @@
       <div class="barras-km" id="barras-km" role="img"></div>
       <p class="nota-dir" id="parc-pie">Ritmo de cada kilómetro: cuanto más alta la barra, más lento. Toca otro corredor para ver el suyo.</p>
     </div>
-    <p class="vacio" id="aviso-posicion">Cada corredor sale en el mapa al llegar a la zona de salida y durante la carrera, con su móvil encendido.</p>
   </section>
+  <section class="oscuro"><p class="vacio" id="aviso-posicion">Cada corredor sale en el mapa al llegar a la zona de salida y durante la carrera, con su móvil encendido.</p></section>
 </main>
 <footer class="pie"><small>Mapa: imágenes de Esri. La posición de cada corredor solo se ve durante la carrera.</small></footer>
-<script src="/avisos-movil.js?v=2"></script>
+<script src="/avisos-movil.js?v=3"></script>
 <script src="/directo-movil.js?v=6"></script>
-<script src="/foto-corredor.js?v=1"></script>
-<script src="/directo.js?v=32"></script>
-<script src="/marca-usuario.js?v=15" defer></script>
+<script src="/foto-corredor.js?v=2"></script>
+<script src="/directo.js?v=33"></script>
+<script src="/marca-usuario.js?v=16" defer></script>
 </body>
 </html>

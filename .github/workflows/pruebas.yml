@@ -49,5 +49,7 @@ jobs:
         run: python pruebas/repaso.py
       - name: Endurecimiento del servidor
         run: python pruebas/endurecimiento.py
+      - name: Datos personales (qué se enseña, cuánto dura, cómo se borra)
+        run: python pruebas/privacidad.py
       - name: Carga (60 espectadores a la vez)
         run: python pruebas/carga.py 60

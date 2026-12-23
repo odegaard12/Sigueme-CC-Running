@@ -12,7 +12,7 @@ a{color:inherit}[hidden]{display:none!important}
 .cab .logo{justify-self:start;font-weight:800;font-size:.85rem;letter-spacing:.06em;text-transform:uppercase;text-decoration:none}
 .cab nav{display:flex;gap:26px;margin:0}.cab nav a{text-decoration:none;color:var(--suave);font-weight:700;font-size:.92rem;padding:8px 0}.cab nav a:hover{color:var(--texto)}
 .cab .der{display:flex;align-items:center;gap:12px;justify-self:end}
-.salir{color:var(--acento);font-weight:800;font-size:.9rem;background:none;border:1.5px solid var(--acento);border-radius:999px;cursor:pointer;font-family:inherit;padding:0 18px;min-height:40px}.salir:hover{background:var(--acento);color:var(--tinta)}
+.salir{color:var(--acento);font-weight:800;font-size:.9rem;background:none;border:1.5px solid var(--acento);border-radius:999px;cursor:pointer;font-family:inherit;padding:0 18px;min-height:44px}.salir:hover{background:var(--acento);color:var(--tinta)}
 .seg{color:var(--suave);font-weight:700;font-size:.92rem;text-decoration:none;padding:10px 0}.seg:hover,.seg.on{color:var(--texto)}
 .reserva{font:700 1.05rem/1.7 ui-monospace,Consolas,monospace;columns:2;white-space:pre-line;margin:10px 0}
 .chip{display:inline-flex;align-items:center;gap:7px;font-size:.78rem;font-weight:700;padding:6px 11px;border-radius:99px;background:var(--sup2);color:var(--suave)}
@@ -38,6 +38,7 @@ h2{font:400 1.25rem/1.1 var(--display);text-transform:uppercase;margin:0 0 12px}
 .listo{display:flex;align-items:center;gap:10px;color:var(--suave);font-weight:600}
 .listo i{flex:none;display:inline-flex;width:22px;height:22px;border-radius:50%;background:var(--acento);color:var(--tinta);align-items:center;justify-content:center;font-style:normal;font-weight:800;font-size:.8rem}
 .dos{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}.dos>.caja{margin-top:0}
+.acc-fila{display:flex;gap:18px}.acc-fila .enlace{min-height:44px;font-size:.88rem}
 .enlace{background:none;border:0;color:var(--suave);font:600 .92rem var(--cuerpo);cursor:pointer;padding:10px 0;text-decoration:underline;display:inline-block}
 label{display:block;font-size:.82rem;color:var(--suave);font-weight:600;margin:0 0 6px}
 input{width:100%;background:var(--fondo);border:1px solid var(--linea);border-radius:10px;color:var(--texto);font:inherit;padding:11px 12px;color-scheme:dark}
@@ -45,7 +46,7 @@ input{width:100%;background:var(--fondo);border:1px solid var(--linea);border-ra
 .fila{display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--linea)}.fila:first-child{border-top:0;padding-top:0}
 .caja h2+.fila{border-top:0;padding-top:0}.fila small{color:var(--suave)}.fila>div{flex:1;min-width:0}
 .km{font:400 1.2rem var(--display);color:var(--acento);min-width:70px}
-.quitar{background:none;border:0;color:var(--suave);font:600 .9rem var(--cuerpo);cursor:pointer;text-decoration:underline}
+.quitar{min-height:44px;background:none;border:0;color:var(--suave);font:600 .9rem var(--cuerpo);cursor:pointer;text-decoration:underline}
 .nuevo{display:grid;grid-template-columns:2fr 1fr auto;gap:10px;align-items:end;margin-top:12px;padding-top:14px;border-top:1px solid var(--linea)}
 .pie{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:20px}
 .mapa{background:var(--sup);border-radius:14px;padding:12px}.mapa svg{display:block;width:100%;height:auto;max-height:280px}
@@ -61,7 +62,7 @@ input{width:100%;background:var(--fondo);border:1px solid var(--linea);border-ra
 .campos3{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:14px}
 .marcas{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.marcas span{font-size:.85rem;font-weight:700;color:var(--suave);background:var(--sup2);padding:6px 10px;border-radius:8px}.marcas span.ok{color:var(--acento)}
 .botones{display:flex;gap:10px;flex-wrap:wrap}
-.volver-txt{background:none;border:0;color:var(--suave);font:700 .95rem var(--cuerpo);padding:4px 0;cursor:pointer}.volver-txt:hover{color:var(--texto)}
+.volver-txt{background:none;border:0;color:var(--suave);font:700 .95rem var(--cuerpo);padding:0 12px 0 0;min-height:44px;cursor:pointer}.volver-txt:hover{color:var(--texto)}
 .chip-dia{flex:none;font-size:.75rem;font-weight:800;padding:5px 10px;border-radius:99px;background:var(--acento);color:var(--tinta);text-transform:uppercase;letter-spacing:.04em}
 .marco-rutas{display:block;width:100%;height:600px;border:0;background:transparent}
 .codigo{font:400 1.8rem var(--display);letter-spacing:.06em;color:var(--acento)}
@@ -82,13 +83,14 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(-
   .marco{display:block;padding:16px 16px 100px}.lado{display:none}
   .dos,.campos,.campos3{grid-template-columns:1fr}.cifras{grid-template-columns:1fr 1fr}
   .falta{flex-wrap:wrap}.falta .btn{width:100%}
-  .fila{flex-wrap:wrap}.fila>div{flex:1 1 170px}.fila .btn.t{flex:1 1 auto}
+  .fila{flex-wrap:wrap}.fila>div{flex:1 1 170px}.fila .btn.t{flex:1 1 auto}#c-avit .fila>div{flex-basis:80px}#toast{bottom:92px}
   .cab #chip{display:none}
   .nuevo{grid-template-columns:1fr 1fr}.nuevo .btn{grid-column:1/-1}
   .tabs{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:10;background:#0b0e0d;border-top:1px solid var(--linea);padding:6px 8px calc(12px + env(safe-area-inset-bottom))}
   .tabs a{flex:1;text-align:center;color:var(--suave);text-decoration:none;font-size:.78rem;font-weight:700;padding:8px 2px}.tabs a svg{display:block;margin:0 auto 3px}.tabs a.on{color:var(--acento)}
   .pie{flex-direction:column-reverse;align-items:stretch}
 }
+@media (max-width:374px){.cab{gap:8px;padding:8px 12px}.cab .logo,.salir,.seg{white-space:nowrap;font-size:.8rem}.cab .der{gap:8px}.salir{padding:0 12px}}
 </style></head><body>
 <header class="cab">
   <a class="logo" href="/inicio">Sígueme CC</a>
@@ -157,6 +159,6 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(-
 <input type="file" id="gpx" accept=".gpx,application/gpx+xml" hidden>
 <div id="toast" role="status" hidden></div>
 <script src="/lib/qrcode-generator-1.4.4.js"></script>
-<script src="/marca-usuario.js?v=15" defer></script>
-<script src="/hoy.js?v=14"></script>
+<script src="/marca-usuario.js?v=16" defer></script>
+<script src="/hoy.js?v=15"></script>
 </body></html>

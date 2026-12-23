@@ -6,7 +6,9 @@ window.fotoCorredor = function (cont, ident, alCambiar) {
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt) e.textContent = txt; return e; };
   const entrada = el('input'); entrada.type = 'file'; entrada.accept = 'image/*'; entrada.hidden = true;
   const subir = el('button', 'boton claro', 'Mi foto: elegir o hacer una'); subir.type = 'button';
-  const quitar = el('button', 'boton claro', 'Quitar mi foto'); quitar.type = 'button';
+  const quitar = el('button', 'boton claro', 'Quitar mi foto'); quitar.type = 'button'; quitar.hidden = true;      // solo si hay una puesta
+  fetch('/api/invitado/situacion', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ident }) })
+    .then(r => r.ok ? r.json() : {}).then(d => { quitar.hidden = !d.foto; }).catch(() => { quitar.hidden = false; });
   const msg = el('p', 'nota-dir', 'Opcional. Sale en la página pública de esta carrera, junto a tu nombre. Puedes quitarla cuando quieras.');
   const di = t => { msg.textContent = t; };
   const mandar = async (cuerpo, quitando) => {
@@ -16,8 +18,9 @@ window.fotoCorredor = function (cont, ident, alCambiar) {
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || 'No se pudo guardar la foto.');
       di(quitando ? 'Foto quitada.' : 'Foto guardada: ya sale en la carrera.');
+      quitar.hidden = quitando;
       if (alCambiar) alCambiar();
-    } catch (e) { di(e.message || 'No se pudo guardar la foto.'); }
+    } catch (e) { di(e instanceof TypeError ? 'Sin conexión. Prueba otra vez.' : e.message); }
   };
   subir.addEventListener('click', () => entrada.click());
   quitar.addEventListener('click', () => mandar(new Blob([]), true));

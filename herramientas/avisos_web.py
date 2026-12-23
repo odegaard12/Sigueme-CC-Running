@@ -39,17 +39,25 @@ LOCK = threading.Lock()      # los ficheros de suscripciones se cambian de uno e
 def _leer(root, nombre, defecto):
     try:
         with open(os.path.join(root, nombre), encoding="utf-8") as f:
-            return json.load(f)
+            d = json.load(f)
     except (OSError, ValueError):
         return defecto
+    return d if defecto is None or isinstance(d, type(defecto)) else defecto      # un «null» en el fichero tumbaba las altas
 
 
 def _escribir(root, nombre, datos):
     fd, tmp = tempfile.mkstemp(dir=root, prefix="." + nombre + ".", suffix=".tmp")
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        json.dump(datos, f)
-    os.chmod(tmp, 0o600)
-    os.replace(tmp, os.path.join(root, nombre))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(datos, f)
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, os.path.join(root, nombre))
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
 
 
 def valida(sub):

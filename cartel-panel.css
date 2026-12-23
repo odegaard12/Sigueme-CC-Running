@@ -37,6 +37,9 @@ a { color: var(--acento); }
 .pestanas-sitio a { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 6px; border-radius: 10px;
   color: var(--suave); font-weight: 700; font-size: clamp(0.8rem, 3.4vw, 0.92rem); white-space: nowrap; text-decoration: none; }
 .pestanas-sitio a:hover { color: var(--texto); }
+@media (max-width: 374px) { .pestanas-sitio { gap: 0; } .pestanas-sitio a { padding: 0 4px; font-size: 0.75rem; } .en-directo { gap: 5px !important; } }
+.barra-cartel a { white-space: nowrap; }
+@media (max-width: 374px) { .barra-cartel nav { gap: 10px; } .barra-cartel nav a:last-child { padding: 0 12px; } }
 /* ¿Qué móvil llevas?: solo lo del tuyo */
 .movil-botones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
 .movil-botones .btn[aria-pressed="true"] { background: #d9f24a; color: #0e1110; }
@@ -103,7 +106,7 @@ input[type="file"]::file-selector-button { margin-right: 12px; padding: 8px 14px
 
 /* ---------- chips de marcas (como en la web pública) ---------- */
 .chips-marcas { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 6px; }
-.chips-marcas a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 999px; background: var(--sup2); color: var(--texto); font-weight: 700; font-size: 0.9rem; text-decoration: none; }
+.chips-marcas a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 999px; background: var(--sup2); color: var(--texto); font-weight: 700; font-size: 0.9rem; text-decoration: none; }
 
 /* ---------- guía de primera vez y botón de ayuda ---------- */
 .btn-guia { margin-left: auto; min-height: 44px; padding: 8px 16px; border: 0; border-radius: var(--r1); background: var(--sup2); color: var(--acento); font: inherit; font-weight: 800; cursor: pointer; }

@@ -36,3 +36,5 @@ AGENTS.md
 .accesos.json
 invitados/
 directos/
+# quién responde y su contacto (página /privacidad): de cada instalación
+privacidad.json

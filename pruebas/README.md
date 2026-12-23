@@ -10,6 +10,7 @@ ejemplo del repo y un GPX inventado. No tocan nada fuera de esa carpeta.
 | `servidor.py` | Panel (sesión, CSRF, bloqueo por intentos), subir GPX/FIT, datos de la carrera, avituallamientos, plan para la app. |
 | `invitados.py` | Invitados: crear con caducidad, entrar, subir una ruta, avituallamientos, GPX para el reloj, aislamiento entre invitados y con el panel, ficheros no públicos, límites. |
 | `ensayo.py` | Una carrera entera: preparar, EMPEZAR desde la app, corte de cobertura, meta sola, Finalizar, FIT, archivar. |
+| `privacidad.py` | Qué posición se enseña y cuál no, cuánto se guarda, borrar los datos y la cuenta, y que con la tarjeta llena el móvil no pierda puntos. |
 | `carga.py [N]` | N espectadores pidiendo el directo cada segundo mientras llegan posiciones. |
 | `rendimiento.py` | La web en un móvil lento (4G floja, CPU ×4): tiempos y errores de consola. Necesita Playwright. |
 | `panel_movil.py` | El panel desde un Android y un iPhone: conectar ese mismo móvil, «Mis rutas» sin huecos y los títulos. Necesita Playwright. |

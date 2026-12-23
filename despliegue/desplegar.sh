@@ -1,6 +1,6 @@
 #!/bin/bash
 # Copia lo que haya en ~/nuevo_sigueme a la web de LAS DOS Pis y reinicia el
-# servicio si cambió server.py. Las dos a la vez: con la IP flotante en la otra,
+# servicio si cambió server.py o algo de herramientas/. Las dos a la vez: con la IP flotante en la otra,
 # su réplica machacaría lo nuevo con lo viejo.
 set -e
 WEB=/home/USUARIO/sigueme
@@ -16,7 +16,11 @@ reiniciar=no
 for f in "${ficheros[@]}"; do
   [ "$(basename "$f")" = server.py ] && ! cmp -s "$f" "$WEB/server.py" && reiniciar=si
 done
-[ "$reiniciar" = si ] && python3 -m py_compile "$NUEVO/server.py"   # no desplegar algo que no arranca
+# herramientas/*.py se importan una sola vez: sin reiniciar seguía corriendo lo viejo
+if [ -d "$NUEVO/herramientas" ]; then
+  for f in "$NUEVO"/herramientas/*.py; do [ -e "$f" ] && ! cmp -s "$f" "$WEB/herramientas/$(basename "$f")" && reiniciar=si; done
+fi
+[ "$reiniciar" = si ] && [ -f "$NUEVO/server.py" ] && python3 -m py_compile "$NUEVO/server.py"   # no desplegar algo que no arranca
 # PRIMERO en la Pi que tiene la IP flotante: su réplica va hacia la otra, y si
 # se copiaba antes a la otra, la réplica podía devolverle lo viejo entre medias
 aqui() { [ ${#ficheros[@]} -eq 0 ] || cp "${ficheros[@]}" "$WEB/"; [ ${#carpetas[@]} -eq 0 ] || cp -r "${carpetas[@]}" "$WEB/"; }

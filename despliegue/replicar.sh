@@ -30,9 +30,9 @@ else
     exit 1
 fi
 
-# copiar server.py no basta: la otra Pi sigue con el código viejo en memoria
-if grep -q ' server\.py$' <<< "$cambios"; then
+# copiar el código no basta: la otra Pi sigue con el código viejo en memoria
+if grep -qE ' (server|herramientas/[^/]+)\.py$' <<< "$cambios"; then
     $SSH "$DESTINO" 'sudo -n systemctl restart sigueme' 2>>"$LOG" \
-        && log "OK: server.py cambió, servicio de la otra Pi reiniciado" \
+        && log "OK: el código cambió, servicio de la otra Pi reiniciado" \
         || log "ERROR: no se pudo reiniciar el servicio de la otra Pi"
 fi

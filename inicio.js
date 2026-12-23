@@ -6,7 +6,7 @@ const km = v => String(Math.round(v * 10) / 10).replace('.', ',');
 const miles = v => String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const fecha = iso => { const [a, m, d] = String(iso || '').split('-'); return a && m && d ? Number(d) + ' ' + MESES[Number(m) - 1] + ' ' + a : ''; };
-const tiempo = s => { if (!s) return ''; const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h + 'h ' + String(m).padStart(2, '0') + 'm'; };
+const tiempo = s => { if (!s) return ''; const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return (h ? h + 'h ' + String(m).padStart(2, '0') : m) + 'm'; };
 const ns = 'http://www.w3.org/2000/svg';
 
 function traza(puntos) {
@@ -48,7 +48,7 @@ function conGpx(f, href) {
 
 const cuenta = (n, uno, varios) => n + ' ' + (n === 1 ? uno : varios);
 
-async function json(url) { try { const r = await fetch(url); return r.ok ? await r.json() : null; } catch (e) { return null; } }
+async function json(url) { try { const r = await fetch(url); const d = r.ok ? await r.json() : null; if (d) d.sinRed = r.headers.get('X-Sin-Red'); return d; } catch (e) { return null; } }
 
 // (el enlace de acceso de la cabecera lo pone marca-usuario.js)
 
@@ -117,19 +117,25 @@ async function json(url) { try { const r = await fetch(url); return r.ok ? await
   // arriba, en pequeño: el estado y cuándo/dónde; abajo, junto al mapa, qué puede hacer quien entra
   pill.textContent = [estado].concat(partes).filter(Boolean).join(' · '); pill.hidden = !pill.textContent;
   titulo.textContent = nombre;
-  const vivoYa = datos.en_marcha || (heroDir && heroDir === enVivoDir);
+  const copia = datos.sinRed && new Date(datos.sinRed);      // lo pone sw.js: es la última copia guardada, de cuando hubo red
+  if (copia) {
+    pill.classList.remove('vivo'); if (texto) texto = 'Ver la carrera ▶';
+    pill.textContent = 'Sin conexión · guardado ' + (isNaN(copia) || copia < 86400000 ? 'antes' : 'el ' + copia.toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }));
+    addEventListener('online', () => location.reload(), { once: true });
+  }
+  const vivoYa = !copia && (datos.en_marcha || (heroDir && heroDir === enVivoDir));
   $('hero-accion-tit').textContent = vivoYa ? 'Está corriendo ahora' : ultima ? 'Resultado' : estado ? 'Síguelo en directo' : 'Sígueme CC';
   linea.textContent = vivoYa ? 'Mira dónde va, su km y a qué hora llega.'
-    : ultima ? 'Terminada en ' + (tiempo(ultima.tiempo_s) || '—') + '. Mírala entera en un minuto, con el mapa y el perfil.'
+    : ultima ? (tiempo(ultima.tiempo_s) ? 'Terminada en ' + tiempo(ultima.tiempo_s) + '. Mírala entera en un minuto, con el mapa y el perfil.' : 'Terminada. Mira el recorrido, con el mapa y el perfil.')
     : estado ? 'El día de la carrera verás aquí su posición, su km y a qué hora llega.' : 'Todavía no hay carreras.';
   // cuenta atrás hasta la salida (hora de la web: la del que mira; vale para saber cuánto falta, no al segundo)
   const salida = datos && !datos.en_marcha && datos.proxima && datos.proxima.fecha && datos.proxima.hora_salida
     ? new Date(datos.proxima.salida_ts ? datos.proxima.salida_ts * 1000 : datos.proxima.fecha + 'T' + datos.proxima.hora_salida + ':00') : null;
   if (salida && !isNaN(salida) && !heroDir && !ultima) {
-    const cuenta = $('hero-cuenta');
+    const cuenta = $('hero-cuenta'); let recargada = Date.now() >= +salida;
     const pinta = () => {
       const m = Math.floor((salida - Date.now()) / 60000);
-      if (m <= 0) { cuenta.hidden = true; return; }
+      if (m <= 0) { cuenta.hidden = true; if (Date.now() >= +salida && !recargada) { recargada = true; setTimeout(() => location.reload(), 70000); } return; }      // ya sale: a los 70 s (lo que dura la copia) la portada pasa a «En directo»
       const d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60), mi = m % 60;
       cuenta.textContent = 'Faltan ' + (d ? d + (d === 1 ? ' día' : ' días') + (h ? ' y ' + h + ' h' : '')
         : h ? h + ' h' + (mi ? ' ' + mi + ' min' : '') : mi + ' min');
@@ -158,21 +164,21 @@ async function json(url) { try { const r = await fetch(url); return r.ok ? await
   const dirs = dirsTodas.filter(c => c !== heroDir && c.estado !== 'terminada');      // las terminadas ya están en «Carreras»
   if (dirs.length) {
     $('directos-sec').hidden = false;
+    const vivas = copia ? 0 : dirs.filter(c => c.estado === 'en_directo').length, tit = $('directos-sec').querySelector('.sec-tit');
+    if (tit) tit.textContent = copia ? 'Carreras' : vivas === dirs.length ? 'En directo ahora' : vivas ? 'En directo y próximas' : dirs.length === 1 ? 'Próxima carrera' : 'Próximas carreras';
     dirs.slice(0, 6).forEach((c, i) => {
       const mejor = c.corredores.filter(x => x.tiempo_s).sort((a, b) => a.tiempo_s - b.tiempo_s)[0];
-      const f = fila('/d/' + c.id, c.nombre, [c.estado === 'en_directo' ? '' : ESTADO[c.estado], fecha(c.fecha) + ' · ' + c.hora_salida, c.corredores.map(x => x.nombre + (x.tiempo_s ? ' ' + tiempo(x.tiempo_s) : '')).filter(Boolean).join(', ')].filter(Boolean).join(' · '),
+      const f = fila('/d/' + c.id, c.nombre, [copia || c.estado === 'en_directo' ? '' : ESTADO[c.estado], fecha(c.fecha) + ' · ' + c.hora_salida, c.corredores.map(x => x.nombre + (x.tiempo_s ? ' ' + tiempo(x.tiempo_s) : '')).filter(Boolean).join(', ')].filter(Boolean).join(' · '),
         c.traza, [c.distancia_km ? km(c.distancia_km) : '–', 'KM'], mejor ? [tiempo(mejor.tiempo_s), 'MEJOR'] : [String(c.corredores.length), c.corredores.length === 1 ? 'CORREDOR' : 'CORREDORES'], i);
-      if (c.estado === 'en_directo') {           // la misma pastilla «● En directo» que en la página de la carrera
+      if (c.estado === 'en_directo' && !copia) {           // la misma pastilla «● En directo» que en la página de la carrera
         const pl = document.createElement('span'); pl.className = 'pill-hero vivo'; pl.textContent = 'En directo';
         const n = f.querySelector('.nombre'); n.prepend(pl, document.createElement('br'));
       }
       $('directos').append(c.estado === 'terminada' ? conGpx(f, '/d/' + c.id + '/ruta.gpx') : f);
     });
     // con una carrera en directo, esa sección sube justo debajo del título para que se vea lo primero
-    if (dirs.some(c => c.estado === 'en_directo')) {
-      const sec = $('directos-sec'), t = sec.querySelector('.sec-tit');
-      if (t) t.textContent = 'En directo ahora';
-      const car = $('carreras-sec'); if (car) car.parentNode.insertBefore(sec, car);
+    if (vivas) {
+      const sec = $('directos-sec'), car = $('carreras-sec'); if (car) car.parentNode.insertBefore(sec, car);
     }
   }
   if (rutas.length) {

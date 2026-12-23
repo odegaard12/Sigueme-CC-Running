@@ -31,6 +31,7 @@ function alerta(g) {
   if (acabada() || (g.situacion !== 'corriendo' && g.situacion !== 'en_la_salida')) return '';
   const a = [];
   if (g.visto && ahora() / 1000 - g.visto > 180) a.push('sin señal desde las ' + hora(g.visto * 1000));
+  if (g.lejos) a.push('lejos del recorrido: su sitio no se enseña');
   if (g.bateria != null && g.bateria < 20) a.push('batería baja (' + g.bateria + '\u00a0%)');
   return a.join(' · ');
 }
@@ -64,7 +65,7 @@ function pintar(d) {
   // la lista se rehace en cada refresco: quien va con teclado no puede perder el sitio cada 10 s
   const conFoco = document.activeElement && document.activeElement.dataset.cid ? [document.activeElement.parentElement.id, document.activeElement.dataset.cid] : null;
   const pu = puestos(d);
-  if (d.estado === 'terminada' && !$('sec-movil').hidden) $('sec-movil').hidden = true;      // ya no hay móvil que configurar ni de qué retirarse
+  if (d.estado === 'terminada') { $('movil').hidden = $('retirarme').hidden = true; $('tit-movil').textContent = 'Tus datos'; }      // ya no hay móvil que configurar ni de qué retirarse; borrar lo suyo, sí
   if (d.estado === 'terminada') $('sec-unirse').hidden = true;      // una carrera terminada ya no admite a nadie
   // terminada: ya no hay directo que compartir ni salidas/llegadas que avisar
   $('compartir').textContent = d.estado === 'terminada' ? 'Compartir la carrera' : 'Compartir el directo';
@@ -72,13 +73,14 @@ function pintar(d) {
   const e = $('estado'); e.textContent = ESTADO[d.estado] || ''; e.hidden = false; e.classList.toggle('vivo', d.estado === 'en_directo');
   $('linea').textContent = [fecha(d.fecha) + ' · salida ' + d.hora_salida, d.distancia_km ? km(d.distancia_km) + '\u00a0km' : '',
     d.desnivel_m ? '+' + miles(d.desnivel_m) + '\u00a0m' : ''].filter(Boolean).join(' · ');
+  $('sec-clas').hidden = d.estado === 'proxima';      // antes de salir no hay clasificación: quién corre ya sale arriba
   const lista = $('gente'); lista.textContent = '';
   d.corredores.forEach((g, i) => {
     const f = document.createElement('div'); f.className = 'fila simple'; f.dataset.cid = g.cid;
-    const n = document.createElement('div'); n.className = 'nombre'; n.textContent = (pu[g.cid] ? pu[g.cid] + 'º · ' : '') + g.nombre;
+    const n = document.createElement('div'); n.className = 'nombre'; const q = document.createElement('span'); q.textContent = (pu[g.cid] ? pu[g.cid] + 'º · ' : '') + g.nombre; n.append(q);
     f.style.setProperty('--c', color(g));
     const s = document.createElement('small'); s.textContent = [etiqueta(g), g.situacion === 'retirado' ? '' : ritmo(g), distanciaAlPrimero(g, d, pu), prevista(g), alerta(g)].filter(Boolean).join(' · '); if (alerta(g)) s.classList.add('alerta'); n.append(s);
-    const c1 = document.createElement('div'); c1.className = 'cifra'; const b1 = document.createElement('b'); b1.textContent = km(g.km); const u1 = document.createElement('span'); u1.textContent = 'KM'; c1.append(b1, u1);
+    const c1 = document.createElement('div'); c1.className = 'cifra'; const b1 = document.createElement('b'); b1.textContent = (g.km || 0).toFixed(1).replace('.', ','); const u1 = document.createElement('span'); u1.textContent = 'KM'; c1.append(b1, u1);
     const c2 = document.createElement('div'); c2.className = 'cifra'; const b2 = document.createElement('b'); b2.textContent = g.tiempo_s != null ? tiempo(g.tiempo_s) : '–'; const u2 = document.createElement('span'); u2.textContent = g.situacion === 'en_meta' || acabada() ? 'TIEMPO' : 'EN CARRERA'; c2.append(b2, u2);
     f.append(n, c1, c2); lista.append(f);
     f.tabIndex = 0; f.setAttribute('role', 'button'); f.setAttribute('aria-pressed', String(elegido === g.cid));
@@ -315,7 +317,8 @@ function enseñarMovil(ident) {
   const pintaRet = () => { $('retirarme').textContent = retirado ? 'Volver a la carrera' : 'Retirarme de la carrera'; };
   // si ya se había retirado (al recargar la página salía «Retirarme» otra vez)
   fetch('/api/invitado/situacion', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ident }) })
-    .then(r => r.ok ? r.json() : null).then(d => { if (d && d.retirado) { retirado = true; pintaRet(); $('r-msg').textContent = 'Te retiraste de esta carrera. Si fue sin querer, pulsa «Volver a la carrera».'; } }).catch(() => {});
+    .then(r => { if (r.status === 403) { olvidar(); $('sec-movil').hidden = true; if (token) alta(); return null; } return r.ok ? r.json() : null; })      // la carrera se rehízo o se borraron sus datos
+    .then(d => { if (d && d.retirado && !acabada()) { retirado = true; pintaRet(); $('r-msg').textContent = 'Te retiraste de esta carrera. Si fue sin querer, pulsa «Volver a la carrera».'; } }).catch(() => {});
   $('retirarme').onclick = async () => {
     if (!retirado && !confirm('¿Retirarte de esta carrera? Dejarás de salir en el mapa y tu móvil ya no contará. Podrás volver mientras la carrera no termine.')) return;
     $('retirarme').disabled = true;
@@ -327,10 +330,23 @@ function enseñarMovil(ident) {
       pintaRet();
       $('r-msg').textContent = retirado ? 'Te has retirado. Si fue sin querer, pulsa «Volver a la carrera».' : 'Vuelves a estar en la carrera.';
       cargar();
-    } catch (e) { $('r-msg').textContent = e.message; }
+    } catch (e) { $('r-msg').textContent = falloDe(e); }
     $('retirarme').disabled = false;
   };
+  $('borrarme').onclick = async () => {
+    if (!confirm('¿Borrar tus datos de esta carrera? Se borran tu nombre, tu tiempo, tus posiciones y tu foto. No se puede deshacer.')) return;
+    $('borrarme').disabled = true;
+    try {
+      const r = await fetch('/api/invitado/borrarme', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ident }) });
+      if (!r.ok) throw new Error('No se pudo. Prueba otra vez.');
+      olvidar(); $('movil').textContent = $('foto-mia').textContent = ''; $('retirarme').hidden = $('borrarme').hidden = true;
+      $('r-msg').textContent = 'Tus datos de esta carrera se han borrado.'; cargar();
+    } catch (e) { $('r-msg').textContent = falloDe(e); }
+    $('borrarme').disabled = false;
+  };
 }
+const falloDe = e => e instanceof TypeError ? 'Sin conexión. Prueba otra vez.' : e.message;      // «Failed to fetch» no le dice nada a nadie
+function olvidar() { try { [clave, clave + '.cuenta', clave + '.anonimo'].forEach(k => localStorage.removeItem(k)); } catch (e) { /* da igual */ } }
 
 // quien creó la carrera (con la sesión iniciada) también invita desde aquí
 fetch('/api/invitado/yo', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : {}).then(y => {
@@ -340,8 +356,7 @@ fetch('/api/invitado/yo', { credentials: 'same-origin' }).then(r => r.ok ? r.jso
   const c = d && (d.directos || []).find(x => x.id === ID && x.invitacion); if (!c) return;
   const b = document.createElement('button'); b.type = 'button'; b.className = 'boton'; b.textContent = 'Invitar a quien corra contigo';
   b.addEventListener('click', async () => {
-    const url = location.origin + '/d/' + ID + '#unirse=' + c.invitacion;
-    try { if (navigator.share) await navigator.share({ title: document.title + ' · apúntate', url }); else { await navigator.clipboard.writeText(url); b.textContent = 'Invitación copiada'; } } catch (e) { /* cancelado */ }
+    window.compartirEnlace(document.title + ' · apúntate', location.origin + '/d/' + ID + '#unirse=' + c.invitacion, b, 'Invitación copiada');
   });
   $('compartir').after(b);
   const p = document.createElement('p'); p.className = 'autor'; p.textContent = '«Compartir»: para que te sigan. «Invitar»: para que corra contigo y salga en el mapa.';
@@ -362,7 +377,8 @@ fetch('/api/invitado/yo', { credentials: 'same-origin' }).then(r => r.ok ? r.jso
   const di = t => { nota.hidden = false; nota.textContent = t; };
   const b64 = s => Uint8Array.from(atob((s + '='.repeat((4 - s.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
   const post = (u, d) => fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) });
-  pinta(); $('compartir').after(b); $('compartir').parentNode.after(nota);
+  pinta(); if (activo && window.avisosVivos) window.avisosVivos().then(si => { if (!si) { activo = false; pinta(); } });
+  $('compartir').after(b); $('compartir').parentNode.after(nota);
   b.addEventListener('click', async () => {
     if (!puede || (ios && !instalada)) return di(ios ? 'En el iPhone los avisos llegan con la web instalada: Compartir → «Añadir a pantalla de inicio», ábrela desde su icono y vuelve a pulsar aquí.' : 'Este navegador no puede recibir avisos.');
     const permiso = !activo && Notification.permission === 'default' ? Notification.requestPermission() : null;   // en el mismo toque (Safari)
@@ -391,8 +407,7 @@ fetch('/api/invitado/yo', { credentials: 'same-origin' }).then(r => r.ok ? r.jso
 { const pie = document.querySelector('.pie small'); if (pie) { const g = document.createElement('a'); g.href = '/d/' + ID + '/ruta.gpx'; g.setAttribute('download', ''); g.textContent = 'Bajar el GPX de la ruta'; pie.append(' · ', g); } }   // abajo: a quien sigue no le hace falta arriba
 
 $('compartir').addEventListener('click', async () => {
-  const url = location.origin + '/d/' + ID;
-  try { if (navigator.share) await navigator.share({ title: document.title, url }); else { await navigator.clipboard.writeText(url); $('compartir').textContent = 'Enlace copiado'; } } catch (e) { /* cancelado */ }
+  window.compartirEnlace(document.title, location.origin + '/d/' + ID, $('compartir'));
 });
 
 if (guardado()) {
@@ -401,11 +416,14 @@ if (guardado()) {
   if (anonimo) enseñarMovil(guardado());
   else fetch('/api/invitado/yo', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(y => {
     if (!y) return;                                     // el servidor no contestó bien: no se borra nada
-    if (y.sesion) enseñarMovil(guardado());
-    else { try { localStorage.removeItem(clave); localStorage.removeItem(clave + '.cuenta'); } catch (e) { /* da igual */ } }
+    let de = ''; try { de = localStorage.getItem(clave + '.cuenta') || ''; } catch (e) { /* da igual */ }
+    if (y.sesion && (!de || de === '1' || de === (y.dueno ? 'dueno' : y.usuario))) enseñarMovil(guardado());      // (sin nombre: apuntado antes de la 2.7)
+    else { olvidar(); if (token) alta(); }                 // sin sesión, o entró otra cuenta en este navegador
   }).catch(() => {});
 }
-else if (token) {
+else if (token) alta();
+
+function alta() {
   $('sec-unirse').hidden = false;
   $('u-boton').addEventListener('click', async () => {
     const nombre = $('u-nombre').value.trim();
@@ -418,10 +436,10 @@ else if (token) {
       if (!r.ok) throw new Error(d.error || 'No se pudo apuntar. Prueba otra vez.');
       // las dos marcas a la vez: si la segunda dependía de otra petición y fallaba, en la siguiente visita se perdía su identificador
       try { localStorage.setItem(clave, d.ident); localStorage.setItem(clave + '.anonimo', '1'); } catch (e) { /* sin almacenamiento: se enseña igual */ }
-      fetch('/api/invitado/yo', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : {}).then(y => { if (y.sesion) { try { localStorage.removeItem(clave + '.anonimo'); } catch (e) { /* da igual */ } } }).catch(() => {});
+      fetch('/api/invitado/yo', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : {}).then(y => { if (y.sesion) { try { localStorage.setItem(clave + '.cuenta', y.dueno ? 'dueno' : y.usuario); localStorage.removeItem(clave + '.anonimo'); } catch (e) { /* da igual */ } } }).catch(() => {});
       history.replaceState(null, '', location.pathname);
       $('sec-unirse').hidden = true; enseñarMovil(d.ident);
-    } catch (err) { $('u-msg').textContent = err.message; b.disabled = false; }
+    } catch (err) { $('u-msg').textContent = falloDe(err); b.disabled = false; }
   });
 }
 cargar();

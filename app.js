@@ -9,8 +9,9 @@ let aidStations = [];
 // números en formato español: 102,1 km, 11,8 km/h
 const num = (v, dec = 1) => (v == null || v === '' || isNaN(v)) ? '—'
   : Number(v).toLocaleString('es-ES', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+const miles = v => String(Math.round(Number(v))).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 const numKm = v => (v == null || v === '' || isNaN(v)) ? '—'
-  : Number(v).toLocaleString('es-ES', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  : Number(v).toLocaleString('es-ES', { minimumFractionDigits: 0, maximumFractionDigits: 1 });
 const entero = v => (v == null || v === '' || isNaN(v)) ? '—' : String(Math.round(v));
 
 // Datos pedidos desde el <head> (index.html) para no esperar a la librería
@@ -31,7 +32,7 @@ function ritmoSondeo(ms) {
 }
 
 let CARRERA = {
-  nombre: '', lugar: '', fecha: '', modalidad: '', hora_salida: '08:30', limite_h: 12,
+  nombre: '', lugar: '', fecha: '', modalidad: '', hora_salida: '08:30', limite_h: null,
   zona_horaria: 'Europe/Madrid', km_minimos_meta: null, corredor: { nombre: '', dorsal: '' }, bici: null,
 };
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -44,7 +45,7 @@ function diaCarrera() {
 function pintarCarrera() {
   const c = CARRERA, corredor = c.corredor || {};
   const sl = document.getElementById('stat-limite');
-  if (sl && /^\d+ h$/.test(sl.textContent)) sl.textContent = c.limite_h + ' h';
+  if (sl && (!sl.textContent || /^[\d.,]+ h$/.test(sl.textContent))) { sl.textContent = c.limite_h ? String(c.limite_h).replace('.', ',') + ' h' : ''; sl.parentElement.hidden = !c.limite_h; }
   // el nombre de la carrera como titular y el del sitio (del dominio) en la barra
   const tcd = document.getElementById('titulo-cd');
   if (tcd && c.nombre) tcd.textContent = c.nombre;
@@ -67,8 +68,8 @@ function pintarCarrera() {
     const fecha = c.fecha ? new Date(c.fecha + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) : '';
     const casillas = [['Carrera', c.nombre], ['Modalidad', c.modalidad],
       ['Distancia', c.distancia_km ? num(c.distancia_km, c.distancia_km % 1 ? 1 : 0) + ' km' : ''],
-      ['Desnivel', c.desnivel_m ? '+' + Math.round(c.desnivel_m).toLocaleString('es-ES') + ' m' : ''],
-      ['Salida', [fecha, c.hora_salida].filter(Boolean).join(' · ')], ['Límite', c.limite_h ? c.limite_h + ' h' : '']];
+      ['Desnivel', c.desnivel_m ? '+' + miles(c.desnivel_m) + ' m' : ''],
+      ['Salida', [fecha, c.hora_salida].filter(Boolean).join(' · ')], ['Límite', c.limite_h ? String(c.limite_h).replace('.', ',') + ' h' : '']];
     datos.textContent = '';
     casillas.filter(([, v]) => v).forEach(([k, v]) => {
       const fila = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd');
@@ -265,13 +266,13 @@ const botonCompartir = document.getElementById('compartir');
 if (botonCompartir) {
   botonCompartir.addEventListener('click', async () => {
     const datos = { title: document.title, text: ARCHIVADA ? 'Mira mi carrera' : 'Sígueme en directo', url: location.href.split('#')[0] };
+    if (navigator.share) { try { await navigator.share(datos); return; } catch (e) { if (e.name === 'AbortError') return; } }
     try {
-      if (navigator.share) { await navigator.share(datos); return; }
       await navigator.clipboard.writeText(datos.url);
       botonCompartir.classList.add('hecho');
       botonCompartir.title = 'Enlace copiado';
       setTimeout(() => { botonCompartir.classList.remove('hecho'); botonCompartir.title = 'Compartir el enlace'; }, 1800);
-    } catch (e) { /* cancelado por el usuario */ }
+    } catch (e) { prompt('Copia este enlace:', datos.url); }
   });
 }
 
@@ -664,7 +665,7 @@ precargado('route.geojson', () => jsonConReintento('route.geojson'))
     routeGeojson = geojson;
     const props = geojson.features[0].properties;
     if (!document.getElementById('stat-dist').dataset.real) document.getElementById('stat-dist').textContent = numKm(props.distance_km);
-    if (!document.getElementById('stat-gain').dataset.real) document.getElementById('stat-gain').textContent = Number(props.elevation_gain_m).toLocaleString('es-ES');
+    if (!document.getElementById('stat-gain').dataset.real) document.getElementById('stat-gain').textContent = miles(props.elevation_gain_m);
     totalRouteKm = props.distance_km;
 
     const coords = geojson.features[0].geometry.coordinates;
@@ -1141,6 +1142,7 @@ function pintarListaAvit(data, km, haArrancado, enMeta) {
 
 // ---------- tarjeta de ritmo: ritmo medio, llegada prevista y ritmo de cada km ----------
 const mmss = s => { s = Math.round(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const ritmoTxt = sKm => enBici() ? num(3600 / sKm) + ' km/h' : mmss(sKm) + ' /km';
 function pintarRitmo(data, km, haArrancado, enMeta) {
   const caja = document.getElementById('ritmo');
   if (!caja) return;
@@ -1152,7 +1154,7 @@ function pintarRitmo(data, km, haArrancado, enMeta) {
   const sKm = (t - salida) / 1000 / km;                       // segundos por km, con las paradas incluidas
   if (!(sKm > 120 && sKm < 3600)) { caja.hidden = true; return; }
   caja.hidden = false;
-  ponerTexto('r-ritmo', mmss(sKm) + ' /km');
+  ponerTexto('r-ritmo', ritmoTxt(sKm));
   const pr = enMeta ? null : previsiones(km, data.data_at);
   ponerTexto('r-llegada', enMeta ? 'En meta' : pr ? pr.horaMeta : '—');
   let nota = '';
@@ -1167,21 +1169,23 @@ function pintarRitmo(data, km, haArrancado, enMeta) {
     .filter(s => s > 60 && s < 7200).slice(-12);
   const cont = document.getElementById('r-barras'), pie = document.getElementById('r-pie');
   if (parciales.length < 2) { cont.hidden = true; pie.hidden = true; return; }
-  const max = Math.max(...parciales), min = Math.min(...parciales);
+  // a pie, min/km (más alta = más lento); en bici, km/h (más alta = más rápido)
+  const bici = enBici(), vals = bici ? parciales.map(s => 3600 / s) : parciales, max = Math.max(...vals), corta = v => bici ? num(v) : mmss(v);
   const firma = parciales.join(',');
   if (cont.dataset.f !== firma) {
     cont.dataset.f = firma;
     cont.textContent = '';
-    parciales.forEach((s, i) => {
+    vals.forEach((s, i) => {
       const col = document.createElement('div'); col.className = 'col' + (i === parciales.length - 1 ? ' ultimo' : '');
       const barra = document.createElement('i'); barra.style.height = Math.max(15, 25 + 70 * (s - 0.5 * max) / (0.5 * max)) + '%';   // proporcional: 4 s de diferencia no parecen un mundo
-      const et = document.createElement('em'); et.textContent = mmss(s);
-      col.title = mmss(s) + ' /km';
+      const et = document.createElement('em'); et.textContent = corta(s);
+      col.title = ritmoTxt(parciales[i]);
       col.append(barra, et); cont.append(col);
     });
   }
-  cont.setAttribute('aria-label', 'Ritmo de cada kilómetro: el último ' + mmss(parciales[parciales.length - 1]) +
-    ', el mejor ' + mmss(min) + ' y el más lento ' + mmss(max));
+  cont.setAttribute('aria-label', 'Ritmo de cada kilómetro: el último ' + ritmoTxt(parciales[parciales.length - 1]) +
+    ', el mejor ' + ritmoTxt(Math.min(...parciales)) + ' y el más lento ' + ritmoTxt(Math.max(...parciales)));
+  pie.textContent = bici ? 'Velocidad en cada kilómetro (km/h): cuanto más alta la barra, más rápido.' : 'Ritmo de cada kilómetro: cuanto más alta la barra, más lento.';
   cont.hidden = false; pie.hidden = false;
 }
 
@@ -1414,7 +1418,7 @@ function fmtFinal(ms) {
   // hacia abajo, como el resultado final: si no, 11h 43m en directo y
   // 11h 42m al cargar resultado.json
   const m = Math.max(0, Math.floor(ms / 60000));
-  return Math.floor(m / 60) + 'h ' + String(m % 60).padStart(2, '0') + 'm';
+  return (m >= 60 ? Math.floor(m / 60) + 'h ' + String(m % 60).padStart(2, '0') : m) + 'm';
 }
 
 function fmtDuracion(ms) {
@@ -1444,9 +1448,11 @@ let desdeCache = 0, yaPintado = false, ultimoLiveOk = 0;
 const CLAVE_LIVE = 'sigueme.live';
 function guardarLive(txt) {
   ultimoLiveOk = Date.now();
+  if (ARCHIVADA) return;                       // «sigueme.live» es del directo: una archivada ni lo pisa ni lo enseña como suyo
   try { localStorage.setItem(CLAVE_LIVE, JSON.stringify({ t: ultimoLiveOk, d: txt })); } catch (e) {}
 }
 function liveGuardado() {
+  if (ARCHIVADA) return { t: 0, d: '{"status_label":"Finalizada"}' };
   try {
     const g = JSON.parse(localStorage.getItem(CLAVE_LIVE));
     if (g && g.d && Date.now() - g.t < 12 * 3600000) return g;      // de más de 12 h ya no vale
@@ -1523,6 +1529,8 @@ function pollLive() {
       yaPintado = true;
       fallosSeguidos = desdeCache ? 2 : 0;
       avisoConexion(!!desdeCache);
+      // la carrera que se miraba se puso a cero o ya es otra: la página vieja (su ruta, su corredor) no vale
+      if (!desdeCache && lastStartedAt && lastStartedAt.slice(0, 10) !== String(data.started_at || '').slice(0, 10)) { location.reload(); return; }
       lastStartedAt = data.started_at || null;
       document.querySelector('.metricas').classList.remove('esqueleto');
 
@@ -1672,7 +1680,8 @@ function pollLive() {
 
       pintarRitmo(data, doneKm, haArrancado, enMeta);
       pintarListaAvit(data, doneKm, haArrancado, enMeta);
-      { const vacio = document.getElementById('ritmo-vacio'), cr = document.getElementById('ritmo'); if (vacio && cr) vacio.hidden = !cr.hidden; }
+      { const vacio = document.getElementById('ritmo-vacio'), cr = document.getElementById('ritmo');
+        if (vacio && cr) { vacio.hidden = !cr.hidden; vacio.closest('section').hidden = !vacio.hidden && estado.textContent.startsWith('Esta carrera fue'); } }      // ya pasó: no habrá ritmo
 
       // pie de estado: en meta, sin señal o la hora del último dato
       const pie = document.getElementById('live-updated');
@@ -1696,6 +1705,8 @@ function pollLive() {
         } else if (ultimoDato && hueco > 240000 && data.status_label === 'En carrera') {
           pie.textContent = 'Sin datos nuevos desde las ' + fmtTime(ultimoDato) +
             ' · parado o sin cobertura';
+        } else if (data.lejos && haArrancado && !enMeta) {
+          pie.textContent = 'Se ha alejado del recorrido: su sitio no se enseña.';
         } else if (ultimoDato && data.lat != null) {
           pie.textContent = 'Última actualización: ' + fmtTime(ultimoDato) +
             (data.fuente_posicion === 'movil' ? ' · GPS del móvil' : data.fuente_posicion === 'igpsport' ? ' · iGPSPORT' : '');
@@ -1748,7 +1759,7 @@ let kmsTraza = null;
 
 const horaCarrera = iso => new Date(iso).toLocaleTimeString('es-ES',
   { hour: '2-digit', minute: '2-digit', timeZone: CARRERA.zona_horaria });
-const fmtHM = s => Math.floor(s / 3600) + 'h ' + String(Math.floor(s % 3600 / 60)).padStart(2, '0') + 'm';
+const fmtHM = s => fmtFinal(s * 1000);
 
 // km de cada punto de la traza: su propia distancia recorrida, llevada a la longitud de la ruta. Antes se buscaba el
 // tramo de ruta más cercano a cada punto, y en recorridos que pasan dos veces por el mismo sitio (el 16K de Tui, 28/11)
@@ -1773,7 +1784,6 @@ function cabeceraReal(r) {
     b.parentElement.lastChild.textContent = ' ' + unidad + (previsto && previsto !== real ? ' de ' + previsto : '');   // como «2h 00m de 5 h»
   };
   pon('stat-dist', num(r.distancia_km), 'km', Math.abs(r.distancia_km - CARRERA.distancia_km) >= 0.05 ? numKm(CARRERA.distancia_km) : '');
-  const miles = v => String(Math.round(Number(v))).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   pon('stat-gain', r.desnivel_m != null ? miles(r.desnivel_m) : null, 'm D+', CARRERA.desnivel_m ? miles(CARRERA.desnivel_m) : '');
 }
 
@@ -1805,11 +1815,9 @@ function pintarResultado() {
   ponerTexto('aviso-sub', num(r.distancia_km) + ' km · llegada a las ' + horaCarrera(r.llegada));
   document.getElementById('aviso-resultado').hidden = false;
   ponerTexto('sec-ahora', 'Resultado');
-  // terminada, el aviso de primera vez (habla del directo) sobra y empuja el mapa fuera de la pantalla
-  const ayuda = document.getElementById('ayuda-cd'); if (ayuda && !ayuda.dataset.pedida) ayuda.hidden = true;
-  ponerTexto('stat-limite', fmtHM(r.tiempo_oficial_s));
+  ponerTexto('stat-limite', fmtHM(r.tiempo_oficial_s)); document.getElementById('stat-limite').parentElement.hidden = false;
   const etiqueta = document.querySelector('#stat-limite + i');
-  if (etiqueta) etiqueta.textContent = 'de ' + CARRERA.limite_h + ' h';
+  if (etiqueta) etiqueta.textContent = CARRERA.limite_h ? 'de ' + String(CARRERA.limite_h).replace('.', ',') + ' h' : 'de tiempo';
   document.getElementById('live-updated').textContent =
     r.carrera + ' · datos del ' + (enBici() ? 'ciclocomputador' : 'reloj') + ' · ' + fmtHM(r.tiempo_movimiento_s) + ' en movimiento';
   // mapa y perfil completos, la foto en meta
@@ -1894,49 +1902,6 @@ document.getElementById('btn-repeticion').addEventListener('click', repetirCarre
 precargado('resultado.json', () => fetchConTiempo('resultado.json?_=' + Date.now(), 8000).then(r => r.ok ? r.json() : null))
   .catch(() => null)
   .then(d => { resultado = d; resultadoConsultado = true; pollLive(); });
-
-// ---------- ayuda de primera vez: un aviso corto, una sola vez en este navegador ----------
-(function ayudaPrimeraVez() {
-  const caja = document.getElementById('ayuda-cd'), ok = document.getElementById('ayuda-cd-ok');
-  if (!caja || !ok) return;
-  let vista = false;
-  try { vista = localStorage.getItem('sigueme.ayuda') === '1'; } catch (e) {}
-  if (!vista) caja.hidden = false;
-  ok.addEventListener('click', () => {
-    caja.hidden = true;
-    try { localStorage.setItem('sigueme.ayuda', '1'); } catch (e) {}
-    const b = document.getElementById('ayuda-btn'); if (b) b.focus({ preventScroll: true });
-  });
-  // el botón «?» de la cabecera: vuelve a enseñar el aviso cuando se quiera
-  const btn = document.getElementById('ayuda-btn');
-  if (btn) btn.addEventListener('click', () => {
-    caja.hidden = false; caja.dataset.pedida = '1';
-    caja.scrollIntoView({ behavior: QUIETO ? 'auto' : 'smooth', block: 'nearest' });
-    ok.focus({ preventScroll: true });
-  });
-})();
-
-// ---------- pestañas de la hoja de datos: Resumen · Ritmo · Avituallamientos (el mapa se ve siempre) ----------
-(function pestanasMovil() {
-  const nav = document.getElementById('pestanas-cd');
-  if (!nav) return;
-  const botones = [...nav.querySelectorAll('button')];
-  const poner = (t, foco) => {
-    document.body.dataset.tab = t;
-    botones.forEach(b => { const si = b.dataset.tab === t; b.setAttribute('aria-selected', si ? 'true' : 'false'); b.tabIndex = si ? 0 : -1; if (si && foco) b.focus(); });
-    try { sessionStorage.setItem('sigueme.tab', t); } catch (e) {}
-  };
-  botones.forEach((b, i) => {
-    b.addEventListener('click', () => poner(b.dataset.tab, false));
-    b.addEventListener('keydown', e => {
-      const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-      if (d) { e.preventDefault(); poner(botones[(i + d + botones.length) % botones.length].dataset.tab, true); }
-    });
-  });
-  let inicial = 'resumen';
-  try { inicial = sessionStorage.getItem('sigueme.tab') || 'resumen'; } catch (e) {}
-  poner(botones.some(b => b.dataset.tab === inicial) ? inicial : 'resumen', false);
-})();
 
 // ---------- avisos en el móvil (Web Push): salida, avituallamientos y meta, aunque la web esté cerrada ----------
 (function campanaAvisos() {

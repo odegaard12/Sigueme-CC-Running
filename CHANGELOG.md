@@ -4,6 +4,43 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.7.0 · 23 dic 2026
+
+**Datos personales**
+
+- Página «Privacidad y cookies», enlazada en el pie de todas las páginas: qué se guarda, para qué, cuánto dura, quién más interviene y cómo borrarlo.
+- Cada corredor tiene «Borrar mis datos» en su carrera, también cuando ya ha terminado, y cada invitado «Borrar mi cuenta y mis datos».
+- Las posiciones de los corredores se borran a los 90 días de la carrera; el tiempo y los parciales se quedan. Los avisos, un día después.
+- Quien se aleja más de 1 km del recorrido sin retirarse deja de verse en el mapa: ya no se enseña que ha vuelto a casa.
+- Al caducar un acceso, las carreras en las que solo corría esa persona se borran enteras: el recorrido podía salir de su casa.
+- Una carrera que se quedó sin cerrar tampoco enseña la posición pasado su límite.
+- Al apuntarse o al crear una carrera se avisa de que el nombre y la posición los ve cualquiera.
+- Al cerrar la sesión se borra de ese navegador lo de la cuenta. Sin cobertura ya no finge que se ha cerrado.
+
+**Fiabilidad**
+
+- Si el servidor no puede guardar una posición, lo dice y el móvil la reenvía; antes la daba por buena y se perdía.
+- En Windows se perdía algún punto si alguien miraba la carrera justo al guardarlo.
+- Los puntos repetidos no se apuntan dos veces y hay un tope por corredor.
+- El límite de una carrera de varios sale de su distancia: una de 100 km ya no se cierra a las 12 horas.
+- Las carreras que salen cerca de la medianoche, o el día del cambio de hora, cuentan desde la hora buena.
+- Con mala cobertura las páginas esperan lo que haga falta si no hay copia guardada, y la portada, las carreras y las rutas también se ven sin red, diciendo de cuándo son.
+
+**App Android**
+
+- Si te retiras y olvidas parar, se para sola 2 horas después del límite de la carrera; antes seguía mandando dónde estabas. En meta sin cobertura, como mucho a las 2 horas.
+- Si la web deja de reconocer el móvil, avisa con una notificación en vez de callarse.
+- Al conectarla dice que tu posición la verá cualquiera mientras corres, y dónde leer qué se guarda.
+
+**Panel y páginas**
+
+- Lo escrito en una ruta ya no se pierde al publicarla, al crear la carrera o al volver atrás.
+- El dueño puede invitar y borrar en sus carreras de varios desde «Mis carreras», y las terminadas salen en la lista.
+- Los fallos se dicen en español y con qué hacer; los botones de compartir siempre dan el enlace.
+- Con el móvil tumbado la página de la carrera se puede recorrer entera.
+- En bici el ritmo va en km/h también en la tarjeta de ritmo.
+- Los botones de avisos dejan de decir «activados» si se quitó el permiso en el móvil.
+
 ## v2.6.0 · 22 dic 2026
 
 **App Android**

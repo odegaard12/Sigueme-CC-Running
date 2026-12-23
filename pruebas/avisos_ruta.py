@@ -78,8 +78,9 @@ ok(ar.revisar(raiz5, aw, {}, {}, {}, CLAVE, DmRet(), T0) == 0 and len(enviados) 
 
 # ---- v1.70: avisos para quien sigue una carrera en directo
 import directos as dm
+DIA = time.strftime('%Y-%m-%d', time.localtime(T0))      # la carrera es del día en que pasa la prueba
 raiz6 = tempfile.mkdtemp(prefix='avruta6-')
-c6, yo6 = dm.crear(raiz6, 'u1', 'Ana', {'nombre': 'Trail X', 'coords': coords[:50], 'perfil': []}, '2026-11-05', '10:00', lambda *a: {})
+c6, yo6 = dm.crear(raiz6, 'u1', 'Ana', {'nombre': 'Trail X', 'coords': coords[:50], 'perfil': []}, DIA, '10:00', lambda *a: {})
 ok(dm.seguir(raiz6, aw, c6['id'], SUB), 'un móvil sigue la carrera en directo')
 n = len(enviados)
 ok(dm.avisar_seguidores(raiz6, aw, T0) == 0, 'sin salir nadie: ningún aviso')
@@ -89,7 +90,7 @@ ok(dm.avisar_seguidores(raiz6, aw, T0 + 20) == 0, 'no se repite')
 dm._escribir(dm._f(raiz6, c6['id'], yo6['cid']), {'salida_real': T0 - 30, 'llegada': T0 + 3570})
 ok(dm.avisar_seguidores(raiz6, aw, T0 + 3600) == 1 and enviados[-1][1] == 'Ana ha llegado a meta en 1h 00m', '«Ana ha llegado a meta en 1h 00m»')
 raiz7 = tempfile.mkdtemp(prefix='avruta7-')
-c7, yo7 = dm.crear(raiz7, 'u1', 'Luis', {'nombre': 'Trail Y', 'coords': coords[:50], 'perfil': []}, '2026-11-05', '10:00', lambda *a: {})
+c7, yo7 = dm.crear(raiz7, 'u1', 'Luis', {'nombre': 'Trail Y', 'coords': coords[:50], 'perfil': []}, DIA, '10:00', lambda *a: {})
 dm._escribir(dm._f(raiz7, c7['id'], yo7['cid']), {'salida_real': T0 - 3600})
 dm.seguir(raiz7, aw, c7['id'], SUB); n = len(enviados)
 ok(dm.avisar_seguidores(raiz7, aw, T0) == 0 and len(enviados) == n, 'quien se apunta tarde no recibe la salida de hace una hora')
@@ -100,6 +101,7 @@ c8, yo8 = dm.crear(raiz8, 'u1', 'Eva', {'nombre': 'Trail Z', 'coords': coords[:5
 otra = dm.crear(raiz8, 'u2', 'Pau', {'nombre': 'Otra', 'coords': coords[:50], 'perfil': []}, '2026-1-6', '10:00', lambda *a: {})
 ok(c8['fecha'] == '2026-01-05' and dm.salida(c8).day == 5 and otra, 'una fecha sin ceros se guarda con ceros y no rompe las demás carreras')
 dm.seguir(raiz8, aw, c8['id'], SUB)
+c8['fecha'] = DIA; dm._escribir(dm._f(raiz8, c8['id']), c8)
 dm._escribir(dm._f(raiz8, c8['id'], yo8['cid']), {'salida_real': T0 - 30})
 SUB2 = dict(SUB, endpoint=SUB['endpoint'] + '2')
 enviar_original = aw.enviar

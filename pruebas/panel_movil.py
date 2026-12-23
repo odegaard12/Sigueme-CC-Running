@@ -1,16 +1,22 @@
 """El panel desde el móvil: conectar ese mismo móvil sin escanear su propia pantalla, «Mis rutas» sin hueco
-vacío debajo y los títulos de cada pestaña. Necesita Playwright (no corre en la CI)."""
-import atexit, hashlib, os, pathlib, shutil, subprocess, sys, time, urllib.request
+vacío debajo, los títulos de cada pestaña, que no se pierda lo escrito, y salir y borrar los datos. Necesita Playwright (no corre en la CI)."""
+import atexit, hashlib, json, os, pathlib, shutil, subprocess, sys, time, urllib.request
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from comun import RAIZ, carpeta, puerto_libre
+from comun import RAIZ, carpeta, gpx_inventado, puerto_libre
 W = carpeta('panel')
 for f in [*RAIZ.glob('*.html'), *RAIZ.glob('*.js'), *RAIZ.glob('*.css'), *RAIZ.glob('*.png')]:
     shutil.copy(f, W / f.name)              # el panel entero (la carpeta común solo trae la web pública)
 sys.path.insert(0, str(W / 'herramientas'))
-import invitados as inv
+import directos as dm, invitados as inv, plan_avisos as pa, preparar_ruta as pr
 codigo = inv.crear(str(W), 'ana', 30, 'Ana')
+det = inv.crear_ruta(str(W), 'ana', 'Ruta', gpx_inventado(km=8), pr.preparar, pa.calcular)
+manana = time.strftime('%Y-%m-%d', time.localtime(time.time() + 86400))
+c, _ = dm.crear(str(W), 'ana', 'Ana', inv._leer_ruta(str(W), 'ana', det['id']), manana, '10:00', pa.calcular)
+hace10 = time.time() - 10 * 86400
+vieja, _ = dm.crear(str(W), 'ana', 'Ana', inv._leer_ruta(str(W), 'ana', det['id']), time.strftime('%Y-%m-%d', time.localtime(hace10)), '10:00', pa.calcular)
+viejo = dm.unirse(str(W), vieja['id'], vieja['invitacion'], 'Berto', ahora=hace10 - 86400)
 malos = []
 def ok(c, t):
     print('OK ' if c else 'MAL', t)
@@ -54,6 +60,45 @@ with sync_playwright() as p:
     for pest, titulo in (('rutas', 'Mis rutas'), ('carreras', 'Mis carreras')):
         g.evaluate("p => document.querySelector(`#pest-panel button[data-p=${p}]`).click()", pest)
         ok(g.inner_text('.topbar h1').lower() == titulo.lower(), f'invitada, pestaña {pest}: el título es «{titulo}»')
+    # lo escrito en una ruta no se pierde
+    avisos = []; g.on('dialog', lambda d: (avisos.append(d.message), d.accept()))
+    g.click('#pest-panel button[data-p=rutas]'); g.click('#lista .btn'); g.wait_for_selector('#vista-ruta', state='visible')
+    g.fill('#r-nombre', 'Con otro nombre'); g.click('#publicar'); g.wait_for_selector('#msg-pub.ok')
+    ok(inv._leer_ruta(str(W), 'ana', det['id'])['nombre'] == 'Con otro nombre', 'publicar guarda antes lo escrito')
+    avisos.clear(); g.fill('#r-nombre', 'Sin guardar'); g.click('#volver'); g.wait_for_selector('#vista-lista', state='visible')
+    ok(any('sin guardar' in a for a in avisos), 'volver con cambios sin guardar: pregunta')
+    # salir: sin red no se finge; con red se va lo de la cuenta y se queda lo de quien se apuntó sin ella
+    g.evaluate("() => { localStorage.setItem('directo.' + 'b'.repeat(10), 'dir-otro'); localStorage.setItem('directo.' + 'b'.repeat(10) + '.anonimo', '1'); }")
+    ok(g.evaluate("id => localStorage.getItem('directo.' + id + '.cuenta')", c['id']) == 'ana', 'su identificador queda a nombre de su cuenta')
+    g.context.set_offline(True); g.click('#salir'); g.wait_for_selector('#msg-salir.err')
+    ok('sigue abierta' in g.inner_text('#msg-salir'), 'salir sin red: dice que la sesión sigue abierta')
+    g.context.set_offline(False); g.click('#salir'); g.wait_for_selector('#vista-login', state='visible')
+    ok(g.evaluate("id => [localStorage.getItem('directo.' + id), localStorage.getItem('directo.' + 'b'.repeat(10))]", c['id']) == [None, 'dir-otro'],
+       'salir con red: fuera lo de la cuenta y no lo de quien se apuntó sin ella')
+    # apuntarse con el enlace y borrar los datos
+    h = b.new_context(viewport={'width': 390, 'height': 844}, user_agent=ANDROID).new_page(); h.on('dialog', lambda d: d.accept())
+    h.goto(U + '/d/' + c['id'] + '#unirse=' + c['invitacion']); h.fill('#u-nombre', 'Berto'); h.click('#u-boton'); h.wait_for_selector('#borrarme', state='visible')
+    ok(len(dm.carrera(str(W), c['id'])['corredores']) == 2, 'se apunta con el enlace')
+    if len(sys.argv) > 1: h.screenshot(path=sys.argv[1] + '-apuntado.png', full_page=True)
+    h.click('#borrarme'); h.wait_for_selector('#r-msg:has-text("se han borrado")')
+    ok([x['nombre'] for x in dm.carrera(str(W), c['id'])['corredores']] == ['Ana'] and not h.evaluate("id => localStorage.getItem('directo.' + id)", c['id']),
+       'y borra sus datos de la carrera y de su móvil')
+    # terminada: ya no hay móvil que preparar, pero su foto y sus datos se siguen pudiendo quitar
+    h.goto(U + '/inicio'); h.evaluate("([i, k]) => { localStorage.setItem('directo.' + i, k); localStorage.setItem('directo.' + i + '.anonimo', '1'); }", [vieja['id'], viejo['ident']])
+    h.goto(U + '/d/' + vieja['id']); h.wait_for_selector('#borrarme', state='visible'); h.wait_for_selector('#tit-movil:has-text("Tus datos")')
+    ok(not h.is_visible('#movil') and not h.is_visible('#retirarme'), 'carrera terminada: queda «Borrar mis datos» y no lo del móvil')
+    if len(sys.argv) > 1: h.screenshot(path=sys.argv[1] + '-terminada.png', full_page=True)
+    h.click('#borrarme'); h.wait_for_selector('#r-msg:has-text("se han borrado")')
+    ok([x['nombre'] for x in dm.carrera(str(W), vieja['id'])['corredores']] == ['Ana'], 'y funciona')
+    # la portada con la copia guardada: no dice «En directo» con lo de hace horas
+    copia = json.loads(urllib.request.urlopen(U + '/api/carreras').read()); copia['en_marcha'] = True
+    q = b.new_context(viewport={'width': 390, 'height': 844}, service_workers='block').new_page()      # si no, contesta sw.js y no esto
+    q.route('**/api/carreras', lambda r: r.fulfill(status=200, content_type='application/json', headers={'X-Sin-Red': 'Tue, 22 Dec 2026 10:00:00 GMT'}, body=json.dumps(copia)))
+    q.goto(U + '/inicio'); q.wait_for_selector('#hero-pill:has-text("guardado")')
+    ok('Sin conexión' in q.text_content('#hero-pill') and 'corriendo ahora' not in q.text_content('#hero-accion-tit'), 'portada sin red: dice que es lo guardado')
+    if len(sys.argv) > 1: q.screenshot(path=sys.argv[1] + '-sinred.png')
+    h.goto(U + '/d/' + c['id'])
+    h.click('a.pie-priv'); h.wait_for_url('**/privacidad'); ok('Privacidad' in h.title(), 'el pie lleva a la página de privacidad')
     print('PANEL MAL' if malos else 'PANEL OK', flush=True)
     srv.terminate(); srv.wait(); shutil.rmtree(W, True)
     os._exit(bool(malos))                   # con el PC cargado, el navegador tarda minutos en cerrar
