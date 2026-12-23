@@ -341,6 +341,8 @@ def recibir(raiz, ident, puntos, ahora=None):
         st = estado(raiz, c["id"], co["cid"])
         if st.get("retirado"):
             return True                                   # retirado: se ignoran sus puntos
+        if con_pos:
+            st["movil_t"] = round(ahora)                  # solo la hora: para decirle a su dueño que el móvil está conectado
         bat = [p["bateria"] for p in puntos if p.get("bateria") is not None]
         if bat:
             st["bateria"] = round(bat[-1])
@@ -446,6 +448,23 @@ def empezar_desde_app(raiz, ident):
         st["en_marcha"] = sal.astimezone(timezone.utc).isoformat()
         _escribir(_f(raiz, c["id"], co["cid"]), st)
     return "empezada", f"En marcha en la web (salida a las {c['hora_salida']})"
+
+
+def app_abierta(raiz, ident):
+    """La app Android ha bajado su plan: ya está configurada con esta carrera (aunque aún no mande posiciones)."""
+    with _lock:
+        c, co = buscar(raiz, ident)
+        if c:
+            st = estado(raiz, c["id"], co["cid"])
+            if not st.get("app_t"):
+                st["app_t"] = round(time.time())
+                _escribir(_f(raiz, c["id"], co["cid"]), st)
+
+
+def movil(st, ahora=None):
+    """Lo que se le enseña al corredor (solo a él) de su móvil: si la app está puesta y hace cuánto llegó su última señal."""
+    t = st.get("movil_t") or (st.get("ult") or [0, 0, 0])[2]
+    return {"app": bool(st.get("app_t")), "hace": max(0, round((ahora or time.time()) - t)) if t else None, "bateria": st.get("bateria")}
 
 
 def plan_app(c):
@@ -741,7 +760,7 @@ def mias(raiz, usuario):
                     "estado": pub["estado"] if pub else "terminada",
                     "creador": c.get("creador") == usuario, "invitacion": c["invitacion"] if c.get("creador") == usuario else None,
                     "ident": yo["ident"] if yo else None, "corredores": [x["nombre"] for x in c["corredores"]],
-                    "retirado": bool(st.get("retirado")), "foto": bool(st.get("foto"))})
+                    "retirado": bool(st.get("retirado")), "foto": bool(st.get("foto")), "movil": movil(st) if yo else None})
     out.sort(key=lambda x: x["fecha"], reverse=True)
     return out
 

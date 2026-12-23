@@ -151,6 +151,11 @@ async function cargarDirectos(abierta) {
     const fin = c.estado === 'terminada';          // ya pasó: sin invitar, ni configurar el móvil, ni retirarse
     item.append(el('b', '', c.nombre), el('span', 'sub', (fin ? 'Terminada · ' : c.estado === 'en_directo' ? 'En directo ahora · ' : '') + fecha(c.fecha) + ' · salida ' + c.hora_salida + ' · ' + c.corredores.join(', ')));
     const ver = el('a', 'btn' + (fin ? '' : ' principal'), fin ? 'Ver la carrera' : 'Ver el directo'); ver.href = '/d/' + c.id;
+    if (c.ident && !fin && !c.retirado && window.lineaMovil) {
+      const lm = el('p');
+      if (window.lineaMovil(lm, c.movil || {}) !== 'ok') lm.textContent += ' Pulsa «Mi móvil y mi foto» y sigue los pasos.';
+      item.append(lm);
+    }
     // arriba, en botones, lo que se usa: ver, invitar y mi móvil; abajo, en pequeño, retirarse o borrar
     const movil = el('div'), msg = el('div', 'msg'), botones = el('div', 'dir-botones'), menos = el('div', 'dir-menos');
     botones.append(ver); item.append(botones);
@@ -163,7 +168,7 @@ async function cargarDirectos(abierta) {
       botones.append(inv); item.append(el('p', 'sub', '«Invitar» es para quien corre contigo. A quien solo te sigue, mándale el enlace de «Ver el directo».'));
     }
     if (c.ident && !fin) {
-      const conf = el('button', 'btn', 'Mi móvil y mi foto'); conf.type = 'button';
+      const conf = el('button', 'btn b-movil', 'Mi móvil y mi foto'); conf.type = 'button';
       const abrir = () => {
         window.pintarMovil(movil, c.ident);
         const fo = el('div'); if (window.fotoCorredor) window.fotoCorredor(fo, c.ident, null);
@@ -436,18 +441,17 @@ function textoAcceso() {
   return 'Tu acceso vale hasta el ' + fecha(acceso.caduca) + '; después se borra todo lo tuyo. Si necesitas más tiempo, pídele al dueño «+30 días». Si publicas una ruta, sale en «Rutas y relojes»; tus carreras en directo, en la portada.';
 }
 const GUIA = [
-  { t: 'Bienvenido a Mis carreras', x: 'Aquí subes tus rutas, te las llevas al reloj y, si quieres, las corres en directo para que te sigan. Te lo enseño en un minuto. Siempre podrás volver a verlo con el botón «? Ayuda».' },
-  { t: 'Sube tu GPX', pest: 'rutas', sel: () => $('gpx').closest('.tarjeta'), x: 'En la pestaña «Mis rutas». El fichero sale de Strava, Komoot, Wikiloc o de la web de la carrera. Ponle un nombre y pulsa «Subir ruta».' },
-  { t: 'Ponle avituallamientos', x: 'Al abrir una ruta verás seis pasos, de arriba abajo. En el segundo puedes añadir cada avituallamiento con su nombre y su kilómetro. Se llevan al reloj como puntos de control.' },
-  { t: 'Llévatela al reloj', x: 'Descarga el GPX con el botón «GPX para el reloj» y súbelo con la app de tu reloj. Debajo tienes un botón por marca (Xiaomi, Huawei, Amazfit, Garmin, Coros…) que te explica cómo.' },
-  { t: 'Córrela en directo', x: 'Al abrir una ruta, el paso 6: pon el día y la hora y pulsa «Crear la carrera en directo». Luego «Mi móvil y mi foto» deja la app Sígueme CC (Android) o Traccar (iPhone) listos de un toque, e «Invitar» manda el enlace a quien corra contigo. Sale sola en la portada; el día de la carrera solo hay que tener el móvil encendido. En iPhone, activa también «los avisos de subidas» en ese mismo apartado.' },
-  { t: 'Correr con otros', pest: 'carreras', sel: () => $('card-directos'), x: 'En «Tus directos» está cada carrera: «Invitar a correr» manda el enlace para apuntarse. En «Directos a los que te puedes apuntar» te unes a las de otros. Si al final no corres, «Retirarme» (y «Volver a la carrera» si fue sin querer).' },
+  { t: 'Esto es lo tuyo', sel: () => $('pest-panel'), x: 'En «Mis rutas» subes un recorrido y te lo llevas al reloj. En «Mis carreras» lo corres en directo para que te sigan. Te lo enseño en un minuto.' },
+  { t: 'Sube tu recorrido', pest: 'rutas', sel: () => $('gpx').closest('.tarjeta'), x: 'Elige el GPX (de Strava, Komoot, Wikiloc o la web de la carrera), ponle nombre y pulsa «Subir ruta». Dentro, los avituallamientos y el GPX para tu reloj.' },
+  { t: 'Ponle día y hora', pest: 'rutas', sel: () => $('lista'), x: 'Abre la ruta y baja a «Crear la carrera en directo». Desde ese momento sale en la portada.' },
+  { t: 'Conecta tu móvil', pest: 'carreras', sel: () => document.querySelector('#directos .b-movil') || $('card-directos'), x: 'En la carrera, pulsa «Mi móvil y mi foto» y sigue los pasos hasta que ponga «Móvil conectado». El día de la carrera solo hay que encenderlo.' },
+  { t: 'Que te sigan y que corran contigo', pest: 'carreras', sel: () => document.querySelector('#directos .dir-botones') || $('card-directos'), x: 'A quien te sigue, mándale el enlace de «Ver el directo». A quien corre contigo, «Invitar a correr».' },
   { t: 'Tu acceso', sel: null, x: null },
 ];
 let guiaPaso = -1;
 const guiaId = id => document.getElementById(id);
 function guiaFoco(el) {
-  const f = guiaId('guia-foco');
+  const f = guiaId('guia-foco'); f.classList.toggle('nada', !(el && el.offsetParent !== null));
   if (el && el.offsetParent !== null) {
     const r = el.getBoundingClientRect(), m = 6;
     Object.assign(f.style, { left: (r.left - m) + 'px', top: (r.top - m) + 'px', width: (r.width + 2 * m) + 'px', height: (r.height + 2 * m) + 'px' });
@@ -524,7 +528,7 @@ window.addEventListener('resize', guiaRepintar);
   const mira = () => {
     const fuera = !v.hidden;
     h1.textContent = fuera ? 'Entrar' : document.getElementById('vista-lista').dataset.pest === 'rutas' ? 'Mis rutas' : 'Mis carreras';
-    const cab = document.querySelector('.barra-cartel nav a[href="/mis-rutas.html"], .barra nav a[href="/mis-rutas.html"]');
+    const cab = document.querySelector('.cuenta a[href="/mis-rutas.html"]');
     if (cab) cab.style.visibility = fuera ? 'hidden' : '';
     const t = v.querySelector('h2'); if (t) t.hidden = fuera;
   };

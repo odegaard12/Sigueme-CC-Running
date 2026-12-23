@@ -50,13 +50,15 @@
 <link rel="preconnect" href="https://server.arcgisonline.com" crossorigin>
 <link rel="preconnect" href="https://s3.amazonaws.com" crossorigin>
 <link rel="stylesheet" href="lib/maplibre-gl-4.7.1.css">
-<link rel="stylesheet" href="/directo.css?v=25">
+<link rel="stylesheet" href="/directo.css?v=26">
 <link rel="stylesheet" href="/mapa.css?v=1">
+<link rel="stylesheet" href="/menu.css?v=1">
 </head>
 <body>
 <header class="cd-cab">
   <div class="cd-barra">
     <a class="cd-marca" href="/inicio">Sígueme CC</a>
+    <nav class="pestanas-sitio" aria-label="Secciones"><a href="/inicio">Inicio</a><a href="/carreras/" aria-current="page">Carreras</a><a href="/rutas">Rutas y relojes</a></nav>
     <nav class="cd-nav" aria-label="Acciones">
       <button class="campana" id="campana" type="button" hidden aria-pressed="false" title="Avisarme de la salida, los avituallamientos y la meta" aria-label="Avisarme en el móvil">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
@@ -70,7 +72,6 @@
       <span class="cd-entrar-w"><a href="/mis-rutas.html">Entrar</a></span>
     </nav>
   </div>
-  <nav class="pestanas-sitio" aria-label="Secciones"><a href="/inicio">Inicio</a><a href="/carreras/" aria-current="page">Carreras</a><a href="/rutas">Rutas y relojes</a></nav>
   <div class="cd-linea">
   <h1 class="cd-titulo" id="titulo-cd">En directo</h1>
   <div class="cd-datos">
@@ -191,7 +192,7 @@
 
 
 
-<script src="/marca-usuario.js?v=16" defer></script>
+<script src="/marca-usuario.js?v=17" defer></script>
 <script src="app.js?v=112"></script>
 </body>
 </html>

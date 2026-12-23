@@ -2511,14 +2511,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         html = ('<!doctype html><html lang="es"><head><meta charset="utf-8">'
                 '<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0e1110">'
                 f'<title>Carreras · {sitio}</title><meta name="description" content="Todas las carreras seguidas con Sígueme CC">'
-                '<link rel="icon" type="image/png" href="/favicon.png?v=4"><link rel="stylesheet" href="/cartel.css?v=40">'
+                '<link rel="icon" type="image/png" href="/favicon.png?v=4"><link rel="stylesheet" href="/cartel.css?v=41"><link rel="stylesheet" href="/menu.css?v=1">'
                 '</head><body class="cartel"><div class="campo">'
-                f'<header class="barra"><a class="marca" href="/inicio" aria-label="Inicio"></a><nav><a href="/mis-rutas.html">Entrar</a></nav></header>' + '<nav class="pestanas-sitio" aria-label="Secciones"><a href="/inicio">Inicio</a><a href="/carreras/" aria-current="page">Carreras</a><a href="/rutas">Rutas y relojes</a></nav>'
+                f'<header class="barra"><a class="marca" href="/inicio" aria-label="Inicio"></a><nav class="pestanas-sitio" aria-label="Secciones"><a href="/inicio">Inicio</a><a href="/carreras/" aria-current="page">Carreras</a><a href="/rutas">Rutas y relojes</a></nav><nav class="cuenta" aria-label="Tu cuenta"><a href="/mis-rutas.html">Entrar</a></nav></header>'
                 '<h1 class="gigante">Carreras</h1>'
                 f'<div class="bajo"><p>{bajo}</p></div></div>'
                 f'<main>{en_marcha}<section class="oscuro" aria-label="Todas las carreras">'
                 f'{"".join(filas) or "<p class=vacio>Todavía no hay carreras archivadas.</p>"}</section></main>'
-                f'<footer class="pie"></footer><script src="/marca-usuario.js?v=16" defer></script></body></html>').encode("utf-8")
+                f'<footer class="pie"></footer><script src="/marca-usuario.js?v=17" defer></script></body></html>').encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(html)))
@@ -2958,7 +2958,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 self._send_json(403, {"error": "identificador incorrecto"})
                 return
             st = dm.estado(ROOT, c["id"], co["cid"])
-            self._send_json(200, {"retirado": bool(st.get("retirado")), "foto": bool(st.get("foto"))})
+            self._send_json(200, {"retirado": bool(st.get("retirado")), "foto": bool(st.get("foto")), "movil": dm.movil(st)})
             return
         if ruta == "/api/invitado/volver":           # deshacer «Retirarme»: basta el identificador del móvil
             ip = "ret:" + self.ip_cliente()
@@ -3458,6 +3458,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 self._send_json(403, {"error": "identificador incorrecto"})
                 return
             acierto_de(ip)
+            dm.app_abierta(ROOT, ident)
             respuesta = dm.plan_app(c)
             if cuerpo.get("accion") == "empezar":
                 respuesta["estado"], respuesta["mensaje"] = dm.empezar_desde_app(ROOT, ident)

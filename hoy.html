@@ -3,7 +3,7 @@
 <meta name="theme-color" content="#0e1110"><meta name="robots" content="noindex">
 <title>Mi panel · Sígueme CC</title>
 <link rel="icon" href="/favicon.png">
-<style>
+<style>@view-transition{navigation:auto}
 @font-face{font-family:"Anton";src:url("/fonts/anton.woff2") format("woff2");font-weight:400;font-display:swap}
 :root{--fondo:#0e1110;--sup:#161b18;--sup2:#1f2622;--linea:rgba(238,241,234,.1);--texto:#eef1ea;--suave:#9aa596;--acento:#d9f24a;--tinta:#0e1110;--aviso:#ffd27a;--display:"Anton",Impact,sans-serif;--cuerpo:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 *{box-sizing:border-box}body{margin:0;background:var(--fondo);color:var(--texto);font:16px/1.45 var(--cuerpo)}
@@ -91,7 +91,7 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(-
   .pie{flex-direction:column-reverse;align-items:stretch}
 }
 @media (max-width:374px){.cab{gap:8px;padding:8px 12px}.cab .logo,.salir,.seg{font-size:.8rem}.cab .der{gap:8px}.salir{padding:0 12px}}
-</style></head><body>
+</style><link rel="stylesheet" href="/menu.css?v=1"></head><body>
 <header class="cab">
   <a class="logo" href="/inicio">Sígueme CC</a>
   <nav aria-label="Web"><a href="/inicio">Inicio</a><a href="/carreras/">Carreras</a><a href="/rutas">Rutas y relojes</a></nav>
@@ -159,6 +159,6 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(-
 <input type="file" id="gpx" accept=".gpx,application/gpx+xml" hidden>
 <div id="toast" role="status" hidden></div>
 <script src="/lib/qrcode-generator-1.4.4.js"></script>
-<script src="/marca-usuario.js?v=16" defer></script>
+<script src="/marca-usuario.js?v=17" defer></script>
 <script src="/hoy.js?v=16"></script>
 </body></html>

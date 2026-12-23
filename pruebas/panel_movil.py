@@ -98,6 +98,11 @@ with sync_playwright() as p:
     ok('Sin conexión' in q.text_content('#hero-pill') and 'corriendo ahora' not in q.text_content('#hero-accion-tit'), 'portada sin red: dice que es lo guardado')
     if len(sys.argv) > 1: q.screenshot(path=sys.argv[1] + '-sinred.png')
     h.goto(U + '/d/' + c['id'])
+    # el menú: abajo en el móvil, con las tres secciones a la vista, y nada se sale de ancho
+    m = h.evaluate("""() => { const n = document.querySelector('.pestanas-sitio'), r = n.getBoundingClientRect();
+        return { abajo: Math.abs(r.bottom - innerHeight) < 2, n: n.querySelectorAll('a').length, alto: Math.min(...[...n.querySelectorAll('a')].map(x => x.offsetHeight)),
+                 pie: parseFloat(getComputedStyle(document.body).paddingBottom) >= r.height - 1, ancho: document.scrollingElement.scrollWidth <= innerWidth }; }""")
+    ok(m['abajo'] and m['n'] == 3 and m['alto'] >= 44 and m['pie'] and m['ancho'], f'menú: abajo, tres secciones que se pueden tocar y sin tapar el final de la página {m}')
     # los botones del mapa: 2D | 3D dice cuál está puesto, y los nombres se leen (llegaron a salir en blanco sobre blanco)
     h.wait_for_selector('#mapa .mapa-vista')
     puesto = lambda: h.eval_on_selector_all('#mapa .mapa-vista button', "b => b.filter(x => x.getAttribute('aria-pressed') === 'true').map(x => x.textContent).join()")

@@ -18,7 +18,6 @@
   /* la cabecera en la misma columna que las tarjetas */
   body.mis .barra-cartel, body.mis .campo-cartel .topbar { max-width: 680px; padding-left: 16px; padding-right: 16px; }
   @media (min-width: 900px) { body.mis .barra-cartel { max-width: none; padding-left: var(--m); padding-right: var(--m); } }
-  body.mis .pestanas-sitio { width: calc(100% - 32px); max-width: 648px; }
   .tarjeta { padding: 18px; margin-top: 16px; }
   .embebido .campo-cartel, .embebido #salir, .embebido #btn-guia { display: none !important; }
   .embebido body, html.embebido { background: transparent; }
@@ -99,13 +98,13 @@
   @keyframes entra { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
   @media (prefers-reduced-motion: reduce) { .entra { animation: none; } .btn { transition: none; } }
 </style>
-<link rel="stylesheet" href="/cartel-panel.css?v=20">
+<link rel="stylesheet" href="/cartel-panel.css?v=21">
+<link rel="stylesheet" href="/menu.css?v=1">
 <style>.ver-clave{display:flex;gap:8px;align-items:center;margin:8px 0 4px;font-size:.95rem;color:var(--suave,#aab)}.ver-clave input{width:20px;height:20px;margin:0}.nota-acceso{margin:18px 0 0;font-size:.85rem;opacity:.7}</style>
 </head>
 <body class="mis">
 <div class="campo-cartel">
-  <header class="barra-cartel"><a class="marca-cartel" id="marca" href="/inicio" aria-label="Inicio"></a><nav><a href="/mis-rutas.html">Entrar</a></nav></header>
-  <nav class="pestanas-sitio" aria-label="Secciones"><a href="/inicio">Inicio</a><a href="/carreras/">Carreras</a><a href="/rutas">Rutas y relojes</a></nav>
+  <header class="barra-cartel"><a class="marca-cartel" id="marca" href="/inicio" aria-label="Inicio"></a><nav class="pestanas-sitio" aria-label="Secciones"><a href="/inicio">Inicio</a><a href="/carreras/">Carreras</a><a href="/rutas">Rutas y relojes</a></nav><nav class="cuenta" aria-label="Tu cuenta"><a href="/mis-rutas.html">Entrar</a></nav></header>
   <div class="topbar"><h1>Mis carreras</h1><button type="button" class="btn-guia" id="btn-guia" hidden>? Ayuda</button></div>
   <p class="sub-cab" id="cabecera">Tus carreras: sube un GPX, llévalo al reloj, publícalo o córrelo en directo.</p>
 </div>
@@ -241,15 +240,15 @@
   <h2 id="guia-titulo"></h2>
   <p id="guia-texto"></p>
   <div class="guia-botones">
-    <button type="button" class="guia-saltar" id="guia-saltar">Saltar la guía</button>
+    <button type="button" class="guia-saltar" id="guia-saltar">Saltar</button>
     <button type="button" class="guia-atras" id="guia-atras">‹ Atrás</button>
     <button type="button" class="guia-sig" id="guia-sig">Siguiente ›</button>
   </div>
 </div>
 <script src="/avisos-movil.js?v=3"></script>
-<script src="/directo-movil.js?v=6"></script>
+<script src="/directo-movil.js?v=7"></script>
 <script src="/foto-corredor.js?v=2"></script>
-<script src="/mis-rutas.js?v=36"></script>
-<script src="/marca-usuario.js?v=16" defer></script>
+<script src="/mis-rutas.js?v=37"></script>
+<script src="/marca-usuario.js?v=17" defer></script>
 </body>
 </html>

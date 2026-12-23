@@ -27,19 +27,12 @@ a { color: var(--acento); }
 .barra-cartel { display: flex; justify-content: space-between; align-items: center; gap: 12px; max-width: 1240px; margin: 0 auto; min-height: 56px; padding: 0 var(--m); }
 .barra-cartel a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; text-decoration: none; }
 .barra-cartel .marca-cartel { font-weight: 800; font-size: 0.85rem; letter-spacing: 0.05em; text-transform: uppercase; }
-.barra-cartel nav { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 16px; }
-.barra-cartel nav a { color: var(--suave); font-weight: 700; font-size: 0.9rem; text-decoration: none; }
-.barra-cartel nav a:hover { color: var(--texto); }
-.barra-cartel nav a:last-child { border: 1.5px solid var(--acento); border-radius: 999px; padding: 0 18px; min-height: 40px !important; color: var(--acento) !important; font-weight: 800 !important; }
-.barra-cartel nav a:last-child:hover { background: var(--acento); color: var(--tinta) !important; }
-/* el menú de la web (como en cartel.css), en Mis rutas */
-.pestanas-sitio { display: flex; gap: 4px; width: calc(100% - 2 * var(--m)); max-width: calc(680px - 2 * var(--m)); margin: 0 auto 8px; padding: 4px; background: var(--sup); border-radius: 14px; }
-.pestanas-sitio a { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 6px; border-radius: 10px;
-  color: var(--suave); font-weight: 700; font-size: clamp(0.8rem, 3.4vw, 0.92rem); white-space: nowrap; text-decoration: none; }
-.pestanas-sitio a:hover { color: var(--texto); }
-@media (max-width: 374px) { .pestanas-sitio { gap: 0; } .pestanas-sitio a { padding: 0 4px; font-size: 0.75rem; } .en-directo { gap: 5px !important; } }
+.barra-cartel .cuenta a { color: var(--suave); font-weight: 700; font-size: 0.9rem; text-decoration: none; }
+.barra-cartel .cuenta a:hover { color: var(--texto); }
+.barra-cartel .cuenta a:last-child { border: 1.5px solid var(--acento); border-radius: 999px; padding: 0 18px; min-height: 40px !important; color: var(--acento) !important; font-weight: 800 !important; }
+.barra-cartel .cuenta a:last-child:hover { background: var(--acento); color: var(--tinta) !important; }
 .barra-cartel a { white-space: nowrap; }
-@media (max-width: 374px) { .barra-cartel nav { gap: 10px; } .barra-cartel nav a:last-child { padding: 0 12px; } }
+@media (max-width: 374px) { .barra-cartel .cuenta a:last-child { padding: 0 12px; } }
 /* ¿Qué móvil llevas?: solo lo del tuyo */
 .movil-botones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
 .movil-botones .btn[aria-pressed="true"] { background: #d9f24a; color: #0e1110; }
@@ -48,6 +41,13 @@ a { color: var(--acento); }
 .boton { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 54px; margin-top: 12px; border: 0; border-radius: 4px; background: #d9f24a; color: #0e1110;
   font: 400 1.35rem/1 var(--display, Impact, sans-serif); text-transform: uppercase; text-decoration: none; text-align: center; padding: 0 12px; cursor: pointer; }
 .boton.claro { background: transparent; color: #d9f24a; box-shadow: inset 0 0 0 2px #d9f24a; }
+.elige-movil { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .elige-movil button { margin: 8px 0 0 !important; }
+.paso-dir .boton { font-size: clamp(1rem, 4.6vw, 1.35rem); }
+/* el móvil de quien corre: conectado (verde), a medias o sin conectar (ámbar) */
+.estado-movil { position: relative; margin: 8px 0 0; padding-left: 18px; font-weight: 600; font-size: .95rem; }
+.estado-movil::before { content: ""; position: absolute; left: 0; top: .45em; width: 9px; height: 9px; border-radius: 50%; background: var(--aviso); }
+.estado-movil.ok { color: var(--acento); } .estado-movil.ok::before { background: var(--acento); }
+.estado-movil.mirando { color: var(--suave); } .estado-movil.mirando::before { background: var(--suave); }
 .nota-dir { margin: 8px 0 0; color: #9aa596; font-size: 0.9rem; }
 /* «?» de cada apartado: dos líneas de ayuda que se abren y se cierran */
 .ayuda-q { display: inline-grid; place-items: center; width: 30px; height: 30px; margin-left: 10px; padding: 0; border: 0; border-radius: 50%; background: #232b26;
@@ -111,22 +111,20 @@ input[type="file"]::file-selector-button { margin-right: 12px; padding: 8px 14px
 /* ---------- guía de primera vez y botón de ayuda ---------- */
 .btn-guia { margin-left: auto; min-height: 44px; padding: 8px 16px; border: 0; border-radius: var(--r1); background: var(--sup2); color: var(--acento); font: inherit; font-weight: 800; cursor: pointer; }
 #guia-foco { position: fixed; z-index: 60; border-radius: 10px; box-shadow: 0 0 0 9999px rgba(8, 10, 9, 0.78); outline: 3px solid var(--acento); pointer-events: none; transition: left 0.25s, top 0.25s, width 0.25s, height 0.25s; }
+#guia-foco.nada { outline: 0; }
 #guia-tarjeta { position: fixed; z-index: 61; left: 12px; right: 12px; bottom: 12px; padding: 18px 20px; border-radius: var(--r2); background: var(--sup); color: var(--texto);
   box-shadow: 0 0 0 2px var(--acento), 0 18px 50px rgba(0, 0, 0, 0.6); }
 #guia-tarjeta.arriba { top: 12px; bottom: auto; }
 #guia-tarjeta h2 { margin: 0 0 8px; font: 400 1.6rem/1.05 var(--display); text-transform: uppercase; color: var(--texto); }
 .guia-paso { margin: 0 0 4px; font-weight: 800; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--acento); }
 #guia-texto { margin: 0 0 14px; font-size: 1rem; line-height: 1.5; }
-.guia-botones { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.guia-botones button { min-height: 44px; padding: 12px 18px; border: 0; border-radius: var(--r1); font: inherit; font-weight: 800; cursor: pointer; }
+.guia-botones { display: flex; align-items: center; gap: 8px; }
+.guia-botones button { min-height: 44px; padding: 12px clamp(9px, 3.4vw, 18px); white-space: nowrap; border: 0; border-radius: var(--r1); font: inherit; font-weight: 800; cursor: pointer; }
 .guia-sig { margin-left: auto; background: var(--acento); color: var(--tinta); }
 .guia-atras { background: transparent; color: var(--acento); box-shadow: inset 0 0 0 2px var(--acento); }
 .guia-saltar { background: transparent; color: var(--suave); text-decoration: underline; padding-left: 0 !important; }
 @media (min-width: 760px) { #guia-tarjeta { left: auto; right: 24px; bottom: 24px; width: 440px; } #guia-tarjeta.arriba { top: 24px; bottom: auto; } }
 @media (prefers-reduced-motion: reduce) { #guia-foco { transition: none; } }
-
-/* ordenador: Mis carreras lleva el menú de la web a la izquierda de la barra de arriba; a la derecha, el usuario */
-/* (quitado 25/11: con el logo con nombre, la franja colocada encima de la barra lo tapaba) */
 
 /* el «?» se ve igual de pequeño pero se puede tocar en 44 px */
 .ayuda-q { position: relative; }
@@ -135,11 +133,5 @@ input[type="file"]::file-selector-button { margin-right: 12px; padding: 8px 14px
 /* el logo era un enlace vacío: ahora lleva el nombre */
 .barra-cartel .marca-cartel::before { content: "Sígueme CC"; }
 
-/* ordenador (propuesta A, 25/11): una sola línea — logo a la izquierda, menú en texto centrado (la página actual subrayada), acceso a la derecha */
-@media (min-width: 900px) {
-  .campo-cartel { position: relative; }
-  html body .campo-cartel > .pestanas-sitio { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); width: auto; max-width: none; margin: 0; padding: 0; background: none; gap: 28px; }
-  html body .campo-cartel > .pestanas-sitio a { flex: none; min-height: 40px; padding: 0 2px; border-radius: 0; background: none; color: var(--suave); }
-  html body .campo-cartel > .pestanas-sitio a:hover { color: var(--texto); }
-  html body .campo-cartel > .pestanas-sitio a[aria-current="page"] { background: none; color: var(--texto); box-shadow: none; font-weight: 800; }
-}
+/* en ordenador, el título de la página separado del menú */
+@media (min-width: 760px) { .barra-cartel + .topbar { margin-top: 18px; } }

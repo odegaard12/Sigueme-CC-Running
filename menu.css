@@ -1,0 +1,43 @@
+/* El menú de la web: uno para todas las páginas. En el móvil, abajo, al alcance del pulgar (como el panel); en el
+   ordenador, en la misma línea que el nombre. «En directo» no es una sección: es un aviso, y va junto a la cuenta. */
+:root { --alto-menu: 0px; }
+@view-transition { navigation: auto; }                        /* de una página a otra se funde, y el menú no parpadea */
+::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: .18s; }
+@media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
+
+.pestanas-sitio { display: flex; view-transition-name: menu-sitio; }
+.pestanas-sitio a { display: flex; align-items: center; justify-content: center; color: var(--suave); font: 700 .92rem/1 var(--cuerpo, system-ui); white-space: nowrap; text-decoration: none; transition: color .15s; }
+.pestanas-sitio a:hover { color: var(--texto); }
+
+@media (min-width: 760px) {
+  .pestanas-sitio { gap: 4px; margin: 0 auto 0 12px; }
+  .pestanas-sitio a { position: relative; min-height: 44px; padding: 0 12px; }
+  .pestanas-sitio a[aria-current="page"] { color: var(--texto); }
+  .pestanas-sitio a[aria-current="page"]::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 4px; height: 3px; border-radius: 2px; background: var(--acento); }
+}
+@media (max-width: 759px) {
+  :root { --alto-menu: 61px; }
+  html:not(.embebido) body:has(.pestanas-sitio) { padding-bottom: calc(var(--alto-menu) + env(safe-area-inset-bottom)); }
+  .pestanas-sitio { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); background: #0b0e0d; border-top: 1px solid var(--linea, rgba(238, 241, 234, .1)); }
+  .pestanas-sitio a { flex: 1; flex-direction: column; gap: 4px; min-height: 48px; font-size: .78rem; }
+  .pestanas-sitio a::before { content: ""; width: 22px; height: 22px; background: currentColor; -webkit-mask: var(--icono) center / contain no-repeat; mask: var(--icono) center / contain no-repeat; }
+  .pestanas-sitio a[href="/inicio"] { --icono: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 11l8-7 8 7v9h-5.5v-6h-5v6H4z'/%3E%3C/svg%3E"); }
+  .pestanas-sitio a[href="/carreras/"] { --icono: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 21V4h11l-2 4 2 4H4'/%3E%3C/svg%3E"); }
+  .pestanas-sitio a[href="/rutas"] { --icono: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 19c4 0 3-7 8-7s4-7 8-7'/%3E%3Ccircle cx='4' cy='19' r='1.5'/%3E%3Ccircle cx='20' cy='5' r='1.5'/%3E%3C/svg%3E"); }
+  .pestanas-sitio a[aria-current="page"] { color: var(--acento); }
+  /* escribiendo, el teclado ya ocupa media pantalla */
+  body:has(:is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"]), textarea):focus) .pestanas-sitio { visibility: hidden; }
+}
+/* móvil tumbado: el icono al lado del nombre, para no comerse el mapa */
+@media (max-width: 759px) and (max-height: 430px) { :root { --alto-menu: 49px; } .pestanas-sitio { padding-top: 2px; padding-bottom: calc(2px + env(safe-area-inset-bottom)); } .pestanas-sitio a { flex-direction: row; gap: 8px; min-height: 44px; } }
+
+/* la cuenta: «Entrar», «Mi panel» o el nombre de quien ha entrado, que puede ser largo */
+.cuenta { display: flex; align-items: center; gap: 14px; }
+.cuenta a:not(.en-directo) { display: block; max-width: 34vw; line-height: 37px; min-height: 40px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+nav a.en-directo.en-directo { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; color: var(--acento); font: 800 .9rem/1 var(--cuerpo, system-ui); text-decoration: none; white-space: nowrap; }
+.en-directo i { width: 8px; height: 8px; border-radius: 50%; background: #ff5a4e; box-shadow: 0 0 0 3px rgba(255, 90, 78, .25); animation: latido-dir 1.4s ease-in-out infinite; }
+@keyframes latido-dir { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .en-directo i { animation: none; } }
+/* en una carrera archivada, mientras hay otra en marcha, no caben el nombre y el aviso: manda el aviso */
+@media (max-width: 559px) { .cd-barra:has(.en-directo) .cd-marca { display: none; } }
+@media (max-width: 374px) { .cuenta { gap: 10px; } nav a.en-directo.en-directo { gap: 6px; font-size: .82rem; } }

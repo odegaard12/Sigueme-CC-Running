@@ -4,6 +4,23 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.8.0 · 23 dic 2026
+
+**Menú**
+
+- Uno solo para toda la web. En el móvil va abajo, con iconos, y arriba queda una sola fila; en el ordenador, junto al nombre y con la página actual subrayada.
+- «En directo» deja de ser una sección y es un aviso junto a «Entrar». En la propia página del directo no sale.
+- Al cambiar de página, la web se funde en vez de parpadear.
+
+**Seguimiento**
+
+- Quien corre en una carrera de varios ve si su móvil está conectado, hace cuánto llegó la última señal y su batería. Antes no había forma de saberlo hasta el día de la carrera. De antes de la carrera se guarda la hora de la señal, no la posición.
+- Los pasos para conectar el móvil llevan uno nuevo, «Comprueba que funciona», que se marca solo al llegar la primera señal.
+
+**Guía**
+
+- La ayuda de «Mis carreras» es más corta y señala en cada paso lo que hay que pulsar.
+
 ## v2.7.1 · 23 dic 2026
 
 **Páginas**

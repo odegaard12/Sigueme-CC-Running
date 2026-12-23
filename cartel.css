@@ -22,17 +22,10 @@ a { color: inherit; }
 .barra { display: flex; justify-content: space-between; align-items: center; gap: 12px; height: 56px; padding: 0 var(--m); }
 .barra a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
 .barra .marca { font-weight: 800; font-size: 0.85rem; letter-spacing: 0.05em; text-transform: uppercase; }
-.barra nav { display: flex; gap: 16px; }
-.barra nav a { color: var(--suave); font-weight: 700; font-size: 0.9rem; }
-.barra nav a:hover { color: var(--texto); }
-.barra nav a:last-child { border: 1.5px solid var(--acento); border-radius: 999px; padding: 0 18px; min-height: 40px !important; color: var(--acento) !important; font-weight: 800 !important; }
-.barra nav a:last-child:hover { background: var(--acento); color: var(--tinta) !important; }
-.pestanas-sitio { display: flex; gap: 4px; max-width: 560px; margin: 0 var(--m); padding: 4px; background: var(--sup); border-radius: var(--r2); }
-.pestanas-sitio a { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 6px; border-radius: 10px;
-  color: var(--suave); font-weight: 700; font-size: clamp(0.8rem, 3.4vw, 0.92rem); white-space: nowrap; text-decoration: none; }
-.pestanas-sitio a[aria-current="page"] { background: var(--acento); color: var(--tinta); }
-.pestanas-sitio a:not([aria-current]):hover { color: var(--texto); }
-@media (max-width: 374px) { .pestanas-sitio { gap: 0; } .pestanas-sitio a { padding: 0 4px; font-size: 0.75rem; } .en-directo { gap: 5px !important; } }
+.barra .cuenta a { color: var(--suave); font-weight: 700; font-size: 0.9rem; }
+.barra .cuenta a:hover { color: var(--texto); }
+.barra .cuenta a:last-child { border: 1.5px solid var(--acento); border-radius: 999px; padding: 0 18px; min-height: 40px !important; color: var(--acento) !important; font-weight: 800 !important; }
+.barra .cuenta a:last-child:hover { background: var(--acento); color: var(--tinta) !important; }
 
 /* ---------- título de la página y su frase ---------- */
 .campo { background: none; }
@@ -122,6 +115,13 @@ a.fila:hover, a.fila:focus-visible { background: var(--sup2); }
 .campo-dir { display: block; margin: 12px 0 4px; color: var(--suave); font-size: 0.9rem; font-weight: 700; }
 .entrada-dir { width: 100%; min-height: 48px; padding: 0 14px; border: 1px solid #2a322d; border-radius: var(--r1); background: var(--fondo); color: var(--texto); font-size: 1rem; }
 .msg-dir { min-height: 1.3em; margin: 8px 0 0; color: var(--aviso); }
+.elige-movil { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .elige-movil button { margin: 8px 0 0 !important; }
+.paso-dir .boton { font-size: clamp(1rem, 4.6vw, 1.35rem); }
+/* el móvil de quien corre: conectado (verde), a medias o sin conectar (ámbar) */
+.estado-movil { position: relative; margin: 8px 0 0; padding-left: 18px; font-weight: 600; font-size: .95rem; }
+.estado-movil::before { content: ""; position: absolute; left: 0; top: .45em; width: 9px; height: 9px; border-radius: 50%; background: var(--aviso); }
+.estado-movil.ok { color: var(--acento); } .estado-movil.ok::before { background: var(--acento); }
+.estado-movil.mirando { color: var(--suave); } .estado-movil.mirando::before { background: var(--suave); }
 .nota-dir { margin: 8px 0 0; color: var(--suave); font-size: 0.9rem; }
 .listo-dir { margin: 12px 0 0; font-weight: 700; }
 .corredor-dir { min-width: 34px; height: 34px; padding: 0 6px; border: 3px solid var(--tinta); border-radius: 999px; background: var(--c, var(--acento)); color: var(--tinta);
@@ -287,7 +287,7 @@ details.como p { max-width: 64ch; }
 /* (quitado 25/11: con el logo con nombre, la franja colocada encima de la barra lo tapaba) */
 
 /* ficha de corredor / de corredores, arriba de la página del directo */
-.tarjeta-corr { max-width: 760px; margin: 14px auto 0; padding: 0 var(--m); }
+.tarjeta-corr { margin: 14px 0 0; padding: 0 var(--m); }
 .tarjeta-corr h2 { margin: 0 0 8px; font: 400 1.3rem/1 var(--display); text-transform: uppercase; }
 .tarjeta-corr .tira { max-width: none; margin: 0; padding: 14px 16px; background: var(--sup); border-radius: var(--r2); }
 .tira.solo .cara { display: grid; grid-template-columns: auto 1fr; column-gap: 16px; align-items: center; text-align: left; }
@@ -324,20 +324,7 @@ main p a:not(.boton):not(.boton-hero), main dd a, main li a { padding-block: 12p
 /* el logo era un enlace vacío: ahora lleva el nombre */
 .barra .marca::before { content: "Sígueme CC"; }
 
-/* ordenador (propuesta A, 25/11): una sola línea — logo a la izquierda, menú en texto centrado (la página actual subrayada), acceso a la derecha */
-@media (min-width: 900px) {
-  body.cartel { position: relative; }
-  html body.cartel .barra + .pestanas-sitio { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); width: auto; max-width: none; margin: 0; padding: 0; background: none; gap: 28px; }
-  html body.cartel .barra + .pestanas-sitio a { flex: none; min-height: 40px; padding: 0 2px; border-radius: 0; background: none; color: var(--suave); }
-  html body.cartel .barra + .pestanas-sitio a:hover { color: var(--texto); }
-  html body.cartel .barra + .pestanas-sitio a[aria-current="page"] { background: none; color: var(--texto); box-shadow: none; font-weight: 800; }
-}
 
-/* portada: el título grande ya es el nombre; sin logo pequeño arriba */
-/* (v2.2) la portada ya no lleva el título gigante: vuelve el logo de la cabecera */
-body.portada .barra { justify-content: space-between; }
-body.portada .barra .marca { order: -1; margin-right: auto; }
-body.portada .barra { justify-content: flex-end; }
 
 /* el directo (/d/…): el mapa es lo principal, más grande */
 .cab-fila ~ main .mapa { height: min(72vh, 780px); }
@@ -369,7 +356,7 @@ body.portada .fila .traza svg { width: 100%; height: 100%; color: var(--acento);
 body.portada .fila .nombre { grid-area: nombre; font: 400 1.15rem/1.15 var(--display); text-transform: uppercase; }
 body.portada .fila .nombre small { display: block; margin-top: 4px; font: 400 .85rem var(--cuerpo); text-transform: none; color: var(--suave); }
 body.portada .item-gpx .mini-gpx { padding: 8px 16px 16px; margin-top: auto; text-align: left; }
-#rutas.rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+#rutas.rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 16px; }
 #rutas.rejilla .ficha-grande { display: flex; flex-direction: column; margin: 0; padding: 18px; }
 #rutas.rejilla .ficha-grande .hero-traza { order: -1; height: 150px; margin: 0 0 12px; }
 #rutas.rejilla .ficha-grande .hero-titulo { font-size: 1.45rem; }

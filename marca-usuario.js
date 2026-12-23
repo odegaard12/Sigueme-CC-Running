@@ -39,11 +39,10 @@ window.avisosVivos = async function () {
 };
 window.marcaUsuario = function () {
   fetch('/api/invitado/yo', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : {}).then(d => {
-    const entrar = document.querySelector('.barra nav a[href="/mis-rutas.html"], .barra-cartel nav a[href="/mis-rutas.html"], .cd-entrar-w a[href="/mis-rutas.html"]');
+    const entrar = document.querySelector('.cuenta a[href="/mis-rutas.html"], .cd-entrar-w a[href="/mis-rutas.html"]');
     if (d && d.dueno) {                     // el dueño: «Mi panel» (sus rutas están dentro del panel)
       if (entrar) {
-        const nav = entrar.parentElement, aqui = location.pathname;
-        nav.textContent = '';
+        const aqui = location.pathname;
         const a = document.createElement('a');
         if (aqui === '/hoy.html' || aqui === '/admin.html') {                  // ya en el panel: lo que toca es poder salir
           a.textContent = 'Cerrar sesión'; a.href = '/';
@@ -62,7 +61,7 @@ window.marcaUsuario = function () {
               a.append(d);
             }).catch(() => {});
         }
-        nav.append(a);
+        entrar.replaceWith(a);
       }
       return;
     }
@@ -73,19 +72,12 @@ window.marcaUsuario = function () {
 };
 window.marcaUsuario();
 
-// ● EN DIRECTO en el menú de arriba de TODAS las páginas mientras la carrera está en marcha (lo dice el servidor: salida
+// ● EN DIRECTO junto a la cuenta, arriba, en TODAS las páginas mientras la carrera está en marcha (lo dice el servidor: salida
 // dada, sin meta y dentro de su límite). Lleva al directo («/» redirige a él).
 (function () {
-  if (!document.getElementById('estilo-en-directo')) {
-    const st = document.createElement('style'); st.id = 'estilo-en-directo';
-    st.textContent = '.en-directo{display:inline-flex!important;align-items:center;gap:7px;flex:none!important;color:#d9f24a!important;font-weight:800!important;text-decoration:none;white-space:nowrap}' +
-      '.en-directo i{width:8px;height:8px;border-radius:50%;background:#ff5a4e;box-shadow:0 0 0 3px rgba(255,90,78,.25);animation:latido-dir 1.4s ease-in-out infinite}' +
-      '@keyframes latido-dir{50%{opacity:.25}}@media (prefers-reduced-motion:reduce){.en-directo i{animation:none}}';
-    document.head.append(st);
-  }
   fetch('/live.json?_=' + Math.floor(Date.now() / 30000), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(L => {
-    if (!L || !L.en_marcha) return;
-    document.querySelectorAll('.pestanas-sitio, .cab nav').forEach(nav => {
+    if (!L || !L.en_marcha || (document.getElementById('map3d') && !document.querySelector('meta[name="archivo"]'))) return;      // en el propio directo sobra
+    document.querySelectorAll('.cuenta, .cd-nav, .cab nav').forEach(nav => {
       if (nav.querySelector('.en-directo')) return;
       const a = document.createElement('a'); a.className = 'en-directo'; a.href = '/';
       const i = document.createElement('i'); a.append(i, 'En directo'); nav.prepend(a);
@@ -105,7 +97,7 @@ window.marcaUsuario();
   const poner = (texto, boton) => {
     if (aviso) return;
     aviso = document.createElement('div'); aviso.setAttribute('role', 'status');
-    aviso.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:50;display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;background:#1f2622;color:#eef1ea;font:600 .92rem/1.35 system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.45)';
+    aviso.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(12px + var(--alto-menu,0px) + env(safe-area-inset-bottom));z-index:50;display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;background:#1f2622;color:#eef1ea;font:600 .92rem/1.35 system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.45)';
     const t = document.createElement('span'); t.style.flex = '1'; t.textContent = texto; aviso.append(t);
     if (boton) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Instalar'; b.style.cssText = 'border:0;border-radius:10px;padding:9px 14px;background:#d9f24a;color:#0e1110;font:800 .9rem system-ui,sans-serif'; b.onclick = boton; aviso.append(b); }
     const x = document.createElement('button'); x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', 'Cerrar');
