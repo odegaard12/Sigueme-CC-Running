@@ -54,7 +54,7 @@ window.pintarMovil = function (cont, ident) {
     d.append(el('p', 'nota-dir', 'Frecuencia: 10 segundos · Distancia: 0 · Ángulo: 0 · Precisión: máxima · Búfer sin conexión: activado · Detección de paradas: desactivada.'));
     return d;
   };
-  const listo = () => el('p', 'nota-dir', 'Enciéndelo una o dos horas antes de la salida (con poca batería, media hora). Tu tiempo cuenta desde que empiezas a correr, aunque salgas por el fondo.');
+  const listo = () => el('p', 'nota-dir', 'Enciéndelo media hora antes de la salida (una hora como mucho: antes solo gasta batería). Tu tiempo cuenta desde que empiezas a correr, aunque salgas por el fondo.');
   // pasos numerados: cada uno, una sola cosa que hacer (los textos de los botones no cambian: ya están en los mensajes enviados)
   const paso = (n, titulo, ...resto) => { const d = el('div', 'paso-dir'); const t = el('p', 'listo-dir'); t.textContent = n + '. ' + titulo; d.append(t, ...resto); return d; };
   const contenido = {
@@ -65,8 +65,9 @@ window.pintarMovil = function (cont, ident) {
       paso(3, 'Comprueba que funciona', el('p', 'nota-dir', 'En la app, pulsa «Empezar seguimiento» y espera unos segundos con esta página abierta. Cuando salga «Móvil conectado», ya puedes pararlo.'), window.vigilarMovil(el('p'), ident)),
       paso(4, 'El día de la carrera', listo())],
     iphone: () => {
+      const tienda = boton('Traccar en la App Store', 'https://apps.apple.com/es/app/traccar-client/id843156974', false); tienda.target = '_blank'; tienda.rel = 'noopener noreferrer';
       const l = [
-        paso(1, 'Instala Traccar Client', el('p', 'nota-dir', 'Es gratis, en la App Store. Solo la primera vez.')),
+        paso(1, 'Instala Traccar Client', tienda, el('p', 'nota-dir', 'Es gratis. Solo la primera vez; después vuelve aquí.')),
         paso(2, 'Ábrelo con tus datos', boton('Abrir en Traccar', traccar, true), aMano()),
         paso(3, 'Dale los permisos', el('p', 'nota-dir', 'Ajustes del iPhone → Traccar Client → Localización: «Siempre» y «Ubicación exacta».')),
         paso(4, 'Comprueba que funciona', el('p', 'nota-dir', 'En Traccar, enciende el seguimiento y espera unos segundos con esta página abierta. Cuando salga «Móvil conectado», ya puedes apagarlo.'), window.vigilarMovil(el('p'), ident)),

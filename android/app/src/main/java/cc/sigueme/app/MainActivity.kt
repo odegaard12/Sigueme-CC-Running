@@ -256,6 +256,9 @@ class MainActivity : Activity() {
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); leerEnlace(i) }
     override fun onResume() {
         super.onResume(); Seguimiento.hayRed(); reloj.post(repintar)
+        // en marcha y sin GPS desde hace un minuto (Android lo relanzó sin ubicación): abrir la app lo recupera
+        if (Seguimiento.corriendo && System.currentTimeMillis() - Seguimiento.ultimaLectura > 60_000)
+            try { startForegroundService(Intent(this, Seguimiento::class.java)) } catch (e: Exception) {}
         // el plan al día cada vez que se abre con cobertura: así en la salida,
         // sin cobertura, va el último (sin diálogos si no hay red)
         val f = File(filesDir, "plan.json")
@@ -371,7 +374,8 @@ class MainActivity : Activity() {
             pulsable(v)
             caja.addView(v, LinearLayout.LayoutParams(-1, -2).apply { topMargin = if (i == 0) 20.px() else 8.px() })
         }
-        d.setContentView(FrameLayout(this).apply { setPadding(20.px(), 0, 20.px(), 0); addView(caja, FrameLayout.LayoutParams(-1, -2)) })
+        // con desplazamiento: con letra grande o el móvil tumbado, los botones se quedaban fuera de la pantalla
+        d.setContentView(ScrollView(this).apply { setPadding(20.px(), 0, 20.px(), 0); isVerticalScrollBarEnabled = false; addView(caja, FrameLayout.LayoutParams(-1, -2)) })
         d.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         d.window?.setLayout(-1, -2)
         d.window?.setWindowAnimations(android.R.style.Animation_Dialog)
@@ -490,7 +494,7 @@ class MainActivity : Activity() {
         } else {
             fijar(guiaPaso, "Todo listo")
             fijar(guiaTitulo, "Ya puedes salir")
-            fijar(guiaTexto, "Cuando vayas a salir, pulsa «Empezar seguimiento». Puedes hacerlo hasta una hora antes: hasta la hora oficial la web dice «En la salida».")
+            fijar(guiaTexto, "Media hora antes de la salida, pulsa «Empezar seguimiento» (una hora como mucho). Hasta la hora oficial, la web dice «En la salida».")
             guiaBoton.visibility = View.GONE; guiaOtro.visibility = View.GONE
         }
 
@@ -531,6 +535,8 @@ class MainActivity : Activity() {
             !activo && cola > 0 -> Triple("Quedan $cola posiciones por mandar · salen solas con la app abierta y cobertura", fondoC, ambarC)
             activo && enviado < prefs.getLong("empezar_t", 0) && !Seguimiento.sinEnviar(this) -> Triple("Conectando…", verdeC, guiaC)
             cola > 0 && Seguimiento.sinEnviar(this) -> Triple("Sin red · $cola puntos guardados · se mandan solos al volver la red", fondoC, ambarC)
+            // nada en la cola y nada enviado en 90 s: el GPS no da posiciones (decía «Enviando ✓» sin mandar nada)
+            activo && Seguimiento.sinEnviar(this) -> Triple("Sin señal GPS · no se está mandando tu posición", fondoC, ambarC)
             activo -> Triple("Enviando ✓" + (hace?.let { " · $it" } ?: ""), verdeC, guiaC)
             else -> Triple("", textoC, tarjetaC)
         }
@@ -616,6 +622,11 @@ class MainActivity : Activity() {
         thread {
             val (titulo, msg) = try {
                 val (codigo, txt) = Seguimiento.post("$url/api/plan", JSONObject().put("device_id", id).toString())
+                // mientras bajaba se conectó otra carrera: este plan ya no es el suyo
+                if (url != prefs.getString("url", null) || id != prefs.getString("id", null)) {
+                    runOnUiThread { bajando = false; if (!isFinishing && !isDestroyed) bajarPlan(!verResultado) }
+                    return@thread
+                }
                 when (codigo) {
                     200 -> {
                         val plan = Plan(txt)                      // si no se entiende, no se guarda
@@ -737,7 +748,9 @@ class MainActivity : Activity() {
         }
         if (!tiene(Manifest.permission.ACCESS_FINE_LOCATION)) {
             pedirPermisos()
-            dialogo("Falta la ubicación", "Permite la ubicación precisa para que la app sepa en qué km vas.")
+            // denegada dos veces, Android ya no pregunta: hace falta el camino a los ajustes
+            mostrar("Falta la ubicación", "Permite la ubicación precisa para que la app sepa en qué km vas. Si Android no te pregunta, actívala en los ajustes: Permisos → Ubicación.",
+                Boton("Abrir ajustes") { ajustesApp() }, Boton("Vale") {})
             return
         }
         if (!gpsEncendido()) {
@@ -808,6 +821,10 @@ class MainActivity : Activity() {
     }
 
     private fun ajustesAvisos() {
+        // con la app entera bloqueada, la pantalla del canal sale sin interruptor: primero la de la app
+        if (!(getSystemService(NOTIFICATION_SERVICE) as android.app.NotificationManager).areNotificationsEnabled()) {
+            abrir(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)); return
+        }
         abrir(Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
             .putExtra(Settings.EXTRA_APP_PACKAGE, packageName).putExtra(Settings.EXTRA_CHANNEL_ID, Seguimiento.CANAL_AVISOS))
     }

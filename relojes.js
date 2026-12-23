@@ -55,3 +55,9 @@
   });
   addEventListener('hashchange', () => { if (ver(location.hash.slice(1))) nav.scrollIntoView({block: 'start'}); });
 })();
+
+// Un enlace a una ayuda plegada (#android, #iphone, #avisos) la abre: no todos los navegadores lo hacen solos.
+(function () {
+  const abre = () => { const e = location.hash.length > 1 && document.getElementById(location.hash.slice(1)), d = e && e.closest('details.plega'); if (d) { d.open = true; d.scrollIntoView({block: 'start'}); } };
+  abre(); addEventListener('hashchange', abre);
+})();

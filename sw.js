@@ -19,7 +19,7 @@ const sinConsulta = u => new Request(u.origin + u.pathname);       // los .json 
 
 // las páginas (el directo /d/<id>, rutas…): red primero (5 s si hay copia; sin ella, lo que tarde); si no, la última guardada. «/» sin red lleva al último directo visto
 async function pagina(r, u) {
-  const c = await caches.open(DATOS), clave = new Request(u.origin + (u.pathname === '/index.html' ? '/' : u.pathname));
+  const c = await caches.open(DATOS), clave = new Request(u.origin + (u.pathname === '/index.html' && !u.search.startsWith('?previa') ? '/' : u.pathname));
   const vuelta = async () => {
     const g = await c.match(clave);
     if (g) return g;
@@ -85,7 +85,7 @@ async function datos(r, u) {
   } catch (err) { red.catch(() => {}); return g; }
 }
 
-// ficheros con versión (app.js?v=84), la librería del mapa, las fuentes y las imágenes: de la caché y se renuevan detrás
+// ficheros con versión (app.js?v=113), la librería del mapa, las fuentes y las imágenes: de la caché y se renuevan detrás
 async function viejoYNuevo(r) {
   const c = await caches.open(DATOS), g = await c.match(r);
   const red = fetch(r).then(resp => { if (resp.ok && resp.type === 'basic') guardar(c, r, resp.clone()); return resp; });

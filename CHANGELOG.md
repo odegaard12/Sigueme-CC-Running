@@ -4,6 +4,65 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.10.0 · 23 dic 2026
+
+**iGPSPORT**
+
+- Al pegar el enlace, la web lo comprueba y dice qué pasa: si no es de iGPSPORT, si está incompleto, si falta empezar la ruta o «Recibido». Antes ponía la carrera en marcha con cualquier cosa. Vale pegar la frase entera que copia la app.
+- «Hoy» entiende que la posición llega por iGPSPORT. Antes decía «Sin señal» toda la carrera.
+- Llegar en coche a la salida con el aparato encendido ya no da la carrera por terminada, y los km de antes de la salida no cuentan.
+- Si se corta y se empieza un seguimiento nuevo a mitad, los km siguen donde iban.
+- Al reiniciarse el servidor, la última posición ya vista no sale como recién llegada.
+- En meta los km dejan de contar y, a los 15 minutos, la posición deja de publicarse, igual que con el móvil.
+- Un punto imposible en la respuesta no se publica.
+
+**El seguimiento**
+
+- Terminada sin confundirse: para dar la llegada hay que estar en el final del recorrido. Pasar por la zona de meta en una ruta de ida y vuelta, o abandonar y volver en coche, ya no cuenta.
+- Encender el móvil tarde, a mitad de ruta, vale: los km salen de por dónde vas.
+- Quien calienta cruzando la línea de salida y vuelve atrás no empieza a contar antes de tiempo.
+- Una carrera de ayer que nadie cerró dice «Sin llegada registrada» y ya no impide que arranque la siguiente.
+- El km lo calcula el servidor: el panel, el directo y los avisos dicen lo mismo. En un circuito, calentar cerca de la salida ya no parece el último km.
+- Sin señal, el panel ya no empeora solo el ritmo y la hora de llegada.
+- Quitada o reiniciada una carrera, no se vuelve a abrir sola con la siguiente posición.
+
+**Botones**
+
+- En el móvil, después de escribir, el menú de abajo volvía bajo el dedo y se comía el toque de «Guardar»: no se guardaba y no lo decía.
+- Quien se retira sin querer siempre puede volver, también si era el último que corría. El botón está a la vista.
+- Quien borra sus datos desaparece al momento del mapa de quien ya lo estaba mirando.
+- «Dar por terminada» pregunta la hora de llegada en vez de poner la de pulsar el botón.
+- «Guardar» guarda también el avituallamiento que quedó escrito sin «Añadir», y no cambia los metros que se ocultan al publicar una ruta.
+- Al cambiar el GPX se quitan los avituallamientos que quedan más allá de la nueva meta.
+- Si los avisos no se pueden quitar, lo dice. Antes parecían quitados y seguían llegando.
+- Media hora antes de salir, la portada dice «A punto de salir», no «Está corriendo ahora».
+- Al volver la red o desbloquear el móvil, el directo se actualiza al momento.
+
+**La web**
+
+- Con la carrera en marcha, «Ver en directo» sale en el móvil antes que el dibujo.
+- «Mis carreras» de un invitado: el botón grande es lo que toca, conectar el móvil o, ya conectado, ver el directo. «Compartir el directo» tiene su botón, e invitar, retirarse y borrar van plegados.
+- La web y la app dicen lo mismo sobre cuándo encender el móvil: media hora antes. La web decía hasta dos horas, y antes de una no sirve de nada.
+- En iPhone, el paso 1 lleva a Traccar Client en la App Store.
+- En «Rutas y relojes», los dos botones de cada ruta van iguales y en una fila, y el texto dice bien dónde se publican (en «Mis rutas»).
+- «Mis rutas» sin rutas enseña solo cómo subir la primera.
+- La guía de relojes es mucho más corta: la ayuda del móvil, de los avisos y de lo que hace la web va plegada.
+
+**App Android**
+
+- Sin una sola lectura del GPS, el seguimiento también se para al pasar el límite de la carrera.
+- En un aparato sin GPS lo dice, en vez de cerrarse.
+- Sin señal GPS pone «Sin señal GPS · no se está mandando tu posición». Antes seguía en «Enviando ✓».
+- Los mensajes largos se desplazan: con letra grande o el móvil tumbado, sus botones quedaban fuera de la pantalla.
+- Con las notificaciones o la ubicación denegadas, el botón lleva al ajuste que toca.
+- Si Android la cierra en carrera y la relanza sin ubicación, abrirla recupera el GPS.
+- Después de meta se para a los 15 minutos aunque no haya GPS, y una lectura que llega horas después ya no se manda.
+- Al conectar otra carrera mientras se bajaba el plan, ya no se queda con el de la anterior.
+
+**Pruebas**
+
+- `igpsport.py`: el directo con iGPSPORT de principio a fin, que no tenía ninguna.
+
 ## v2.9.0 · 23 dic 2026
 
 **Mi panel**

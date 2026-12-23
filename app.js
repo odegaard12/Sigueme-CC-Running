@@ -1095,7 +1095,7 @@ function ahoraServidor() { return Date.now() - desfaseReloj; }
 // los puntos guardados en el móvil y manda otra vez la posición real.
 let fantasmaEl = null;
 function previsiones(km, datoIso) {
-  if (!lastStartedAt || !datoIso || !totalRouteKm || km == null || km < 1) return null;
+  if (sinLlegada || !lastStartedAt || !datoIso || !totalRouteKm || km == null || km < 1) return null;
   const t = new Date(datoIso).getTime();
   const v = km / ((t - new Date(lastStartedAt)) / 3600000);       // km/h
   if (!(v > 0.5 && v < 80)) return null;
@@ -1362,6 +1362,7 @@ function moverSuave(km, pos, pegado) {
 // (no con la hora actual) y la velocidad "ahora" pasa a 0: si no, el reloj
 // seguía corriendo en meta y la velocidad se quedaba clavada en el último valor.
 let enMeta = false;
+let sinLlegada = false;     // pasó el límite de la carrera y nadie la cerró: ni crono, ni previsiones, ni «directo»
 let haArrancado = false;
 
 // Odegaard12 enciende el GPS en la salida sobre las 08:15, pero la carrera sale a
@@ -1375,7 +1376,8 @@ function yaArrancado(data, km) {
   const salida = routeLatLon[0];
   let lejos = (km || 0) > METROS_PARA_ARRANCAR;
   if (salida && data.lat != null && data.lon != null) {
-    lejos = haversineKm([data.lat, data.lon], salida) > METROS_PARA_ARRANCAR;
+    // con más de 300 m hechos ya salió: en la segunda vuelta, al pasar por la línea, volvía a «En la salida»
+    lejos = (km || 0) > 0.3 || haversineKm([data.lat, data.lon], salida) > METROS_PARA_ARRANCAR;
   }
   return yaEsLaHora && lejos;
 }
@@ -1407,6 +1409,9 @@ function pintarNivel(texto) {
 function esMeta(data, km) {
   // la llegada la apunta el servidor una vez y ya no se desdice
   if (data.finished_at || data.status_label === 'Finalizada') return true;
+  if (data.lejos) return false;      // se fue del recorrido (a casa, en coche): por muchos km que sume no ha llegado
+  // el km sobre el trazado lo lleva el servidor, y la llegada también: aquí solo si apagó el móvil justo al llegar
+  if (data.km_ruta != null) return km >= totalRouteKm - 0.4 && ahoraServidor() - new Date(data.data_at) > 120000;
   if (!totalRouteKm || km == null || km < kmMinimosMeta()) return false;
   if (km >= totalRouteKm - 0.4) return true;
   const meta = routeLatLon[routeLatLon.length - 1];
@@ -1563,6 +1568,10 @@ function pollLive() {
       // antes de la hora no hay km: calentando o llegando en coche salía «En directo» con km inventados, y se quedaban de suelo
       const yaSalio = !!data.finished_at || (!!lastStartedAt && ahoraServidor() >= new Date(lastStartedAt).getTime());
       if (!yaSalio) { doneKm = 0; ultimoKmConocido = 0; anclaDelGps = false; }
+      else if (data.km_ruta != null) {
+        doneKm = data.km_ruta; proyectado = true;
+        if (data.lat != null && data.lon != null && routeLatLon.length) lejosDeRuta = projectOntoRoute(data.lat, data.lon).distKm;
+      }
       else if (data.lat != null && data.lon != null && routeLatLon.length) {
         const pr = projectOntoRoute(data.lat, data.lon);
         lejosDeRuta = pr.distKm;
@@ -1587,6 +1596,7 @@ function pollLive() {
       }
 
       enMeta = esMeta(data, doneKm);
+      sinLlegada = !enMeta && yaSalio && !!data.started_at && data.en_marcha === false;
       haArrancado = enMeta || yaArrancado(data, doneKm);
 
       // qué se enseña en cada momento: antes de salir, nada; en meta,
@@ -1625,7 +1635,7 @@ function pollLive() {
         // tiempo final = del pistoletazo a la llegada (o al último dato)
         document.getElementById('m-time').textContent =
           fmtFinal(new Date(llegada) - new Date(lastStartedAt));
-      } else if (!haArrancado) {
+      } else if (!haArrancado || sinLlegada) {
         document.getElementById('m-time').textContent = '—';
       } else {
         document.getElementById('m-time').textContent =
@@ -1662,7 +1672,9 @@ function pollLive() {
         estado.classList.remove('meta');
         estado.classList.remove('previo');
         const hora = lastStartedAt ? fmtTime(lastStartedAt) : CARRERA.hora_salida;
-        if (data.lat != null && !haArrancado) {
+        if (sinLlegada) {
+          ponerTexto('estado-carrera', 'Sin llegada registrada' + (ultimoDato ? ' · última señal ' + (doneKm ? 'en el km ' + num(doneKm) + ', ' : '') + 'a las ' + fmtTime(ultimoDato) : ''));
+        } else if (data.lat != null && !haArrancado) {
           // ya está compartiendo y se le ve en el mapa, pero aún no ha salido
           const quien = (CARRERA.corredor || {}).nombre;
           ponerTexto('estado-carrera', 'Sale a las ' + hora + ' · ' + (quien ? quien + ' ya está' : 'ya está') + ' en la salida');
@@ -1692,6 +1704,7 @@ function pollLive() {
         const pr = haArrancado && !enMeta && hueco > 240000 && data.status_label === 'En carrera'
           ? previsiones(doneKm, data.data_at) : null;
         if (enMeta) pildora('En meta', 'meta');
+        else if (sinLlegada) pildora('Terminada', 'meta');
         else if (data.status_label !== 'En carrera') {
           // carrera preparada para hoy o más adelante: que se vea que va a haber directo
           const hoy = new Date().toLocaleDateString('sv-SE', { timeZone: CARRERA.zona_horaria });
@@ -1701,7 +1714,8 @@ function pollLive() {
         else if (hueco > 240000) pildora('Sin cobertura', 'sin');
         else { pildora('En directo', 'vivo'); autoSeguirDirecto(); }
         pintarFantasma(pr ? pr.est : null);
-        if (pr) {
+        if (sinLlegada) pie.textContent = '';
+        else if (pr) {
           pie.textContent = 'Sin cobertura desde las ' + fmtTime(ultimoDato) + ', en el km ' + num(doneKm) + '. ' +
             'A su ritmo estará ahora hacia el km ' + num(pr.est, 0) + ' (la marca transparente del mapa).';
         } else if (ultimoDato && hueco > 240000 && data.status_label === 'En carrera') {
@@ -1747,7 +1761,7 @@ function pollLive() {
 // el tiempo transcurrido se refresca cada segundo aunque no llegue poll nuevo;
 // en meta NO se toca, que si no el cronómetro seguía corriendo
 setInterval(() => {
-  if (enMeta) return;
+  if (enMeta || sinLlegada) return;
   if (lastStartedAt) document.getElementById('m-time').textContent = fmtElapsedSince(lastStartedAt);
 }, 1000);
 
@@ -1901,8 +1915,14 @@ function repetirCarrera() {
 }
 document.getElementById('btn-repeticion').addEventListener('click', repetirCarrera);
 
-precargado('resultado.json', () => fetchConTiempo('resultado.json?_=' + Date.now(), 8000).then(r => r.ok ? r.json() : null))
-  .catch(() => null)
+// en una carrera archivada el resultado es la página: si falla, se vuelve a pedir (salía «tiempo final —» hasta recargar)
+const pedirResultado = () => fetchConTiempo('resultado.json?_=' + Date.now(), 8000).then(r => {
+  if (r.ok) return r.json();
+  if (ARCHIVADA && r.status !== 404) throw new Error('HTTP ' + r.status);
+  return null;
+}).catch(e => { if (!ARCHIVADA) throw e; return new Promise(ok => setTimeout(ok, 4000)).then(pedirResultado); });
+precargado('resultado.json', pedirResultado)
+  .catch(() => ARCHIVADA ? pedirResultado() : null)
   .then(d => { resultado = d; resultadoConsultado = true; pollLive(); });
 
 // ---------- avisos en el móvil (Web Push): salida, avituallamientos y meta, aunque la web esté cerrada ----------
@@ -1967,7 +1987,7 @@ precargado('resultado.json', () => fetchConTiempo('resultado.json?_=' + Date.now
       decir('Listo: te avisaremos de la salida, de cada avituallamiento y de la llegada a meta, aunque tengas la web cerrada.');
     } catch (e) {
       console.warn('[avisos]', e && e.name, e && e.message);
-      decir('No se pudieron activar los avisos. Comprueba la conexión y vuelve a intentarlo.');
+      decir(activando ? 'No se pudieron activar los avisos. Comprueba la conexión y vuelve a intentarlo.' : 'No se pudieron quitar los avisos: siguen activados. Comprueba la conexión y vuelve a intentarlo.');
     }
   });
 })();

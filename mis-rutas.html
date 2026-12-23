@@ -41,7 +41,8 @@
   .dir-botones { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; } .dir-botones .btn { margin: 0; padding: 0 4px; text-align: center; font-size: clamp(.92rem, 3.9vw, 1.15rem); }
   .dir-botones .btn:first-child { grid-column: 1 / -1; font-size: 1.35rem; }
   @media (min-width: 700px) { .dir-botones { grid-template-columns: repeat(3, 1fr); } .dir-botones .btn:first-child { grid-column: auto; font-size: 1.15rem; } }
-  .dir-botones + .sub { display: block; margin-top: 10px; }
+  .dir-mas { margin-top: 6px; } .dir-mas summary { list-style: none; text-transform: none; color: #a9b3a5; font: 600 .95rem system-ui, sans-serif; }
+  .dir-mas summary::-webkit-details-marker { display: none; } .dir-mas summary::after { content: "+"; margin-left: 8px; color: var(--accent); font: 700 1.2rem/1 system-ui, sans-serif; } .dir-mas[open] summary::after { content: "–"; }
   .dir-menos, .pie-cuenta { display: flex; flex-wrap: wrap; gap: 0 24px; margin-top: 6px; }
   .enl { min-height: 44px; padding: 0; border: 0; background: none; color: #a9b3a5; font: 600 .95rem system-ui, sans-serif; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
   .enl:hover { color: var(--papel); } .enl.peligro { color: #ff8a7a; }
@@ -87,7 +88,7 @@
   @media (prefers-reduced-motion: reduce) { .entra { animation: none; } .btn { transition: none; } }
 </style>
 <link rel="stylesheet" href="/cartel-panel.css?v=22">
-<link rel="stylesheet" href="/menu.css?v=1">
+<link rel="stylesheet" href="/menu.css?v=2">
 <style>.ver-clave{display:flex;gap:8px;align-items:center;margin:8px 0 4px;font-size:.95rem;color:var(--suave,#aab)}.ver-clave input{width:20px;height:20px;margin:0}.nota-acceso{margin:18px 0 0;font-size:.85rem;opacity:.7}</style>
 </head>
 <body class="mis">
@@ -130,13 +131,12 @@
     </div>
     <details id="propias" class="propias">
     <summary>Tus rutas</summary>
-    <div class="tarjeta entra">
+    <div class="tarjeta entra" id="card-lista" hidden>
       <h2>Rutas subidas</h2>
       <div id="lista"></div>
-      <p class="sub" id="lista-vacia" hidden>Aún no tienes ninguna. Sube tu primer GPX aquí debajo.</p>
     </div>
     <div class="tarjeta entra">
-      <h2>Subir una ruta</h2>
+      <h2 id="subir-tit">Subir una ruta</h2>
       <p class="sub">Expórtalo desde Strava, Komoot, Wikiloc o la web de la carrera.</p>
       <label for="nombre-nueva">Nombre (opcional)</label>
       <input type="text" id="nombre-nueva" maxlength="60" placeholder="Mi trail 2027">
@@ -227,10 +227,10 @@
     <button type="button" class="guia-sig" id="guia-sig">Siguiente ›</button>
   </div>
 </div>
-<script src="/avisos-movil.js?v=3"></script>
-<script src="/directo-movil.js?v=7"></script>
+<script src="/avisos-movil.js?v=4"></script>
+<script src="/directo-movil.js?v=8"></script>
 <script src="/foto-corredor.js?v=2"></script>
-<script src="/mis-rutas.js?v=38"></script>
-<script src="/marca-usuario.js?v=17" defer></script>
+<script src="/mis-rutas.js?v=39"></script>
+<script src="/marca-usuario.js?v=18" defer></script>
 </body>
 </html>

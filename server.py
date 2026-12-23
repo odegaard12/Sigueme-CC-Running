@@ -290,6 +290,11 @@ def live_publico():
         if ruta and min(km_entre((p["lat"], p["lon"]), x) for x in ruta) > dm.LEJOS_KM:
             p["lat"] = p["lon"] = None
             p["lejos"] = True
+    # su km sobre el trazado (sin zigzag del GPS ni la vuelta a casa): cada página lo calculaba por su cuenta y, en un circuito, al
+    # calentar trotando arriba y abajo de la salida se creía en el último km
+    tz = trazado() if d.get("ruta_km") and d.get("started_at") else None
+    if tz:
+        p["km_ruta"] = round(tz[1][-1] * tz[2] if d.get("finished_at") else d["ruta_km"][0] * tz[2], 2)
     # carrera.json "ocultar_m": si la salida o la meta son en casa, la posición
     # no se publica a menos de esos metros de ellas
     ocultar = carrera().get("ocultar_m") or 0
@@ -695,6 +700,7 @@ def preparacion():
     return {"archivada": slug_de(c) in {a[0] for a in carreras_archivadas()},
             "nombre": c.get("nombre"), "fecha": c.get("fecha"), "hora_salida": c.get("hora_salida"),
             "distancia_km": c.get("distancia_km"), "ruta_km": props.get("distance_km"),
+            "sin_altitud": bool(props) and len((leer_json("elevation.json") or {}).get("profile") or []) < 10,
             "avituallamientos": len(avit), "avisos": len((plan or {}).get("avisos", [])),
             "subidas": len((plan or {}).get("subidas", [])), "id_largo": len(clave_gps()) >= 30,
             "resultado_pendiente": os.path.exists(os.path.join(ROOT, "resultado.json")),
@@ -1110,8 +1116,31 @@ def igpsport_id(url):
     """Saca el id de cualquier enlace de iGPSPORT (share o livetracing)."""
     if not es_de_igpsport(url):
         return None
-    m = re.search(r"[?&]id=([^&]+)", url)
+    m = re.search(r"[?&]id=([\w.%-]+)", url)
     return m.group(1) if m else None
+
+
+def enlace_de(texto):
+    """El enlace dentro de lo que se pega: al compartir, la app copia una frase entera con el enlace en medio."""
+    m = re.search(r"https?://[^\s<>\"']+", texto if isinstance(texto, str) else "")
+    return m.group(0).rstrip(".,;)") if m else ""
+
+
+def probar_igpsport(texto):
+    """Qué pasa con ese enlace, sin tocar la carrera: (estado, frase). estado: recibiendo, esperando o mal."""
+    url = enlace_de(texto)
+    if not es_de_igpsport(url):
+        return "mal", "Ese enlace no es de iGPSPORT. Copia el del seguimiento en directo, desde su app."
+    if not igpsport_id(url):
+        return "mal", "El enlace está incompleto: le falta el número de tu ruta. Vuelve a copiarlo desde la app de iGPSPORT."
+    try:
+        telemetria, _ = leer_telemetria(url)
+    except Exception as exc:
+        print(f"[igpsport] prueba: {str(exc)[:160]}", flush=True)
+        return "esperando", "iGPSPORT no contesta ahora mismo. Se sigue intentando solo."
+    if telemetria and "lat" in telemetria:
+        return "recibiendo", "Recibido: ya está llegando tu posición."
+    return "esperando", "Enlace bueno. Falta que empieces la ruta en el ciclocomputador, con su app abierta en el móvil."
 
 
 def decode_polyline(encoded):
@@ -1154,11 +1183,13 @@ def extract_igpsport(payload):
     # 26/09: el seguimiento nuevo no dio datos y no quedó su respuesta)
     ruta = datos.get("route") if isinstance(datos.get("route"), dict) else datos
     resumen = ruta.get("summary") or datos.get("summary") or {}
+    resumen = resumen if isinstance(resumen, dict) else {}
     fuera = {}
 
     coords = ruta.get("gpsCoords") or datos.get("gpsCoords") or ""
     puntos = decode_polyline(coords) if isinstance(coords, str) else []
-    if puntos:
+    # una polilínea cortada daba un punto imposible (o el 0,0, en el golfo de Guinea)
+    if puntos and abs(puntos[-1][0]) <= 90 and abs(puntos[-1][1]) <= 180 and puntos[-1] != (0.0, 0.0):
         fuera["lat"], fuera["lon"] = puntos[-1]
 
     for clave, campo, sentinelas in (
@@ -1377,16 +1408,21 @@ def km_entre(a, b):
     return 2 * 6371 * math.asin(math.sqrt(h))
 
 
-def ha_llegado(t, se_alejo=False):
+def ha_llegado(t, se_alejo=False, avance=None):
     """A menos de 200 m del punto de meta, y o bien con los km mínimos hechos
     (carrera.json, km_minimos_meta), o
-    bien habiéndose alejado antes más de 5 km de meta. La ruta solo pasa tan
-    cerca de meta en la salida (km 0-0,2) y en los últimos 200 m.
+    bien habiéndose alejado antes más de 5 km de meta.
     ⚠️ Solo con los km mínimos, un seguimiento nuevo empezado a mitad de carrera
-    (que cuenta desde 0) no llegaba nunca a meta: pasó el 26/09."""
+    (que cuenta desde 0) no llegaba nunca a meta: pasó el 26/09.
+    ⚠️ Y en un circuito a vueltas la ruta pasa por meta en cada una: con el 80 % de los km (o tras alejarse 5 km) se daba la llegada
+    una vuelta antes. `avance` es su km sobre el trazado: tiene que ir ya por el final (o llevar casi todos los km hechos)."""
     if t.get("lat") is None or t.get("lon") is None:
         return False
-    if (t.get("dist_km") or 0) < km_minimos_meta() and not se_alejo:
+    hechos, tz = t.get("dist_km") or 0, trazado() if avance else None
+    al_final = bool(tz) and avance[0] >= tz[1][-1] - 0.3
+    if hechos < km_minimos_meta() and not se_alejo and not (al_final and hechos >= 1):
+        return False
+    if tz and not al_final and not carrera().get("km_minimos_meta") and hechos < 0.97 * tz[1][-1] * tz[2]:
         return False
     try:
         return km_entre((t["lat"], t["lon"]), punto_de_meta()) < 0.2
@@ -1621,16 +1657,34 @@ def _repetido(p):
     return False
 
 
+def marca_salida(c):
+    """Qué carrera es (día y hora), para no volver a poner en marcha sola una que ya se dejó a cero o se archivó."""
+    return f"{c.get('fecha')} {c.get('hora_salida')}"
+
+
 def arranque_por_gps(live, puntos):
     """⚠️ 1/11/2026: con Traccar (iPhone) no hay EMPEZAR en el móvil y la web siguió «Sin iniciar» toda la carrera
     con 1.529 puntos llegando. El día de la carrera, el primer punto con posición desde 1 h antes de la salida (y
     hasta el límite) la pone en marcha, como EMPEZAR en la app Android: crono desde la hora oficial. Una vez."""
-    if live.get("started_at") or os.path.exists(os.path.join(ROOT, "resultado.json")):
+    c = carrera()
+    oficial = salida_oficial()
+    try:      # una carrera anterior terminada y sin archivar no impide que arranque la de hoy (EMPEZAR en la app ya lo hacía así)
+        anterior = live.get("finished_at") and oficial and datetime.fromisoformat(live["started_at"]) < oficial - timedelta(hours=20)
+    except (KeyError, TypeError, ValueError):
+        anterior = False
+    if live.get("started_at") and not anterior:
         return live
+    # dejada a cero o archivada después de su hora: con el reloj aún encendido, el siguiente punto la volvía a poner «en directo»
+    if live.get("no_arrancar") == marca_salida(c):
+        return live
+    try:
+        if oficial and os.path.getmtime(os.path.join(ROOT, "resultado.json")) > oficial.timestamp():
+            return live                       # ya tiene su resultado subido
+    except OSError:
+        pass
     # la app Android tiene su EMPEZAR (y manda puntos de prueba antes): esto es para Traccar y el reloj
     if not any(p["lat"] is not None and p.get("origen") != "app" for p in puntos):
         return live
-    c = carrera()
     try:
         zona = zona_carrera()
         salida = datetime.fromisoformat(f"{c['fecha']}T{c['hora_salida']}").replace(tzinfo=zona)
@@ -1772,13 +1826,13 @@ def recibir_gps(puntos):
             libre = fuera >= dm.FUERA_LIBRE
             km = dm._elegir_km(tz[1], tz[0], p["lat"], p["lon"], km0, p["t"] - t_ult if t_ult else None, libre)
             if km is None or km <= km0:
-                avance = [km0, t0 if km is None else p["t"], fuera + 1 if km is None else 0, p["t"]]
+                avance = p["_avance"] = [km0, t0 if km is None else p["t"], fuera + 1 if km is None else 0, p["t"]]
                 continue
             while len(cruces) < int(km * tz[2] + 1e-6) < 1000:
                 k = (len(cruces) + 1) / tz[2]
                 # seguimiento empezado a mitad: de los km que no se vieron no se inventa la hora
-                cruces.append(None if libre else round(t0 + min(1.0, max(0.0, (k - km0) / (km - km0))) * (p["t"] - t0)))
-            avance = [km, p["t"], 0, p["t"]]
+                cruces.append(None if libre or k <= km0 else round(t0 + min(1.0, max(0.0, (k - km0) / (km - km0))) * (p["t"] - t0)))
+            avance = p["_avance"] = [km, p["t"], 0, p["t"]]
     patch = {"gps_t": ultimo["t"], "fuente_posicion": "movil", "gps_origen": manda,
              "gps_dist_km": round(dist, 3), "gps_ult": previo}
     if len(cruces) != cruces_antes:
@@ -1810,7 +1864,8 @@ def recibir_gps(puntos):
     lejos = bool(live.get("lejos_de_meta"))
     base = live.get("dist_km") or 0
     for q in en_carrera:
-        if not live.get("finished_at") and "finished_at" not in patch and                 ha_llegado({"lat": q["lat"], "lon": q["lon"], "dist_km": max(base, q.get("_dist", dist))}, lejos):
+        if not live.get("finished_at") and "finished_at" not in patch and \
+                ha_llegado({"lat": q["lat"], "lon": q["lon"], "dist_km": max(base, q.get("_dist", dist))}, lejos, q.get("_avance", avance)):
             patch["finished_at"] = datetime.fromtimestamp(q["t"], timezone.utc).isoformat()
         lejos = lejos or alejado_de_meta(q["lat"], q["lon"])
     if lejos and not live.get("lejos_de_meta"):
@@ -1820,8 +1875,32 @@ def recibir_gps(puntos):
         patch["speed_kmh"] = round(ultimo["kmh"], 1)
     else:
         patch["speed_kmh"] = round(velocidad, 1) if velocidad is not None else None
+    # en meta se acabaron los km: con el móvil encendido, la vuelta a casa en coche sumaba y «Hoy» daba 25 km y un ritmo falso
+    fin = patch.get("finished_at") or live.get("finished_at")
+    try:
+        tope = datetime.fromisoformat(fin).timestamp() + 60 if fin else None
+    except ValueError:
+        tope = None
+    if tope and ultimo["t"] > tope:
+        hechos = [q["_dist"] for q in puntos if "_dist" in q and q["t"] <= tope]
+        dist = hechos[-1] if hechos else live.get("gps_dist_km") or 0.0
+        patch.update(gps_dist_km=round(dist, 3), dist_km=round(max(live.get("dist_km") or 0, dist), 2), speed_kmh=None)
+        if "km_t" in patch:
+            patch["km_t"] = [x for x in cruces if x is None or x <= tope]
     patch.update(extra)
     merge_live(patch)
+
+
+def avanzar(avance, lat, lon, t, salida_t):
+    """El siguiente avance sobre el trazado con un punto suelto (iGPSPORT); mismo formato que en recibir_gps."""
+    tz, dm = trazado(), herramienta("directos")
+    if not tz:
+        return avance
+    km0, t0, fuera, t_ult = avance or [0.0, salida_t, 0, None]
+    km = dm._elegir_km(tz[1], tz[0], lat, lon, km0, t - (t_ult or salida_t), fuera >= dm.FUERA_LIBRE)
+    if km is None:
+        return [km0, t0, fuera + 1, t]
+    return [max(km0, km), t, 0, t]
 
 
 def huella(t):
@@ -1833,18 +1912,43 @@ def poll_loop(url, stop_event):
     first = True
     fallos = 0
     sin_datos = False
-    ultima_huella = None
+    # al relanzarse (reinicio, cambio de Pi) lo último ya visto no es «nuevo»: la posición vieja salía como recién llegada
+    inicial = read_live()
+    ultima_huella = tuple(inicial["igps_huella"]) if isinstance(inicial.get("igps_huella"), list) else None
+    # lo que hay que sumar a los km de iGPSPORT para que sean los de la carrera (se guarda: sobrevive a un reinicio)
+    ajuste = _numero(inicial.get("igps_ajuste"))
     ultimos_sensores = None
     frenados = False
     sums = {"speed_kmh": 0.0, "hr": 0.0, "cadence": 0.0}
     counts = {"speed_kmh": 0, "hr": 0, "cadence": 0}
     while not stop_event.is_set():
         try:
+            fin = read_live()
+            if fin.get("finished_at") and hace_segundos(fin["finished_at"]) > 900:
+                # sin nadie que pulsara «Terminar» se le seguía preguntando a iGPSPORT cada 20 s días y días
+                if fin.get("livetrack_url") == url:
+                    merge_live({"livetrack_url": None, "extract_status": None})
+                print("[poller] 15 min en meta: se deja de consultar iGPSPORT", flush=True)
+                break
             telemetry, via = leer_telemetria(url)
             if stop_event.is_set():
                 break                     # lo pararon mientras preguntaba: no escribir datos viejos
             if telemetry:
-                patch = dict(telemetry)
+                estado = read_live()
+                salida_hace = hace_segundos(estado.get("started_at")) if estado.get("started_at") else -1
+                nuevo = huella(telemetry) != ultima_huella
+                cruda = huella(telemetry)
+                if telemetry.get("dist_km") is not None:
+                    crudos = telemetry["dist_km"]
+                    if salida_hace < 0 or (ajuste is None and crudos > 1 + salida_hace / 45):
+                        # antes de la salida, o más de 80 km/h de media: los hizo yendo hasta allí. Contándolos, estar en la
+                        # salida (junto a la meta) con «los km hechos» daba la carrera por terminada nada más empezar
+                        ajuste = -crudos
+                    elif ajuste is None:
+                        # vuelto a empezar a mitad de carrera, iGPSPORT cuenta desde 0: los km de la web no van hacia atrás
+                        ajuste = max(0.0, (estado.get("dist_km") or 0) - crudos)
+                    telemetry["dist_km"] = max(0.0, round(crudos + ajuste, 2))
+                patch = dict(telemetry, igps_ajuste=ajuste)
                 # iGPSPORT ya da sus propias medias; solo las calculamos
                 # nosotros cuando la fuente no las trae
                 for key in ("speed_kmh", "hr", "cadence"):
@@ -1858,16 +1962,18 @@ def poll_loop(url, stop_event):
                 # "Última actualización: ahora" con la posición congelada, y en
                 # meta el tiempo final seguía creciendo. data_at solo avanza
                 # cuando el dato cambia de verdad.
-                nuevo = huella(telemetry) != ultima_huella
                 sensores = (telemetry.get("hr"), telemetry.get("cadence"))
                 # igpsport_at: cuándo dio iGPSPORT algo nuevo por última vez.
                 # La web oculta pulso y cadencia si lleva 3 min callado: si su
                 # directo muere, se quedaban clavados en el último valor.
+                if not nuevo and ultimos_sensores is None:
+                    ultimos_sensores = sensores       # recién relanzado y sin nada nuevo: tampoco el pulso es de ahora
                 if nuevo or sensores != ultimos_sensores:
                     ultimos_sensores = sensores
                     patch["igpsport_at"] = datetime.now(timezone.utc).isoformat()
                 if nuevo:
-                    ultima_huella = huella(telemetry)
+                    ultima_huella = cruda
+                    patch["igps_huella"] = list(cruda)
                     patch["data_at"] = datetime.now(timezone.utc).isoformat()
                     apuntar_historial("igpsport", **{k: telemetry.get(k) for k in (
                         "lat", "lon", "dist_km", "elapsed", "speed_kmh", "hr", "cadence")})
@@ -1889,14 +1995,25 @@ def poll_loop(url, stop_event):
                 patch["igpsport_aviso"] = None
                 # la hora de llegada se apunta UNA vez: si después sigue
                 # pedaleando (hasta el coche, a casa) el tiempo final no crece
+                # ⚠️ solo con la salida dada: yendo en coche a la salida con el aparato encendido,
+                # llegar allí (junto a la meta) daba la carrera por terminada antes de empezar
                 estado = read_live()
-                se_alejo = estado.get("lejos_de_meta") or alejado_de_meta(
-                    telemetry.get("lat"), telemetry.get("lon"))
+                avance = estado.get("ruta_km")
+                if nuevo and salida_hace >= 0 and "lat" in patch and not estado.get("finished_at"):
+                    avance = patch["ruta_km"] = avanzar(avance, telemetry["lat"], telemetry["lon"], time.time(), time.time() - salida_hace)
+                se_alejo = salida_hace >= 0 and (estado.get("lejos_de_meta") or alejado_de_meta(
+                    telemetry.get("lat"), telemetry.get("lon")))
                 if se_alejo and not estado.get("lejos_de_meta"):
                     patch["lejos_de_meta"] = True
-                if ha_llegado(telemetry, se_alejo) and not estado.get("finished_at") \
-                        and estado.get("started_at"):
+                if salida_hace >= 0 and ha_llegado(telemetry, se_alejo, avance) and not estado.get("finished_at"):
                     patch["finished_at"] = datetime.now(timezone.utc).isoformat()
+                if estado.get("finished_at"):
+                    # ya en meta: los km no crecen camino del coche y, a los 15 min, la posición deja de salir (como con el móvil)
+                    for k in ("dist_km", "elapsed", "speed_kmh_avg", "hr_avg", "cadence_avg"):
+                        patch.pop(k, None)
+                    if hace_segundos(estado["finished_at"]) > 900:
+                        for k in ("lat", "lon", "speed_kmh", "hr", "cadence", "data_at", "fuente_posicion"):
+                            patch.pop(k, None)
                 merge_live(patch)
                 fallos = 0
                 sin_datos = False
@@ -2021,7 +2138,7 @@ def arrancar_simulacion(segundos=120):
     hilo = threading.Thread(target=simular_loop, args=(stop_event, segundos, puntos), daemon=True)
     simulador["thread"] = hilo
     simulador["stop"] = stop_event
-    merge_live({"started_at": datetime.now(timezone.utc).isoformat(), "livetrack_url": None,
+    merge_live({"started_at": datetime.now(timezone.utc).isoformat(), "livetrack_url": None, "ruta_km": None,
                 "finished_at": None})
     hilo.start()
 
@@ -2080,7 +2197,7 @@ class _Servidor(http.server.ThreadingHTTPServer):
             self._plazas.release()
 
 
-ESTILOS_WEB = '<link rel="stylesheet" href="/cartel.css?v=42"><link rel="stylesheet" href="/menu.css?v=1">'
+ESTILOS_WEB = '<link rel="stylesheet" href="/cartel.css?v=44"><link rel="stylesheet" href="/menu.css?v=2">'
 
 
 def cabecera_web(actual=""):
@@ -2112,7 +2229,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                   f'<div class="bajo"><p>{texto} <small>(error {code})</small></p></div></div>'
                   '<main><section class="oscuro"><div class="hero-botones" style="margin-top:18px"><a class="boton-hero" href="/inicio">Ir al inicio</a>'
                   '<a class="boton-hero claro" href="/carreras/">Ver las carreras</a></div></section></main>'
-                  '<script src="/marca-usuario.js?v=17" defer></script></body></html>').encode()
+                  '<script src="/marca-usuario.js?v=18" defer></script></body></html>').encode()
         self.send_response(code, titulo)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(cuerpo)))
@@ -2532,7 +2649,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 f'<div class="bajo"><p>{bajo}</p></div></div>'
                 f'<main>{en_marcha}<section class="oscuro" aria-label="Todas las carreras">'
                 f'{"".join(filas) or "<p class=vacio>Todavía no hay carreras archivadas.</p>"}</section></main>'
-                f'<footer class="pie"></footer><script src="/marca-usuario.js?v=17" defer></script></body></html>').encode("utf-8")
+                f'<footer class="pie"></footer><script src="/marca-usuario.js?v=18" defer></script></body></html>').encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(html)))
@@ -2685,10 +2802,17 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         14:51, el tiempo final habría salido de cuando se cortó el directo."""
         escrita = str(data.get("hora_llegada") or "").strip()
         if escrita and self.hora_a_iso(escrita):
-            llegada = datetime.fromisoformat(self.hora_a_iso(escrita))
-            if llegada > datetime.now(timezone.utc) + timedelta(minutes=5):
-                llegada -= timedelta(days=1)          # escrita pasada la medianoche
-            return llegada.isoformat()
+            llegada, ahora = datetime.fromisoformat(self.hora_a_iso(escrita)), datetime.now(timezone.utc)
+            try:      # la primera vez que fue esa hora desde la salida (escrita al día siguiente caía en el día equivocado)
+                salio = datetime.fromisoformat(actual["started_at"])
+                while llegada - timedelta(days=1) > salio:
+                    llegada -= timedelta(days=1)
+                if llegada <= salio:
+                    llegada += timedelta(days=1)
+            except (KeyError, TypeError, ValueError):
+                if llegada > ahora + timedelta(minutes=5):
+                    llegada -= timedelta(days=1)          # escrita pasada la medianoche
+            return llegada.isoformat() if llegada <= ahora + timedelta(minutes=5) else None
         if actual.get("finished_at"):
             return actual["finished_at"]
         ultimo = actual.get("data_at")
@@ -2972,7 +3096,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 self._send_json(403, {"error": "identificador incorrecto"})
                 return
             st = dm.estado(ROOT, c["id"], co["cid"])
-            self._send_json(200, {"retirado": bool(st.get("retirado")), "foto": bool(st.get("foto")), "movil": dm.movil(st)})
+            self._send_json(200, {"retirado": bool(st.get("retirado")), "puede_volver": bool(st.get("retirado")) and time.time() <= dm.fin(c), "foto": bool(st.get("foto")), "movil": dm.movil(st)})
             return
         if ruta == "/api/invitado/volver":           # deshacer «Retirarme»: basta el identificador del móvil
             ip = "ret:" + self.ip_cliente()
@@ -3040,6 +3164,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     hecho = dm.borrar(ROOT, str(d.get("id") or ""), usuario)
                     self._send_json(200 if hecho else 404, {"ok": True} if hecho else {"error": "esa carrera no existe"})
                     return
+                hasta = (inv.activo(ROOT, usuario) or {}).get("caduca") if usuario != inv.DUENO else None
+                if hasta and str(dm.fecha_creible(d.get("fecha"))) > hasta:
+                    raise ValueError(f"tu acceso acaba el {hasta[8:]}/{hasta[5:7]}/{hasta[:4]} y entonces se borra lo tuyo: pide que te lo alarguen para esa fecha")
                 r = inv._leer_ruta(ROOT, usuario, str(d.get("ruta") or ""))
                 # la compartida de la carrera principal dura lo mismo que ella (la portada lleva a una y a otra)
                 c0 = carrera()
@@ -3256,13 +3383,19 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if (c.get("km_minimos_meta") or 0) >= resumen["distancia_km"]:
             c.pop("km_minimos_meta", None)
         escribir_json("carrera.json", c)
+        # los avituallamientos que quedan más allá de la meta eran de otra ruta (y con ellos «Guardar» daba error)
+        avit = leer_json("aid_stations.json") or []
+        caben = [a for a in avit if (a.get("km") or 0) <= resumen["distancia_km"]]
+        if len(caben) != len(avit):
+            escribir_json("aid_stations.json", caben)
         try:
             plan = generar_plan()
         except Exception as exc:
             print(f"[gpx] no se pudo rehacer el plan: {exc!r}", flush=True)
             plan = None
         apuntar_historial("gpx", km=resumen["distancia_km"], puntos=resumen["puntos_gpx"])
-        self._send_json(200, {"ok": True, "resumen": resumen, "carrera": c, "plan": plan, "preparacion": preparacion()})
+        self._send_json(200, {"ok": True, "resumen": resumen, "carrera": c, "plan": plan, "avituallamientos": len(caben),
+                              "avituallamientos_fuera": len(avit) - len(caben), "preparacion": preparacion()})
 
     def _subida(self, maximo, que):
         """Cuerpo de una subida del panel (con sesión), o None si ya se contestó."""
@@ -3363,7 +3496,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 return
             plan = generar_plan(antes / 1000 if antes else 0.3, cada or None, forzar=True)
             if plan is None:
-                self._send_json(400, {"error": "falta la ruta con perfil: sube antes el GPX"})
+                self._send_json(400, {"error": "esta ruta no trae altitud y sin ella no hay avisos: sube un GPX con altitud (Strava, Komoot y Wikiloc la llevan)"
+                                      if (leer_json("route.geojson") or {}).get("features") else "falta la ruta: sube antes el GPX"})
                 return
             self._send_json(200, {"ok": True, "plan": plan, "preparacion": preparacion()})
             return
@@ -3476,6 +3610,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             respuesta = dm.plan_app(c)
             if cuerpo.get("accion") == "empezar":
                 respuesta["estado"], respuesta["mensaje"] = dm.empezar_desde_app(ROOT, ident)
+                if ident in espejos_del_dueno():             # la principal es la misma carrera: si no, su panel seguía en «antes de salir»
+                    self._empezar_desde_app(cuerpo.get("t"))
             self._send_json(200, respuesta)
             return
         clave = clave_gps()
@@ -3737,6 +3873,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self._send_json(200, {"ok": True, "gps_id": clave_gps(), "live": read_live(), "preparacion": preparacion()})
             return
 
+        if accion == "probar_igpsport":
+            estado, texto = probar_igpsport(data.get("url"))
+            self._send_json(200, {"ok": True, "estado": estado, "texto": texto})
+            return
+
         if accion == "simular":
             if self._en_carrera() and read_live().get("status_label") != "SIMULACIÓN":
                 self._send_json(409, {"error": "hay una carrera en marcha: no se puede simular encima"})
@@ -3790,7 +3931,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             apuntar_historial("reset")
             parar_simulacion()
             stop_previous_poller()
+            oficial = salida_oficial()
             current = merge_live({
+                "no_arrancar": marca_salida(carrera()) if oficial and datetime.now(timezone.utc) >= oficial else None,
                 "status_label": "Sin iniciar", "livetrack_url": None,
                 "extract_status": None, "started_at": None, "elapsed": None,
                 "lat": None, "lon": None, "speed_kmh": None, "speed_kmh_avg": None,
@@ -3798,7 +3941,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 "dist_km": None, "data_at": None, "finished_at": None,
                 "gps_t": None, "gps_at": None, "bateria_movil": None,
                 "gps_dist_km": None, "gps_ult": None, "igpsport_at": None,
-                "fuente_posicion": None, "igpsport_aviso": None, "lejos_de_meta": None,
+                "fuente_posicion": None, "igpsport_aviso": None, "igps_huella": None, "igps_ajuste": None, "lejos_de_meta": None,
                 "hr_t": None, "hr_at": None, "hr_suma": None, "hr_n": None, "gps_origen": None, "gps_rechazado_at": None, "km_t": None,
                 "ruta_km": None, "aviso_id": None, "aviso_t": None, "aviso_texto": None, "aviso_km": None,
             })
@@ -3813,17 +3956,21 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return
 
         if accion == "stop":
-            parar_simulacion()
-            stop_previous_poller()
             # ⚠️ Antes borraba started_at y las medias: pulsar "Finalizar" en
             # meta dejaba la web sin tiempo final y sin medias justo cuando
             # todo el mundo mira el resultado. Solo se para la consulta.
             actual = read_live()
+            llegada = self.hora_de_llegada(data, actual)
+            if not llegada:
+                self._send_json(400, {"error": f"a las {data['hora_llegada']} aún no había terminado: revisa la hora de llegada"})
+                return
+            parar_simulacion()
+            stop_previous_poller()
             current = merge_live({
                 "status_label": "Finalizada", "livetrack_url": None, "extract_status": None,
                 # si el GPS ya marcó la llegada se respeta; si no (móvil muerto
                 # en los últimos km), vale la hora del último dato recibido
-                "finished_at": self.hora_de_llegada(data, actual),
+                "finished_at": llegada,
             })
             self._send_json(200, {"ok": True, "live": current})
             return
@@ -3850,6 +3997,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         # aunque sea el mismo: si lo vuelves a pegar es que quieres empezar
         new_url = data.get("livetrack_url")
         if new_url:
+            new_url = patch["livetrack_url"] = enlace_de(new_url) or str(new_url).strip()
+            if not enlace_de(new_url):
+                self._send_json(400, {"error": "ahí no hay ningún enlace (empieza por https://)"})
+                return
+            if es_de_igpsport(new_url) and not igpsport_id(new_url):
+                self._send_json(400, {"error": "el enlace está incompleto: le falta el número de tu ruta"})
+                return
+            patch["igps_huella"] = patch["igps_ajuste"] = patch["igpsport_at"] = patch["igpsport_aviso"] = None
             patch.setdefault("status_label", "En carrera")
             patch["finished_at"] = None
             patch["extract_status"] = "buscando…"
@@ -3858,7 +4013,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             # así, pegar otro enlace a mitad de carrera (móvil muerto, app
             # cerrada...) no reinicia el cronómetro.
             actual = read_live()
-            if not actual.get("started_at") or actual.get("finished_at"):
+            corriendo = bool(actual.get("started_at") and not actual.get("finished_at"))
+            if not corriendo:
                 # carrera nueva: fuera los km y el pulso de la anterior (o de una
                 # prueba en casa), como en _empezar; si no, se sumaba casa→salida
                 patch.update({"gps_dist_km": 0, "gps_ult": None, "gps_t": None, "gps_at": None, "gps_origen": None,
@@ -3884,9 +4040,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             else:
                 iso = self._salida_iso(valor)
                 if iso:
-                    patch["hora_salida"] = valor
-                    en_marcha = new_url or read_live().get("livetrack_url")
-                    if en_marcha:
+                    if not (new_url and corriendo):
+                        patch["hora_salida"] = valor
+                    # ⚠️ volver a pegar el enlace en marcha no toca la salida: con la carrera retrasada (empezada a mano a las
+                    # 10:30) la devolvía a la hora oficial y el tiempo sumaba media hora
+                    if not corriendo if new_url else read_live().get("livetrack_url"):
                         patch["started_at"] = iso
 
         current = merge_live(patch)

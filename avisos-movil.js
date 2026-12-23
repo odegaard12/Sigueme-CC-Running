@@ -42,7 +42,7 @@ window.avisosMovil = function (cont, ident) {
       }
       const actual = await reg.pushManager.getSubscription();
       if (activo) {
-        if (actual) await post('/api/push/mio/baja', { ident, endpoint: actual.endpoint }).catch(() => {});
+        if (actual) { const r = await post('/api/push/mio/baja', { ident, endpoint: actual.endpoint }); if (!r.ok) throw new Error('baja ' + r.status); }
         activo = false; try { localStorage.removeItem(clave); } catch (e) { /* da igual */ }
         pintar(); return dec('Avisos de subidas desactivados en este móvil.');
       }
@@ -58,7 +58,7 @@ window.avisosMovil = function (cont, ident) {
       pintar(); dec('Listo: en la carrera te avisaremos de cada subida, cima y del último km en este móvil. Solo llegan con cobertura.');
     } catch (e) {
       console.warn('[avisos subidas]', e && e.name, e && e.message);
-      dec('No se pudieron activar los avisos. Comprueba la conexión y vuelve a intentarlo.');
+      dec(activo ? 'No se pudieron quitar los avisos: siguen activados. Comprueba la conexión y vuelve a intentarlo.' : 'No se pudieron activar los avisos. Comprueba la conexión y vuelve a intentarlo.');
     } finally { btn.disabled = false; }
   });
   pb.addEventListener('click', async () => {

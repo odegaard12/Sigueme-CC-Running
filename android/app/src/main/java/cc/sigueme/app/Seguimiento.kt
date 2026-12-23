@@ -41,12 +41,13 @@ class Seguimiento : Service(), LocationListener {
     private var ultimoAviso = 0L
     private var ultimaFija = 0L
     private var sinEncajar = 0            // lecturas seguidas sin sitio en la ruta
-    private var ultimaLectura = 0L
     private var avisadoSinGps = false
     private val vigia = android.os.Handler(Looper.getMainLooper())
     // el GPS se calla (el móvil lo duerme, muy tapado): antes, ni un aviso y la familia veía «sin señal» sin saberlo él
     private val mirarGps = object : Runnable {
         override fun run() {
+            // sin una sola lectura del GPS (en casa, bajo techo) no se miraba nada de esto y el seguimiento no se paraba nunca
+            if (tocaParar(pendientes(this@Seguimiento))) return
             if (!avisadoSinGps && System.currentTimeMillis() - ultimaLectura > 3 * 60_000) {
                 avisadoSinGps = true
                 avisar(this@Seguimiento, "Sin señal GPS · saca el móvil o mira que la ubicación esté encendida")
@@ -70,13 +71,9 @@ class Seguimiento : Service(), LocationListener {
         super.onCreate()
         canales(this)
         recargarPlan()
-        val n = fija("Siguiendo la carrera", plan?.nombre ?: "Sin plan: solo se manda la posición")
         // ⚠️ Si Android relanza el servicio desde segundo plano (lo mató por memoria),
         // en Android 14 puede no dejar arrancarlo: fuera limpio, sin bucle de cierres
-        try {
-            if (Build.VERSION.SDK_INT >= 29) startForeground(FIJA, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
-            else startForeground(FIJA, n)
-        } catch (e: Exception) {
+        try { alFrente() } catch (e: Exception) {
             avisar(this, "Seguimiento detenido · abre Sígueme CC y pulsa EMPEZAR")
             stopSelf(); return
         }
@@ -90,10 +87,23 @@ class Seguimiento : Service(), LocationListener {
         ultimaLectura = System.currentTimeMillis()
         vigia.postDelayed(mirarGps, 60_000)
         lm = getSystemService(LOCATION_SERVICE) as LocationManager
+        pedirGps()
+    }
+
+    private fun alFrente() {
+        val n = fija("Siguiendo la carrera", plan?.nombre ?: "Sin plan: solo se manda la posición")
+        if (Build.VERSION.SDK_INT >= 29) startForeground(FIJA, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+        else startForeground(FIJA, n)
+    }
+
+    private fun pedirGps() {
         try {
             lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 5000L, 0f, this, Looper.getMainLooper())
         } catch (e: SecurityException) {
             avisar(this, "Seguimiento detenido · falta el permiso de ubicación precisa")
+            stopSelf()
+        } catch (e: IllegalArgumentException) {          // una tableta sin GPS: la app se cerraba sin decir por qué
+            avisar(this, "Seguimiento detenido · este aparato no tiene GPS")
             stopSelf()
         }
     }
@@ -101,8 +111,24 @@ class Seguimiento : Service(), LocationListener {
     /** Hasta cuándo sigue como mucho: sin plan, 14 h desde EMPEZAR. */
     private fun finMaximo(): Long = prefs(this).getLong("empezar_t", 0L).let { t -> (if (t > 0) t else System.currentTimeMillis()).let { plan?.finMaximo(it) ?: (it + 14 * 3600_000L) } }
 
-    // si Android mata el proceso, que lo vuelva a arrancar en cuanto pueda
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int) = START_STICKY
+    /** Lo que para el seguimiento solo: el límite de la carrera, o 15 min después de meta. */
+    private fun tocaParar(pend: Int): Boolean {
+        val ahora = System.currentTimeMillis()
+        val meta = prefs(this).getLong("meta_t", 0)
+        val pasada = ahora > finMaximo()
+        if (!pasada && !(meta > 0 && acabada(ahora - meta, pend))) return false
+        if (pasada) avisar(this, "Seguimiento parado · pasó el límite de la carrera")
+        prefs(this).edit().remove("km_t").remove("meta_t").apply()      // acabada: la próxima, desde cero
+        stopSelf()
+        return true
+    }
+
+    // si Android mata el proceso, que lo vuelva a arrancar en cuanto pueda. ⚠️ Relanzado así, desde segundo plano, Android 11
+    // o más no le da la ubicación: al abrir la app se le llama otra vez (onResume) y aquí vuelve a pedirla, ya con permiso
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (corriendo && ::lm.isInitialized) try { alFrente(); pedirGps() } catch (e: Exception) {}
+        return START_STICKY
+    }
 
     /** ⚠️ Solo se da por cargado si se entiende: leer un plan.json a medio escribir
      *  dejaba la app sin avisos toda la carrera. Si falla, se queda el anterior. */
@@ -131,15 +157,13 @@ class Seguimiento : Service(), LocationListener {
         val p = prefs(this)
         // ⚠️ ANTES de apuntar este punto: contándolo, la cola nunca estaba a 0 y el seguimiento no se paraba solo en meta
         val pend = pendientes(this)
-        apuntar(this, l, bateria())
         recargarPlan()
         val ahora = System.currentTimeMillis()
         ultimaLectura = ahora; avisadoSinGps = false
-        // retirado y sin pulsar PARAR: antes seguía mandando dónde estaba, sin fin
-        if (ahora > finMaximo()) {
-            avisar(this, "Seguimiento parado · pasó el límite de la carrera")
-            p.edit().remove("km_t").remove("meta_t").apply(); stopSelf(); return
-        }
+        // retirado y sin pulsar PARAR, o en meta hace rato (también camino del coche). Antes de apuntar: el GPS que vuelve horas
+        // después, ya en casa, no se manda
+        if (tocaParar(pend)) return
+        apuntar(this, l, bateria())
         val e = p.edit()                     // un solo guardado por lectura (antes, tres)
         var texto = "Sin plan de avisos"
         val pl = plan
@@ -164,19 +188,13 @@ class Seguimiento : Service(), LocationListener {
                 // meta: aviso y, a los 15 min, el seguimiento se para solo (batería y,
                 // sobre todo, que no se siga publicando dónde estás después)
                 if (k >= pl.distancia - 0.1) {
-                    val meta = p.getLong("meta_t", 0)
-                    if (meta == 0L) {
+                    if (p.getLong("meta_t", 0) == 0L) {
                         e.putLong("meta_t", ahora)
                         avisar(this, "¡Meta! · el seguimiento se para solo en 15 min")
-                    } else if (acabada(ahora - meta, pend)) {
-                        e.remove("km_t").remove("meta_t").apply(); stopSelf(); return      // acabada: la próxima, desde cero
                     }
                 }
             }
         }
-        // lejos de la ruta después de meta (camino del coche): también se para a los 15 min
-        val metaT = p.getLong("meta_t", 0)
-        if (metaT > 0 && acabada(ahora - metaT, pend)) { e.remove("km_t").remove("meta_t").apply(); stopSelf(); return }
         e.putString("estado_km", texto).apply()
         // la notificación fija, una vez por minuto: cada 5 s gastaba y alguna app de
         // pulsera la podía reenviar
@@ -220,6 +238,7 @@ class Seguimiento : Service(), LocationListener {
         private val empezando = AtomicBoolean(false)
         /** De verdad en marcha en este proceso (si Android lo mata, vuelve a false). */
         @Volatile var corriendo = false
+        @Volatile var ultimaLectura = 0L      // del GPS: si se queda vieja, al abrir la app se le vuelve a pedir
         private var nAviso = 100
 
         fun prefs(c: Context) = c.getSharedPreferences("sigueme", MODE_PRIVATE)

@@ -70,6 +70,10 @@ with sync_playwright() as p:
     for pest, titulo in (('rutas', 'Mis rutas'), ('carreras', 'Mis carreras')):
         g.evaluate("p => document.querySelector(`#pest-panel button[data-p=${p}]`).click()", pest)
         ok(g.inner_text('.topbar h1').lower() == titulo.lower(), f'invitada, pestaña {pest}: el título es «{titulo}»')
+    # en su carrera, el botón grande es lo que toca: sin móvil conectado, conectarlo; lo secundario, plegado
+    ok(g.inner_text('#directos .btn.principal').lower() == 'conectar mi móvil', 'sin móvil conectado, el botón principal es conectarlo')
+    ok(not g.is_visible('#directos .dir-menos') and g.is_visible('#directos .dir-mas summary'), 'retirarse y borrar van plegados')
+    g.click('#directos .b-movil'); ok(g.is_visible('#directos .paso-dir'), 'y al pulsarlo salen los pasos')
     # lo escrito en una ruta no se pierde
     avisos = []; g.on('dialog', lambda d: (avisos.append(d.message), d.accept()))
     g.click('#pest-panel button[data-p=rutas]'); g.click('#lista .btn'); g.wait_for_selector('#vista-ruta', state='visible')

@@ -28,7 +28,7 @@ ok(len(botones) == 1, 'la guía tiene su fila de botones de marca')
 enlaces = re.findall(r'href="#([a-z]+)"', botones[0]) if botones else []
 ok(enlaces == MARCAS, f'los botones de la guía van a cada ficha, en orden ({enlaces})')
 ok(all(e in ids for e in enlaces), 'ningún botón apunta a una ficha que no existe')
-ok('id="fichas-marca"' in guia and guia.index('modelo a modelo') < guia.index('Lo que hace la web'), 'las fichas, una a la vez y antes de lo general')
+ok('id="fichas-marca"' in guia and guia.index('modelo a modelo') < guia.index('id="android"'), 'las fichas, una a la vez y antes de lo general')
 for f in ('ruta.html', 'mis-rutas.html'):
     t = (RAIZ / f).read_text(encoding='utf-8')
     destinos = re.findall(r'href="/pulseras#([a-z]+)"', t)

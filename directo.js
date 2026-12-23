@@ -14,9 +14,12 @@ const ESTADO = { proxima: 'Próxima', en_directo: 'En directo', terminada: 'Term
 const clave = 'directo.' + ID;
 const token = new URLSearchParams(location.hash.slice(1)).get('unirse');
 let mapa = null, marcas = {}, datos = null, elegido = null;
+let deCopia = false;        // lo que se enseña es la copia guardada: no se sabe si los corredores tienen señal
+let puedoVolver = false, borrado = false;      // me retiré (y aún se puede volver) · borré mis datos
 // la hora es la de la carrera (no la del que mira, que puede estar en Canarias o en Portugal) y el «ahora», el del servidor:
 // con el reloj del móvil adelantado, todos salían «sin señal»
 let desfase = 0;
+const TIT_MOVIL = $('tit-movil').textContent;
 const ahora = () => Date.now() + desfase;
 const hora = ms => new Date(ms).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' });
 
@@ -30,7 +33,7 @@ function guardado() { try { return localStorage.getItem(clave); } catch (e) { re
 function alerta(g) {
   if (acabada() || (g.situacion !== 'corriendo' && g.situacion !== 'en_la_salida')) return '';
   const a = [];
-  if (g.visto && ahora() / 1000 - g.visto > 180) a.push('sin señal desde las ' + hora(g.visto * 1000));
+  if (!deCopia && g.visto && ahora() / 1000 - g.visto > 180) a.push('sin señal desde las ' + hora(g.visto * 1000));
   if (g.lejos) a.push('lejos del recorrido: su sitio no se enseña');
   if (g.bateria != null && g.bateria < 20) a.push('batería baja (' + g.bateria + '\u00a0%)');
   return a.join(' · ');
@@ -38,7 +41,7 @@ function alerta(g) {
 // llegada prevista: su ritmo medio desde la salida real aplicado a los km que le faltan (desde el km 1, para que valga algo)
 // el tiempo hasta su ÚLTIMO punto (si no, sin señal el ritmo empeoraría solo mientras el reloj sigue corriendo)
 // «última posición hace 2 min»: tranquiliza a quien sigue (sabe que llega señal)
-function visto(g) { if (acabada() || g.situacion !== 'corriendo' || !g.visto) return ''; const s = ahora() / 1000 - g.visto; return 'última posición hace ' + (s < 90 ? Math.max(1, Math.round(s)) + ' s' : Math.round(s / 60) + ' min'); }
+function visto(g) { if (deCopia || acabada() || g.situacion !== 'corriendo' || !g.visto) return ''; const s = ahora() / 1000 - g.visto; return 'última posición hace ' + (s < 90 ? Math.max(1, Math.round(s)) + ' s' : Math.round(s / 60) + ' min'); }
 function hastaUltimo(g) { return g.visto && g.salida && g.visto > g.salida ? g.visto - g.salida : g.tiempo_s; }
 function prevista(g) {
   const t = hastaUltimo(g);
@@ -65,12 +68,15 @@ function pintar(d) {
   // la lista se rehace en cada refresco: quien va con teclado no puede perder el sitio cada 10 s
   const conFoco = document.activeElement && document.activeElement.dataset.cid ? [document.activeElement.parentElement.id, document.activeElement.dataset.cid] : null;
   const pu = puestos(d);
-  if (d.estado === 'terminada') { $('movil').hidden = $('retirarme').hidden = true; $('tit-movil').textContent = 'Tus datos'; }      // ya no hay móvil que configurar ni de qué retirarse; borrar lo suyo, sí
+  // terminada: ya no hay móvil que configurar ni de qué retirarse; borrar lo suyo, sí. Y si se retiró sin querer el último que
+  // corría, la carrera sale «terminada» pero tiene que poder volver
+  const fin = d.estado === 'terminada';
+  $('movil').hidden = fin; $('retirarme').hidden = borrado || (fin && !puedoVolver); $('tit-movil').textContent = fin ? 'Tus datos' : TIT_MOVIL;
   if (d.estado === 'terminada') $('sec-unirse').hidden = true;      // una carrera terminada ya no admite a nadie
   // terminada: ya no hay directo que compartir ni salidas/llegadas que avisar
   $('compartir').textContent = d.estado === 'terminada' ? 'Compartir la carrera' : 'Compartir el directo';
   const av = document.getElementById('btn-avisos'); if (av) av.hidden = d.estado === 'terminada';
-  const e = $('estado'); e.textContent = ESTADO[d.estado] || ''; e.hidden = false; e.classList.toggle('vivo', d.estado === 'en_directo');
+  const e = $('estado'); e.textContent = d.estado === 'en_directo' && ahora() < d.salida_ts * 1000 ? 'A punto de salir' : ESTADO[d.estado] || ''; e.hidden = false; e.classList.toggle('vivo', d.estado === 'en_directo');
   $('linea').textContent = [fecha(d.fecha) + ' · salida ' + d.hora_salida, d.distancia_km ? km(d.distancia_km) + '\u00a0km' : '',
     d.desnivel_m ? '+' + miles(d.desnivel_m) + '\u00a0m' : ''].filter(Boolean).join(' · ');
   $('sec-clas').hidden = d.estado === 'proxima';      // antes de salir no hay clasificación: quién corre ya sale arriba
@@ -81,7 +87,7 @@ function pintar(d) {
     f.style.setProperty('--c', color(g));
     const s = document.createElement('small'); s.textContent = [etiqueta(g), g.situacion === 'retirado' ? '' : ritmo(g), distanciaAlPrimero(g, d, pu), prevista(g), alerta(g)].filter(Boolean).join(' · '); if (alerta(g)) s.classList.add('alerta'); n.append(s);
     const c1 = document.createElement('div'); c1.className = 'cifra'; const b1 = document.createElement('b'); b1.textContent = (g.km || 0).toFixed(1).replace('.', ','); const u1 = document.createElement('span'); u1.textContent = 'KM'; c1.append(b1, u1);
-    const c2 = document.createElement('div'); c2.className = 'cifra'; const b2 = document.createElement('b'); b2.textContent = g.tiempo_s != null ? tiempo(g.tiempo_s) : '–'; const u2 = document.createElement('span'); u2.textContent = g.situacion === 'en_meta' || acabada() ? 'TIEMPO' : 'EN CARRERA'; c2.append(b2, u2);
+    const c2 = document.createElement('div'); c2.className = 'cifra'; const b2 = document.createElement('b'); b2.textContent = g.tiempo_s != null ? tiempo(g.tiempo_s) : '–'; const u2 = document.createElement('span'); u2.textContent = g.situacion !== 'corriendo' || acabada() ? 'TIEMPO' : 'EN CARRERA'; c2.append(b2, u2);
     f.append(n, c1, c2); lista.append(f);
     f.tabIndex = 0; f.setAttribute('role', 'button'); f.setAttribute('aria-pressed', String(elegido === g.cid));
     f.classList.toggle('sel', elegido === g.cid);
@@ -212,6 +218,8 @@ function deslizarRuta(m, k0, k1) {
 }
 function pintarMarcas() {
   const pu = puestos(datos);
+  // quien borró sus datos ya no viene en la lista: fuera también del mapa de quien lo tenía abierto
+  for (const cid of Object.keys(marcas)) if (!datos.corredores.some(g => g.cid === cid)) { marcas[cid].remove(); delete marcas[cid]; }
   for (const g of datos.corredores) {
     if (g.lat == null) { if (marcas[g.cid]) { marcas[g.cid].remove(); delete marcas[g.cid]; } continue; }
     if (!marcas[g.cid]) {
@@ -300,19 +308,37 @@ function mapaListo(d) {
   s.onerror = () => { pidiendoMapa = false; s.remove(); $('mapa').hidden = true; };      // se vuelve a pedir en el próximo refresco
   document.head.append(s);
 }
+let pidiendo = null;
 async function cargar() {
   clearTimeout(turno);
+  if (pidiendo) { pidiendo.abort(); pidiendo = null; }
+  // con tope: al pasar de wifi a datos la petición se quedaba colgada y no había más actualizaciones
+  const yo = pidiendo = new AbortController(), tope = setTimeout(() => yo.abort(), 12000);
   try {
-    const r = await fetch('/api/directo?id=' + encodeURIComponent(ID), { cache: 'no-store' });
-    if (r.status === 404) { $('linea').textContent = 'Esta carrera ya no existe.'; return; }
+    const r = await fetch('/api/directo?id=' + encodeURIComponent(ID), { cache: 'no-store', signal: yo.signal });
+    if (r.status === 404) {
+      $('linea').textContent = 'Esta carrera ya no existe.';
+      const av = $('btn-avisos'); if (av) av.hidden = true;
+      $('estado').hidden = $('tarjeta-corr').hidden = $('sec-clas').hidden = $('compartir').hidden = $('mapa').hidden = $('sec-unirse').hidden = true;
+      turno = setTimeout(cargar, 60000); return;
+    }
     if (!r.ok) throw new Error('HTTP ' + r.status);          // un corte de un momento del servidor: se reintenta
     const d = await r.json(), sinRed = r.headers.get('X-Sin-Red'), delServidor = Date.parse(r.headers.get('Date') || '');
     if (!sinRed) { ultimoBueno = Date.now(); if (delServidor && Math.abs(delServidor - Date.now()) > 30000) desfase = delServidor - Date.now(); else desfase = 0; }
+    if (yo !== pidiendo) return;                             // ya hay otra en marcha, más nueva
+    if ($('compartir').hidden) { location.reload(); return; }      // había dicho que no existía y ha vuelto
+    deCopia = !!sinRed;
     avisoRed(sinRed);
     pintar(d); mapaListo(d);
     clearTimeout(turno); turno = setTimeout(cargar, sinRed ? 15000 : d.estado === 'en_directo' ? 10000 : 30000);
-  } catch (e) { avisoRed(ultimoBueno || '1'); clearTimeout(turno); turno = setTimeout(cargar, 15000); }
+  } catch (e) {
+    if (yo !== pidiendo) return;
+    avisoRed(ultimoBueno || '1'); clearTimeout(turno); turno = setTimeout(cargar, 15000);
+  } finally { clearTimeout(tope); if (yo === pidiendo) pidiendo = null; }
 }
+// al volver la red o desbloquear el móvil, lo último ya, sin esperar al turno
+addEventListener('online', () => cargar());
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - ultimoBueno > 5000) cargar(); });
 
 function enseñarMovil(ident) {
   $('sec-movil').hidden = false; window.pintarMovil($('movil'), ident);
@@ -322,7 +348,7 @@ function enseñarMovil(ident) {
   // si ya se había retirado (al recargar la página salía «Retirarme» otra vez)
   fetch('/api/invitado/situacion', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ident }) })
     .then(r => { if (r.status === 403) { olvidar(); $('sec-movil').hidden = true; if (token) alta(); return null; } return r.ok ? r.json() : null; })      // la carrera se rehízo o se borraron sus datos
-    .then(d => { if (d && d.retirado && !acabada()) { retirado = true; pintaRet(); $('r-msg').textContent = 'Te retiraste de esta carrera. Si fue sin querer, pulsa «Volver a la carrera».'; } }).catch(() => {});
+    .then(d => { if (d && d.puede_volver) { retirado = puedoVolver = true; pintaRet(); $('retirarme').hidden = false; $('r-msg').textContent = 'Te retiraste de esta carrera. Si fue sin querer, pulsa «Volver a la carrera».'; } }).catch(() => {});
   $('retirarme').onclick = async () => {
     if (!retirado && !confirm('¿Retirarte de esta carrera? Dejarás de salir en el mapa y tu móvil ya no contará. Podrás volver mientras la carrera no termine.')) return;
     $('retirarme').disabled = true;
@@ -330,7 +356,7 @@ function enseñarMovil(ident) {
       const r = await fetch(retirado ? '/api/invitado/volver' : '/api/invitado/retirarme', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ident }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || 'No se pudo. Prueba otra vez.');
-      retirado = !retirado;
+      retirado = puedoVolver = !retirado;
       pintaRet();
       $('r-msg').textContent = retirado ? 'Te has retirado. Si fue sin querer, pulsa «Volver a la carrera».' : 'Vuelves a estar en la carrera.';
       cargar();
@@ -343,7 +369,7 @@ function enseñarMovil(ident) {
     try {
       const r = await fetch('/api/invitado/borrarme', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ident }) });
       if (!r.ok) throw new Error('No se pudo. Prueba otra vez.');
-      olvidar(); $('movil').textContent = $('foto-mia').textContent = ''; $('retirarme').hidden = $('borrarme').hidden = true;
+      borrado = true; olvidar(); $('movil').textContent = $('foto-mia').textContent = ''; $('retirarme').hidden = $('borrarme').hidden = true;
       $('r-msg').textContent = 'Tus datos de esta carrera se han borrado.'; cargar();
     } catch (e) { $('r-msg').textContent = falloDe(e); }
     $('borrarme').disabled = false;
@@ -392,7 +418,7 @@ fetch('/api/invitado/yo', { credentials: 'same-origin' }).then(r => r.ok ? r.jso
       if (!reg.active) { const w = reg.installing || reg.waiting; if (w) await new Promise(ok => { const m = () => { if (w.state === 'activated' || w.state === 'redundant') ok(); }; w.addEventListener('statechange', m); m(); }); }
       const actual = await reg.pushManager.getSubscription();
       if (activo) {
-        if (actual) await post('/api/push/directo/baja', { id: ID, endpoint: actual.endpoint }).catch(() => {});
+        if (actual) { const r = await post('/api/push/directo/baja', { id: ID, endpoint: actual.endpoint }); if (!r.ok) throw new Error('baja ' + r.status); }
         activo = false; try { localStorage.removeItem(marca); } catch (e) { /* da igual */ }
         pinta(); return di('Ya no te avisaremos de esta carrera.');
       }
@@ -402,7 +428,7 @@ fetch('/api/invitado/yo', { credentials: 'same-origin' }).then(r => r.ok ? r.jso
       if (!r.ok) throw new Error('alta ' + r.status);
       activo = true; try { localStorage.setItem(marca, '1'); } catch (e) { /* da igual */ }
       pinta(); di('Listo: te avisaremos en este móvil cuando cada corredor salga, llegue a meta o se retire.');
-    } catch (e) { di('No se pudieron activar los avisos. Prueba otra vez.'); }
+    } catch (e) { di(activo ? 'No se pudieron quitar los avisos: siguen activados. Prueba otra vez.' : 'No se pudieron activar los avisos. Prueba otra vez.'); }
     finally { b.disabled = false; }
   });
 })();

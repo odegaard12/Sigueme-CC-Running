@@ -85,7 +85,9 @@ function pintarHoy(d) {
   // la de ayer (o antes) que nadie dio por terminada: no es «sin señal», es que falta cerrarla
   const sinCerrar = !fin && !P.archivada && !!P.fecha && P.fecha < hoyIso() && !(L.started_at && ahora - Date.parse(L.started_at) < 20 * 3600e3);
   const vivo = !!L.started_at && !fin && !sinCerrar;
-  const haceGps = L.gps_t ? ahora / 1000 - L.gps_t : null;
+  // la posición puede venir del móvil/reloj o de iGPSPORT: cuenta la más reciente
+  const tIgps = L.livetrack_url && L.igpsport_at ? Date.parse(L.igpsport_at) / 1000 : 0, soloIgps = !!L.livetrack_url && tIgps >= (L.gps_t || 0);
+  const tPos = Math.max(L.gps_t || 0, tIgps), haceGps = tPos ? ahora / 1000 - tPos : null;
   const sin = vivo && (haceGps === null || haceGps > 180);
   const rkm = P.ruta_km || P.distancia_km || 0;
   const dia = P.fecha ? new Date(P.fecha + 'T12:00:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }) : '';
@@ -101,13 +103,15 @@ function pintarHoy(d) {
       <div class="dos">${mapa(L)}<div class="caja"><h2>Resultado</h2><p class="sub" style="margin-bottom:14px">Guárdalo para que quede en «Carreras».</p><button class="btn p" type="button" data-a="0">Guardar el resultado</button></div></div>`;
   } else if (vivo) {
     ch = sin ? chip('Sin señal', 'mal') : '';
-    const eta = kmHecho >= 1 && rkm > kmHecho ? hhmm(t0 + seg / kmHecho * rkm * 1000) : '—';
-    h = cab + red + `<div class="cifras"><div><small>Kilómetros</small><b>${km(kmHecho)} <small>${rkm ? 'de ' + km(rkm) : ''}</small></b></div><div><small>Tiempo</small><b>${hms(seg)}</b></div><div><small>Ritmo</small><b>${P.bici ? (seg > 0 && kmHecho >= 0.3 ? km(kmHecho / seg * 3600) : '—') + ' <small>km/h' : ritmo(seg, kmHecho) + ' <small>/km'}</small></b></div><div><small>Llegada prevista</small><b>${eta}</b></div></div>
+    // el ritmo y la llegada, hasta su última posición (como en la web pública): contando hasta ahora, sin señal se iban retrasando solos
+    const segPos = tPos ? Math.min(seg, tPos - t0 / 1000) : seg;
+    const eta = kmHecho >= 1 && rkm > kmHecho && segPos > 0 ? hhmm(Math.max(ahora, t0 + segPos / kmHecho * rkm * 1000)) : '—';
+    h = cab + red + `<div class="cifras"><div><small>Kilómetros</small><b>${km(kmHecho)} <small>${rkm ? 'de ' + km(rkm) : ''}</small></b></div><div><small>${seg < 0 ? 'Sale a las' : 'Tiempo'}</small><b>${seg < 0 ? hhmm(t0) : hms(seg)}</b></div><div><small>Ritmo</small><b>${P.bici ? (segPos > 0 && kmHecho >= 0.3 ? km(kmHecho / segPos * 3600) : '—') + ' <small>km/h' : ritmo(segPos, kmHecho) + ' <small>/km'}</small></b></div><div><small>Llegada prevista</small><b>${eta}</b></div></div>
       <div class="dos">${mapa(L, sin)}<div>` +
-      (sin ? `<div class="aviso"><b>Sin señal ${haceGps === null ? 'todavía' : 'desde hace ' + hace(haceGps)}</b>El móvil guarda los puntos y los manda solo al volver la red.</div>`
-        : `<div class="ok2"><b>Enviando posición</b>Última hace ${hace(haceGps)}${L.bateria_movil != null ? ' · batería ' + L.bateria_movil + ' %' : ''}</div>`) +
-      `<div class="caja"><button class="btn s ancho" type="button" data-a="0">Compartir el directo</button></div></div></div>`;
-    acciones.push(compartir);
+      (sin ? `<div class="aviso"><b>Sin señal ${haceGps === null ? 'todavía' : 'desde hace ' + hace(haceGps)}</b>${soloIgps ? 'iGPSPORT no manda nada nuevo' + (L.igpsport_aviso ? ' (' + esc(String(L.igpsport_aviso).replace(/^\d+: /, '')) + ')' : '') + '. Mira que la ruta esté empezada y su app abierta, con cobertura.' : 'El móvil guarda los puntos y los manda solo al volver la red.'}</div>`
+        : `<div class="ok2"><b>Enviando posición</b>${soloIgps ? 'Con iGPSPORT · última' : 'Última'} hace ${hace(haceGps)}${L.bateria_movil != null ? ' · batería ' + L.bateria_movil + ' %' : ''}</div>`) +
+      `<div class="caja"><button class="btn s ancho" type="button" data-a="0">Compartir el directo</button>${sin ? '<button class="btn t ancho" type="button" data-a="1" style="margin-top:10px">Volver a conectar</button>' : ''}</div></div></div>`;
+    acciones.push(compartir, () => abrirMovil(soloIgps ? 'igps' : ''));
   } else {
     // sin carrera preparada (la última ya está en «Carreras»): nada que preparar todavía
     if (sinCerrar) {
@@ -127,10 +131,10 @@ function pintarHoy(d) {
     }
     // antes de la carrera: SOLO lo que falta, cada cosa con su botón
     const falta = [], listo = [];
-    const conMovil = !!(L.gps_t || P.app_at);
+    const conMovil = !!(L.gps_t || P.app_at || L.igpsport_at);
     if (P.nombre && P.fecha && P.hora_salida) listo.push('datos'); else falta.push(['Pon nombre, fecha y hora', 'Sin la hora no se sabe cuándo sale.', 'Ponerlos', abrirFicha]);
     if (P.ruta_km) listo.push('ruta'); else falta.push(['Sube la ruta (GPX)', 'Sin ruta no hay mapa ni perfil.', 'Subir GPX', abrirFicha]);
-    if (P.ruta_km) { if (P.avisos) listo.push('avisos'); else falta.push(['Crea los avisos para la pulsera', 'Se hacen solos a partir de la ruta.', 'Crear avisos', b => ocupado(b, async () => { await api({ action: 'generar_avisos' }); toast('Avisos creados'); cargar(); })]); }
+    if (P.ruta_km) { if (P.avisos) listo.push('avisos'); else if (!P.sin_altitud) falta.push(['Crea los avisos para la pulsera', 'Se hacen solos a partir de la ruta.', 'Crear avisos', b => ocupado(b, async () => { await api({ action: 'generar_avisos' }); toast('Avisos creados'); cargar(); })]); }
     if (!P.id_largo) falta.push(['Renueva el identificador del móvil', 'El que hay es viejo o corto.', 'Renovar', b => ocupado(b, async () => { if (!confirm('¿Identificador nuevo? Tendrás que volver a escanear el código en el móvil.')) return; await api({ action: 'rotar_gps' }); await cargar(); abrirMovil(); })]);
     else if (conMovil) listo.push('móvil'); else falta.push(['Conecta el móvil', 'Aún no ha mandado ninguna posición.', 'Conectar', () => abrirMovil()]);
     if (P.resultado_pendiente) falta.push(['Archiva la carrera anterior', 'Su resultado sigue sin guardar en «Carreras».', 'Archivar', b => ocupado(b, async () => { if (!confirm('¿Archivar la carrera anterior en «Carreras»?')) return; await api({ action: 'archivar' }); toast('Archivada'); cargar(); })]);
@@ -173,29 +177,32 @@ function pintarQR() {
   aqui.hidden = !(tipoMovil === 'android' && /Android/i.test(ua)) && !(tipoMovil === 'iphone' && /iPhone|iPad/.test(ua));
   aqui.href = tipoMovil === 'iphone' ? 'org.traccar.client://config?url=' + encodeURIComponent(location.origin + '/api/gps') + url.slice(url.indexOf('?')).replace('?', '&') : url;
 }
+function estadoMovil(bien, texto) { const e = $('m-estado'); e.className = bien ? 'ok2' : 'aviso'; e.textContent = texto; }
 function elegirMovil(t) {
   tipoMovil = t;
   $('m-android').setAttribute('aria-pressed', t === 'android'); $('m-iphone').setAttribute('aria-pressed', t === 'iphone');
   $('m-igps').setAttribute('aria-pressed', t === 'igps'); $('m-amazfit').setAttribute('aria-pressed', t === 'amazfit');
   $('m-txt-android').hidden = t !== 'android'; $('m-txt-iphone').hidden = t !== 'iphone'; $('m-txt-igps').hidden = t !== 'igps'; $('m-txt-amazfit').hidden = t !== 'amazfit';
-  const sinQR = t === 'igps'; $('m-qr').hidden = sinQR; $('m-estado').hidden = sinQR; $('m-copiar').hidden = sinQR;
+  const sinQR = t === 'igps'; $('m-cerrar').className = sinQR ? 'btn t' : 'btn p'; $('m-qr').hidden = sinQR; $('m-estado').hidden = sinQR; $('m-copiar').hidden = sinQR;
+  estadoMovil(false, 'Esperando la primera posición… Llega en unos segundos cuando empieces en el móvil o el reloj.');
   $('m-aqui').hidden = true;
   if (!sinQR) pintarQR();
   if (t === 'amazfit') { $('m-qr').hidden = true; $('m-copiar').hidden = true; } // Zepp no escanea: se pega el enlace
 }
 // mientras el cuadro está abierto se mira cada 4 s si llega posición: así sales de casa sabiendo que funciona
-let vigilaMovil = 0;
-function abrirMovil() {
-  elegirMovil(/iPhone|iPad/.test(navigator.userAgent) ? 'iphone' : 'android'); $('dlg-movil').showModal();
-  const antes = (ultimo && ultimo.live && ultimo.live.gps_t) || 0, e = $('m-estado');
-  e.className = 'aviso'; e.textContent = 'Esperando la primera posición… Llega en unos segundos cuando empieces en el móvil o el reloj.';
+let vigilaMovil = 0, esperaIgps = false;      // esperaIgps: hay un enlace recién pegado (un dato del anterior no vale)
+function abrirMovil(tipo) {
+  esperaIgps = false;
+  elegirMovil(tipo || (/iPhone|iPad/.test(navigator.userAgent) ? 'iphone' : 'android')); $('dlg-movil').showModal();
+  const antes = (ultimo && ultimo.live && ultimo.live.gps_t) || 0;
   clearInterval(vigilaMovil);
   vigilaMovil = setInterval(async () => {
     if (!$('dlg-movil').open) { clearInterval(vigilaMovil); return; }
     try {
       const d = await api({ action: 'gps_info' }); ultimo = d;
-      const t = d.live && d.live.gps_t;
-      if (t && t > antes) { e.className = 'ok2'; e.textContent = '✓ Recibido: ya está llegando tu posición.'; clearInterval(vigilaMovil); }
+      const L = d.live || {};
+      // al pegar un enlace nuevo igpsport_at se vacía: si tiene hora, es de este enlace
+      if (tipoMovil === 'igps' ? esperaIgps && L.igpsport_at : L.gps_t > antes) estadoMovil(true, '✓ Recibido: ya está llegando tu posición.');
     } catch (x) { /* sin red: lo intenta otra vez */ }
   }, 4000);
 }
@@ -205,10 +212,14 @@ $('m-igps').onclick = () => elegirMovil('igps');
 $('m-amazfit').onclick = () => elegirMovil('amazfit');
 // el ciclocomputador iGPSPORT: se pega su enlace de seguimiento y la web lo consulta cada 15 s (como en el panel antiguo)
 $('m-igps-ok').onclick = e => ocupado(e.currentTarget, async () => {
-  const url = $('m-igps-url').value.trim();
-  if (!/^https:\/\//i.test(url)) throw new Error('Pega el enlace completo (empieza por https://)');
-  await api({ livetrack_url: url, hora_salida: ((CFG && CFG.carrera) || {}).hora_salida || '' });
-  toast('Seguimiento de iGPSPORT en marcha'); $('dlg-movil').close(); $('m-igps-url').value = ''; cargar();
+  const url = $('m-igps-url').value.trim(), P = (ultimo && ultimo.preparacion) || {};
+  esperaIgps = false; $('m-estado').hidden = false; estadoMovil(false, 'Comprobando el enlace…');
+  let r;
+  try { r = await api({ action: 'probar_igpsport', url }); } catch (x) { estadoMovil(false, 'No se pudo comprobar. Prueba otra vez.'); throw x; }
+  if (r.estado === 'mal') { estadoMovil(false, r.texto); $('m-igps-url').focus(); return; }
+  if (P.fecha && P.fecha > hoyIso() && !confirm('Tu carrera no es hoy. Al empezar, la web se pone en directo ya. ¿Empezar de todos modos?')) { estadoMovil(false, 'El enlace vale. Pégalo el día de la carrera.'); return; }
+  await api({ livetrack_url: url, hora_salida: P.hora_salida || '' });
+  estadoMovil(r.estado === 'recibiendo', (r.estado === 'recibiendo' ? '✓ ' : '') + r.texto); esperaIgps = true; cargar();
 });
 $('m-cerrar').onclick = () => { $('dlg-movil').close(); cargar(); };
 $('m-amazfit-copiar').onclick = () => $('m-copiar').click();
@@ -265,7 +276,7 @@ function pintarListaCarreras() {
 const miles = v => String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 function pintarCarrera() {
   const c = CFG.carrera || {}, P = CFG.preparacion || {};
-  const L = (ultimo && ultimo.live) || {}, movilOk = !!(L.gps_t || P.app_at);
+  const L = (ultimo && ultimo.live) || {}, movilOk = !!(L.gps_t || P.app_at || L.igpsport_at);
   const ruta = c.distancia_km ? km(c.distancia_km) + ' km' + (c.desnivel_m ? ' · +' + miles(c.desnivel_m) + ' m' : '') : '';
   $('sec-carrera').innerHTML = `<button class="volver-txt" type="button" id="c-volver">‹ Mis carreras</button><h1>${esc(c.nombre || 'Sin nombre')}</h1><p class="sub">${esc([ruta, c.lugar].filter(Boolean).join(' · '))}</p>
     <div class="caja destacada"><h2>Correr en directo</h2><div class="campos3">
@@ -321,6 +332,8 @@ function pintarCarrera() {
     pintarAvit(); toast('Añadido: pulsa «Guardar» para que quede');
   };
   $('c-guardar').onclick = e => ocupado(e.currentTarget, async () => {
+    // un avituallamiento escrito y sin «Añadir» se perdía en silencio
+    if ($('n-nombre').value.trim() || $('n-km').value.trim()) { $('n-add').onclick(); if ($('n-nombre').value.trim() || $('n-km').value.trim()) throw new Error('Al avituallamiento le falta el nombre o el km'); }
     const c2 = { ...(CFG.carrera || {}), nombre: $('c-nombre').value.trim(), lugar: $('c-lugar').value.trim(), fecha: $('c-fecha').value, hora_salida: $('c-hora').value,
       corredor: { ...((CFG.carrera || {}).corredor || {}), nombre: $('c-corredor').value.trim(), dorsal: $('c-dorsal').value.trim(), club: $('c-club').value.trim(), categoria: $('c-cat').value.trim() } };
     const num = (id, f) => { const v = $(id).value.trim().replace(id === 'c-desn' ? /\.(?=\d{3}$)/ : '', '').replace(',', '.');      // «1.200» m de desnivel son mil doscientos
@@ -357,7 +370,14 @@ function masOpciones() {
     img.src = URL.createObjectURL(f); $('c-foto').value = '';
   };
   $('c-empezar').onclick = e => pide('¿Empezar la carrera ahora?\n\nLa web seguirá el GPS de tu móvil y el crono contará desde la hora de salida. Borra los datos de la carrera anterior.', e.currentTarget, { action: 'empezar', hora_salida: $('c-hora').value }, 'Carrera en marcha');
-  $('c-terminar').onclick = e => pide('¿Dar la carrera por TERMINADA?\n\nLa web pasará a «En meta».', e.currentTarget, { action: 'stop', hora_llegada: '' }, 'Carrera terminada');
+  $('c-terminar').onclick = e => {
+    // la hora de verdad, no la de pulsar el botón: con el móvil muerto en el km 18 sumaba dos horas
+    const L = (ultimo && ultimo.live) || {}, propuesta = hhmm(L.finished_at || (L.gps_t ? L.gps_t * 1000 : Date.now()));
+    const h = prompt('¿A qué hora llegaste a meta?\n\nLa web pasará a «En meta» con esa hora.', propuesta); if (h === null) return;
+    if (!/^\d{1,2}:\d{2}$/.test(h.trim())) { toast('Pon la hora así: 12:35', true); return; }
+    // si es la propuesta va con sus segundos (la que apuntó el GPS)
+    ocupado(e.currentTarget, async () => { await api({ action: 'stop', hora_llegada: L.finished_at && h.trim() === propuesta ? '' : h.trim() }); toast('Carrera terminada'); await cargarCarrera(); cargar(); });
+  };
   $('c-cero').onclick = e => pide('¿Dejar TODO a cero?\n\nSe borran la hora de inicio y los datos del directo.', e.currentTarget, { action: 'reset' }, 'Puesta a cero');
   $('c-archivar').onclick = e => pide('¿Archivar la carrera en «Carreras»?\n\nHace falta haber subido antes el resultado.', e.currentTarget, { action: 'archivar' }, 'Archivada en «Carreras»');
   $('c-rotar').onclick = e => pide('¿Identificador nuevo?\n\nTendrás que volver a escanear el código en el móvil.', e.currentTarget, { action: 'rotar_gps' }, 'Identificador nuevo: vuelve a conectar el móvil');
@@ -393,6 +413,8 @@ $('gpx').addEventListener('change', async () => {
   await ocupado($('c-gpx'), async () => {
     const d = await subir('/api/gpx', 'application/gpx+xml', f);
     toast('Ruta lista: ' + km(d.resumen.distancia_km) + ' km · +' + miles(d.resumen.desnivel_m) + ' m');
+    if (d.avituallamientos_fuera) alert('Se han quitado ' + d.avituallamientos_fuera + ' avituallamientos que quedaban más allá de la meta de esta ruta.' + (d.avituallamientos ? ' Revisa los demás.' : ''));
+    else if (d.avituallamientos) toast('Ruta lista. Revisa los avituallamientos: eran de la ruta anterior');
     delete BORRADOR['c-dist']; delete BORRADOR['c-desn'];        // las cifras buenas son las del GPX nuevo
     RUTA = null; cargarRuta(); await cargarCarrera(); cargar();
   });

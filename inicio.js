@@ -67,6 +67,8 @@ async function json(url) { try { const r = await fetch(url); const d = r.ok ? aw
   const siguienteDir = dirsTodas.filter(c => c.estado === 'proxima').sort((a, b) => a.salida_ts - b.salida_ts)[0];
   const enVivoDir = dirsTodas.find(c => c.estado === 'en_directo');
   let heroDir = null;
+  // con el móvil encendido en la zona de salida ya cuenta como directo, pero correr, aún no corre nadie
+  const sinSalir = c => Date.now() < c.salida_ts * 1000;
   let estado = '', nombre = 'Sígueme CC', partes = [], cifras = [], puntos = null, texto = '', href = '/', ultima = null, gpx = '';
   if (datos && datos.en_marcha) {
     const c = (await json('/carrera.json')) || {};
@@ -78,7 +80,7 @@ async function json(url) { try { const r = await fetch(url); const d = r.ok ? aw
     pill.classList.add('vivo');
   } else if (enVivoDir) {                       // una carrera con varios corredores, ahora mismo: lo primero
     heroDir = enVivoDir;
-    estado = 'En directo'; nombre = enVivoDir.nombre;
+    estado = sinSalir(enVivoDir) ? 'A punto de salir' : 'En directo'; nombre = enVivoDir.nombre;
     partes = [enVivoDir.corredores.map(x => x.nombre).filter(Boolean).slice(0, 4).join(', ')];
     cifras = [[enVivoDir.distancia_km ? km(enVivoDir.distancia_km) : '', 'KM'], [String(enVivoDir.corredores.length), enVivoDir.corredores.length === 1 ? 'CORREDOR' : 'CORREDORES']];
     puntos = enVivoDir.traza; texto = 'Ver en directo ▶'; href = '/d/' + enVivoDir.id;
@@ -122,10 +124,14 @@ async function json(url) { try { const r = await fetch(url); const d = r.ok ? aw
     pill.classList.remove('vivo'); if (texto) texto = 'Ver la carrera ▶';
     pill.textContent = 'Sin conexión · guardado ' + (isNaN(copia) || copia < 86400000 ? 'antes' : 'el ' + copia.toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }));
     addEventListener('online', () => location.reload(), { once: true });
+    // si lo que falló fue el servidor, el móvil nunca perdió la red y «online» no salta: se prueba cada 20 s
+    setInterval(() => { if (!document.hidden) json('/api/carreras').then(d => { if (d && !d.sinRed) location.reload(); }); }, 20000);
   }
   const vivoYa = !copia && (datos.en_marcha || (heroDir && heroDir === enVivoDir));
-  $('hero-accion-tit').textContent = vivoYa ? 'Está corriendo ahora' : ultima ? 'Resultado' : estado ? 'Síguelo en directo' : 'Sígueme CC';
-  linea.textContent = vivoYa ? 'Mira dónde va, su km y a qué hora llega.'
+  document.querySelector('.hero-dos').classList.toggle('vivo', !!vivoYa);
+  const aunNo = vivoYa && heroDir && sinSalir(heroDir);
+  $('hero-accion-tit').textContent = aunNo ? 'Sale a las ' + heroDir.hora_salida : vivoYa ? 'Está corriendo ahora' : ultima ? 'Resultado' : estado ? 'Síguelo en directo' : 'Sígueme CC';
+  linea.textContent = aunNo ? 'Entra y espera: el mapa se mueve solo.' : vivoYa ? 'Mira dónde va, su km y a qué hora llega.'
     : ultima ? (tiempo(ultima.tiempo_s) ? 'Terminada en ' + tiempo(ultima.tiempo_s) + '. Mírala entera en un minuto, con el mapa y el perfil.' : 'Terminada. Mira el recorrido, con el mapa y el perfil.')
     : estado ? 'El día de la carrera verás aquí su posición, su km y a qué hora llega.' : 'Todavía no hay carreras.';
   // cuenta atrás hasta la salida (hora de la web: la del que mira; vale para saber cuánto falta, no al segundo)
@@ -171,7 +177,7 @@ async function json(url) { try { const r = await fetch(url); const d = r.ok ? aw
       const f = fila('/d/' + c.id, c.nombre, [copia || c.estado === 'en_directo' ? '' : ESTADO[c.estado], fecha(c.fecha) + ' · ' + c.hora_salida, c.corredores.map(x => x.nombre + (x.tiempo_s ? ' ' + tiempo(x.tiempo_s) : '')).filter(Boolean).join(', ')].filter(Boolean).join(' · '),
         c.traza, [c.distancia_km ? km(c.distancia_km) : '–', 'KM'], mejor ? [tiempo(mejor.tiempo_s), 'MEJOR'] : [String(c.corredores.length), c.corredores.length === 1 ? 'CORREDOR' : 'CORREDORES'], i);
       if (c.estado === 'en_directo' && !copia) {           // la misma pastilla «● En directo» que en la página de la carrera
-        const pl = document.createElement('span'); pl.className = 'pill-hero vivo'; pl.textContent = 'En directo';
+        const pl = document.createElement('span'); pl.className = 'pill-hero vivo'; pl.textContent = sinSalir(c) ? 'A punto de salir' : 'En directo';
         const n = f.querySelector('.nombre'); n.prepend(pl, document.createElement('br'));
       }
       $('directos').append(c.estado === 'terminada' ? conGpx(f, '/d/' + c.id + '/ruta.gpx') : f);

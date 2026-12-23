@@ -78,7 +78,7 @@ $('borrar-cuenta').addEventListener('click', async () => {
 async function lista() {
   const d = await api('/rutas');
   if (window.marcaUsuario) window.marcaUsuario();
-  $('cabecera').textContent = d.dueno ? 'Las rutas del dueño de la web, sin caducidad.' : 'Hola, ' + d.nombre + (d.caduca === '2099-12-31' ? '. Tu acceso no caduca.' : '. Tu acceso vale hasta el ' + fecha(d.caduca) + '; después se borra todo lo tuyo.');
+  $('cabecera').textContent = d.dueno ? 'Las rutas del dueño de la web, sin caducidad.' : 'Hola, ' + d.nombre + (d.caduca === '2099-12-31' ? '. Tu acceso no caduca.' : '. Tu acceso vale hasta el ' + fecha(d.caduca) + '.');
   $('salir').hidden = $('borrar-cuenta').hidden = !!d.dueno;
   $('volver').textContent = '‹ Mis rutas';
   if (d.dueno && !EMBEBIDO) {                                                     // el dueño tiene todo en su panel (pestaña «Rutas»)
@@ -91,7 +91,7 @@ async function lista() {
   acceso = { caduca: d.caduca, dueno: !!d.dueno, nombre: d.dueno ? '' : d.nombre, usuario: d.usuario };
   $('btn-guia').hidden = false;
   const cont = $('lista'); cont.textContent = '';
-  $('lista-vacia').hidden = d.rutas.length > 0;
+  $('card-lista').hidden = !d.rutas.length; $('subir-tit').textContent = d.rutas.length ? 'Subir otra ruta' : 'Sube tu primera ruta';
   nRutas = d.rutas.length; plegarPropias();
   for (const r of d.rutas) {
     const fila = document.createElement('div'); fila.className = 'ruta-fila';
@@ -134,25 +134,37 @@ async function cargarDirectos(abierta) {
     if (c.id === abierta) item.append(el('p', 'listo-cab', '✓ Tu carrera está lista'));
     const fin = c.estado === 'terminada';          // ya pasó: sin invitar, ni configurar el móvil, ni retirarse
     item.append(el('b', '', c.nombre), el('span', 'sub', (fin ? 'Terminada · ' : c.estado === 'en_directo' ? 'En directo ahora · ' : '') + fecha(c.fecha) + ' · salida ' + c.hora_salida + ' · ' + c.corredores.join(', ')));
-    const ver = el('a', 'btn' + (fin ? '' : ' principal'), fin ? 'Ver la carrera' : 'Ver el directo'); ver.href = '/d/' + c.id;
+    const ver = el('a', 'btn', fin ? 'Ver la carrera' : 'Ver el directo'); ver.href = '/d/' + c.id;
+    let conectado = true;                          // el botón grande es lo que toca: conectar el móvil o, ya conectado, ver el directo
     if (c.ident && !fin && !c.retirado && window.lineaMovil) {
       const lm = el('p');
-      if (window.lineaMovil(lm, c.movil || {}) !== 'ok') lm.textContent += ' Pulsa «Mi móvil y mi foto» y sigue los pasos.';
+      conectado = window.lineaMovil(lm, c.movil || {}) === 'ok';
       item.append(lm);
     }
-    // arriba, en botones, lo que se usa: ver, invitar y mi móvil; abajo, en pequeño, retirarse o borrar
+    // a la vista, lo que se usa: conectar o ver, y compartir; plegado, invitar a correr, retirarse o borrar
     const movil = el('div'), msg = el('div', 'msg'), botones = el('div', 'dir-botones'), menos = el('div', 'dir-menos');
-    botones.append(ver); item.append(botones);
+    const mas = el('details', 'dir-mas'), mover = el('summary', '', [c.invitacion && !fin && 'invitar', c.ident && !fin && !c.retirado && 'retirarme', 'borrar'].filter(Boolean).join(', ').replace(/, (?=[^,]*$)/, ' o ').replace(/^./, x => x.toUpperCase()));
+    mas.append(mover); botones.append(ver); item.append(botones);
+    if (!fin) {
+      const comp = el('button', 'btn', 'Compartir el directo'); comp.type = 'button';
+      comp.addEventListener('click', () => window.compartirEnlace(c.nombre + ' · sígueme en directo', location.origin + '/d/' + c.id, comp, () => { msg.textContent = 'Enlace copiado: mándalo a quien te siga.'; msg.className = 'msg ok'; }));
+      botones.append(comp);
+    }
     if (c.invitacion && !fin) {
       const inv = el('button', 'btn', 'Invitar a correr'); inv.type = 'button';
       inv.addEventListener('click', async () => {
         const url = location.origin + '/d/' + c.id + '#unirse=' + c.invitacion;
         window.compartirEnlace(c.nombre + ' · apúntate', url, inv, () => { msg.textContent = 'Invitación copiada: mándala por WhatsApp.'; msg.className = 'msg ok'; });
       });
-      botones.append(inv); item.append(el('p', 'sub', '«Invitar» es para quien corre contigo. A quien solo te sigue, mándale el enlace de «Ver el directo».'));
+      mas.append(el('p', 'sub', '¿Alguien corre contigo? Mándale la invitación y saldrá en el mismo mapa.'), inv);
     }
-    if (c.ident && !fin) {
-      const conf = el('button', 'btn b-movil', 'Mi móvil y mi foto'); conf.type = 'button';
+    if (c.puede_volver) {                          // se retiró, quizá sin querer: el botón, a la vista (también si era el último y sale «Terminada»)
+      const v = el('button', 'btn principal', 'Volver a la carrera'), vmsg = el('p', 'sub', 'Te retiraste de esta carrera. Si fue sin querer, vuelve a ella.'); v.type = 'button';
+      v.addEventListener('click', async () => { v.disabled = true; try { await post('/volver', { ident: c.ident }); await cargarDirectos(); } catch (err) { v.disabled = false; vmsg.textContent = err.message; vmsg.className = 'msg err'; } });
+      ver.classList.remove('principal'); botones.prepend(v); item.append(vmsg);
+    }
+    if (c.ident && !fin && !c.retirado) {
+      const conf = el('button', 'btn b-movil', conectado ? 'Mi móvil y mi foto' : 'Conectar mi móvil'); conf.type = 'button';
       const abrir = () => {
         window.pintarMovil(movil, c.ident);
         const fo = el('div'); if (window.fotoCorredor) window.fotoCorredor(fo, c.ident, null);
@@ -161,14 +173,14 @@ async function cargarDirectos(abierta) {
       };
       conf.addEventListener('click', () => { movil.hidden = !movil.hidden; if (!movil.hidden) abrir(); });
       movil.hidden = c.id !== abierta; if (!movil.hidden) abrir();
-      botones.append(conf); item.append(movil);
-      const ret = el('button', 'enl', c.retirado ? 'Volver a la carrera' : 'Retirarme'); ret.type = 'button';
+      if (conectado) { ver.classList.add('principal'); botones.append(conf); } else { conf.classList.add('principal'); botones.prepend(conf); }
+      item.append(movil);
+      const ret = el('button', 'enl', 'Retirarme'); ret.type = 'button';
       const rmsg = el('div', 'msg');
-      if (c.retirado) { rmsg.textContent = 'Te retiraste de esta carrera. Si fue sin querer, vuelve a ella.'; rmsg.className = 'msg'; }
       ret.addEventListener('click', async () => {
-        if (!c.retirado && !confirm('¿Retirarte de «' + c.nombre + '»? Dejarás de salir en el mapa y tu móvil ya no contará. Podrás volver mientras la carrera no termine.')) return;
+        if (!confirm('¿Retirarte de «' + c.nombre + '»? Dejarás de salir en el mapa y tu móvil ya no contará. Podrás volver mientras la carrera no termine.')) return;
         try {
-          await post(c.retirado ? '/volver' : '/retirarme', { ident: c.ident });
+          await post('/retirarme', { ident: c.ident });
           await cargarDirectos();
         } catch (err) { rmsg.textContent = err.message; rmsg.className = 'msg err'; }
       });
@@ -201,7 +213,8 @@ async function cargarDirectos(abierta) {
       });
       menos.append(quitar); item.append(qmsg);
     }
-    if (menos.children.length) item.append(menos);
+    if (!botones.querySelector('.principal') && !fin) ver.classList.add('principal');
+    if (menos.children.length) { mas.append(menos); item.append(mas); }
     item.append(msg); cont.append(item);
   }
   if (abierta) $('card-directos').scrollIntoView({ block: 'start' });
@@ -390,7 +403,10 @@ $('volver').addEventListener('click', () => {
 $('guardar').addEventListener('click', async () => {
   const b = $('guardar'); b.disabled = true; aviso('msg-ruta', 'Guardando…');
   try {
+    // lo elegido en «Publicar» y aún sin publicar no se toca: volvía a «300 m» y se publicaba con menos metros ocultos de los elegidos
+    const oculta = $('pub-ocultar').value, firma = $('pub-autor').value;
     pintarRuta(await guardarRuta());
+    $('pub-ocultar').value = oculta; $('pub-autor').value = firma;
     aviso('msg-ruta', 'Guardado. Ya puedes descargar el GPX.', 'ok');
   } catch (err) { if (err.message !== 'sesion') aviso('msg-ruta', err.message, 'err'); }
   finally { b.disabled = false; }
@@ -421,8 +437,8 @@ const GUIA = [
   { t: 'Esto es lo tuyo', sel: () => $('pest-panel'), x: 'En «Mis rutas» subes un recorrido y te lo llevas al reloj. En «Mis carreras» lo corres en directo para que te sigan. Te lo enseño en un minuto.' },
   { t: 'Sube tu recorrido', pest: 'rutas', sel: () => $('gpx').closest('.tarjeta'), x: 'Elige el GPX (de Strava, Komoot, Wikiloc o la web de la carrera), ponle nombre y pulsa «Subir ruta». Dentro, los avituallamientos y el GPX para tu reloj.' },
   { t: 'Ponle día y hora', pest: 'rutas', sel: () => $('lista'), x: 'Abre la ruta y baja a «Correrla en directo». Desde ese momento sale en la portada.' },
-  { t: 'Conecta tu móvil', pest: 'carreras', sel: () => document.querySelector('#directos .b-movil') || $('card-directos'), x: 'En la carrera, pulsa «Mi móvil y mi foto» y sigue los pasos hasta que ponga «Móvil conectado». El día de la carrera solo hay que encenderlo.' },
-  { t: 'Que te sigan y que corran contigo', pest: 'carreras', sel: () => document.querySelector('#directos .dir-botones') || $('card-directos'), x: 'A quien te sigue, mándale el enlace de «Ver el directo». A quien corre contigo, «Invitar a correr».' },
+  { t: 'Conecta tu móvil', pest: 'carreras', sel: () => document.querySelector('#directos .b-movil') || $('card-directos'), x: 'En la carrera, pulsa «Conectar mi móvil» y sigue los pasos hasta que ponga «Móvil conectado». El día de la carrera solo hay que encenderlo.' },
+  { t: 'Que te sigan y que corran contigo', pest: 'carreras', sel: () => document.querySelector('#directos .dir-botones') || $('card-directos'), x: 'A quien te sigue, «Compartir el directo». Si alguien corre contigo, abre «Invitar» y mándale la invitación.' },
   { t: 'Tu acceso', sel: null, x: null },
 ];
 let guiaPaso = -1;

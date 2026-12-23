@@ -31,7 +31,7 @@ a { color: inherit; }
 .campo { background: none; }
 h1.gigante { font: 400 clamp(1.9rem, 6vw, 2.8rem)/1.02 var(--display); text-transform: uppercase; margin: 22px var(--m) 6px; overflow-wrap: anywhere; }
 .bajo { padding: 0 var(--m); }
-.bajo p { margin: 0 0 4px; max-width: 62ch; color: var(--suave); }
+.bajo p { margin: 0 0 16px; max-width: 62ch; color: var(--suave); }
 h2.titulo, .sec-tit { display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
   font: 400 1.25rem/1 var(--display); text-transform: uppercase; color: var(--texto); margin: 30px var(--m) 12px; }
 .sec-tit a { font: 700 0.9rem var(--cuerpo); text-transform: none; color: var(--acento); text-decoration: none; padding: 10px 0; }
@@ -362,7 +362,8 @@ body.portada .item-gpx .mini-gpx { padding: 8px 16px 16px; margin-top: auto; tex
 #rutas.rejilla .ficha-grande .hero-traza { order: -1; height: 150px; margin: 0 0 12px; }
 #rutas.rejilla .ficha-grande .hero-titulo { font-size: 1.45rem; }
 #rutas.rejilla .ficha-grande .perfil, #rutas.rejilla .ficha-grande svg.perfil { max-height: 60px; }
-#rutas.rejilla .acciones { display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto; }
+#rutas .ficha-grande .acciones { display: grid; grid-template-columns: 1fr 1fr; width: 100%; gap: 8px; margin-top: auto; }
+#rutas .ficha-grande .acciones .boton { display: flex; align-items: center; justify-content: center; text-align: center; padding-inline: 6px; font-size: clamp(.95rem, 4vw, 1.1rem); }
 #rutas.rejilla .ficha-grande .hero-traza { display: block; overflow: hidden; padding: 10px; background: var(--sup2); border-radius: 10px; }
 #rutas.rejilla .ficha-grande .hero-traza svg { width: 100%; height: 100%; display: block; }
 #rutas.rejilla .hero-cifras { display: flex; gap: 22px; flex-wrap: wrap; }
@@ -383,3 +384,13 @@ body.portada .item-gpx .mini-gpx { padding: 8px 16px 16px; margin-top: auto; tex
 .hero-nuevo .hero-traza path { stroke-width: 1.6; stroke-dasharray: 1; animation: dibuja 1.6s cubic-bezier(.3, 0, .2, 1) both; }
 @keyframes dibuja { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @media (prefers-reduced-motion: reduce) { .hero-nuevo .hero-traza path { animation: none; } }
+/* ayudas plegadas de la guía de relojes: se abre la que haga falta */
+.plega { margin: 0 0 8px; border-radius: var(--r2); background: var(--sup); scroll-margin-top: 16px; }
+.plega summary { display: flex; align-items: center; min-height: 52px; padding: 0 16px; cursor: pointer; font: 400 1.15rem/1.1 var(--display); text-transform: uppercase; list-style: none; }
+.plega summary::-webkit-details-marker { display: none; }
+.plega summary::after { content: "+"; margin-left: auto; font: 400 1.5rem/1 var(--display); color: var(--acento); }
+.plega[open] summary::after { content: "–"; }
+.plega .marca-tarj, .plega .pasos-guia, .plega .uso { background: none; }
+.plega .marca-tarj { padding-top: 0; }
+/* corriendo ahora: en el móvil, «Ver en directo» antes que el dibujo */
+@media (max-width: 760px) { .hero-dos.vivo .hero-accion { order: -1; } }

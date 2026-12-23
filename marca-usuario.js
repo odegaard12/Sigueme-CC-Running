@@ -77,7 +77,7 @@ window.marcaUsuario();
 (function () {
   fetch('/live.json?_=' + Math.floor(Date.now() / 30000), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(L => {
     if (!L || !L.en_marcha || (document.getElementById('map3d') && !document.querySelector('meta[name="archivo"]'))) return;      // en el propio directo sobra
-    document.querySelectorAll('.cuenta, .cd-nav, .cab nav').forEach(nav => {
+    document.querySelectorAll('.cuenta, .cd-nav, .cab .der').forEach(nav => {
       if (nav.querySelector('.en-directo')) return;
       const a = document.createElement('a'); a.className = 'en-directo'; a.href = '/';
       const i = document.createElement('i'); a.append(i, 'En directo'); nav.prepend(a);

@@ -39,6 +39,7 @@ PARADO_EN_META_S = 120              # s sin mandar posición junto a la meta: se
 MAX_PUNTOS = 50000                  # por corredor: de sobra para un ultra; sin tope, un identificador podía llenar la tarjeta
 LEJOS_KM = 1.0                      # km: a más de esto del recorrido ya no va en carrera (se retiró sin decirlo): su sitio no se publica
 DIAS_AVISOS = 1                     # días tras el final en que se borran las suscripciones de aviso de esa carrera
+PARTE_CASI = 0.97                   # con esto hecho y parado a menos de 300 m de la meta, ha llegado
 KM_ULTIMOS = 0.08                   # km: la llegada solo se da con el corredor en los últimos 80 m de la ruta
 
 _lock = threading.RLock()
@@ -364,7 +365,8 @@ def recibir(raiz, ident, puntos, ahora=None):
             vistos.update(dict.fromkeys(filas))
             for viejo in list(vistos)[:-3000]:
                 del vistos[viejo]
-        if not st.get("en_marcha") and con_pos and sal - ANTES <= datetime.fromtimestamp(ahora, timezone.utc) and ahora <= hasta_h:
+        # (los puntos ya son de la carrera: si llegan todos juntos cuando ya pasó el límite —un móvil sin cobertura— también valen)
+        if not st.get("en_marcha") and con_pos and sal - ANTES <= datetime.fromtimestamp(ahora, timezone.utc):
             st["en_marcha"] = sal.astimezone(timezone.utc).isoformat()
         meta = (c["coords"][-1][1], c["coords"][-1][0])
         minimo_meta = PARTE_PARA_META * _cum_de(c)[-1]
@@ -397,19 +399,42 @@ def recibir(raiz, ident, puntos, ahora=None):
                                 st.pop(k_, None)
                     else:
                         st["mov_n"] = 0
-            k = _km_en_ruta(c, p["lat"], p["lon"], st.get("km", 0), p["t"] - ult[2] if ult else None, st.get("fuera_n", 0) >= FUERA_LIBRE)
+            medio = st.get("medio")                       # sin salida aún y ya visto en mitad de la ruta: [km al verlo, km ahora]
+            k = _km_en_ruta(c, p["lat"], p["lon"], medio[1] if medio else st.get("km", 0), p["t"] - ult[2] if ult else None, st.get("fuera_n", 0) >= FUERA_LIBRE)
             st["fuera_n"] = 0 if k is not None else st.get("fuera_n", 0) + 1
+            # con la salida retrasada se calienta trotando arriba y abajo: si vuelve a la línea sin haber pasado del medio km, aún no
+            # había salido (el tiempo contaba desde el calentamiento)
+            if st.get("salida_real") and k is not None and k < 0.03 and 0.1 <= st.get("km", 0) < 0.5:
+                st.pop("salida_real")
+                st["km"], st["rec"], st["mov_n"], st["linea_t"] = 0, [], 0, p["t"]
             # quien anda (o sube despacio) no llega a la velocidad de salida y se quedaba en «Aún sin salir» toda la carrera: pasada
             # la hora, avanzar 300 m por la ruta también es haber salido (cuenta desde que dejó la línea de salida)
             if not st.get("salida_real") and k is not None and p["t"] >= sal.timestamp():
                 if k < 0.05:
                     st["linea_t"] = p["t"]
-                elif 0.3 <= k < 3 and _km((p["lat"], p["lon"]), (c["coords"][0][1], c["coords"][0][0])) > 0.15:
-                    st["salida_real"] = st.pop("linea_t", None) or sal.timestamp()
-                    for k_ in ("mov_n", "mov_t0", "rec"):
-                        st.pop(k_, None)
+                    st.pop("medio", None)
+                elif _km((p["lat"], p["lon"]), (c["coords"][0][1], c["coords"][0][0])) > 0.15:
+                    # quien va andando y enciende el móvil en el km 4 no salía nunca: cuenta lo que avanza desde donde se le ve
+                    medio = st["medio"] = [medio[0] if medio else k, max(k, medio[1] if medio else k)]
+                    if (st.get("linea_t") and 0.3 <= k < 3) or medio[1] - medio[0] >= 0.3:
+                        st["salida_real"] = st.pop("linea_t", None) or sal.timestamp()
+            if st.get("salida_real"):
+                for k_ in ("mov_n", "mov_t0", "rec", "medio"):
+                    st.pop(k_, None)
             if k is not None and st.get("salida_real"):
                 st["km"] = max(st.get("km", 0), k)
+            # el GPX puede acabar más allá del arco (o el GPS quedarse corto): parado 3 min cerca de la meta con casi todo hecho
+            # también es haber llegado, y a la hora en que se paró; si no, su tiempo no se paraba nunca
+            q = st.get("quieto")
+            if not q or _km((q[1], q[2]), (p["lat"], p["lon"])) > 0.06:
+                q = [None, p["lat"], p["lon"]]
+            if q[0] is None and ult and v < 3:
+                q[0] = ult[2]
+            st["quieto"] = q
+            if q[0] and p["t"] - q[0] >= 180 and st.get("salida_real") and not st.get("cerca") and st.get("km", 0) >= PARTE_CASI * _cum_de(c)[-1] \
+                    and _km((p["lat"], p["lon"]), meta) < 0.3:
+                st["llegada"] = q[0]
+                continue
             # meta: el punto más cercano a la meta del tramo final, en cuanto se aleja o se para
             if st.get("salida_real") and st.get("km", 0) >= minimo_meta:
                 d = _km((p["lat"], p["lon"]), meta) * 1000
@@ -695,7 +720,7 @@ def publico(raiz, id_, ahora=None):
                 x["bateria"] = st["bateria"]
         if st.get("salida_real"):
             x["salida"] = st["salida_real"]
-            hasta = st.get("llegada") or ahora
+            hasta = st.get("llegada") or st.get("retirado") or ahora      # retirado: su tiempo se para ahí (seguía sumando)
             # carrera acabada sin llegada detectada (apagó el móvil al cruzar la meta, sin batería): el tiempo se para en su
             # último punto; antes seguía contando para siempre
             if not st.get("llegada") and ahora > fin_ts and st.get("ult"):
@@ -760,7 +785,7 @@ def mias(raiz, usuario):
                     "estado": pub["estado"] if pub else "terminada",
                     "creador": c.get("creador") == usuario, "invitacion": c["invitacion"] if c.get("creador") == usuario else None,
                     "ident": yo["ident"] if yo else None, "corredores": [x["nombre"] for x in c["corredores"]],
-                    "retirado": bool(st.get("retirado")), "foto": bool(st.get("foto")), "movil": movil(st) if yo else None})
+                    "retirado": bool(st.get("retirado")), "puede_volver": bool(st.get("retirado")) and time.time() <= fin(c), "foto": bool(st.get("foto")), "movil": movil(st) if yo else None})
     out.sort(key=lambda x: x["fecha"], reverse=True)
     return out
 
@@ -821,7 +846,7 @@ def purgar_viejos(raiz, dias, ahora=None):
                 st["parciales"] = parciales(raiz, id_, co["cid"])
                 if st.get("ult"):
                     st["ult"] = [round(st["ult"][0]), round(st["ult"][1]), st["ult"][2]]      # la hora hace falta para su tiempo; el sitio, no
-                for k in ("rec", "bateria", "lejos"):
+                for k in ("rec", "quieto", "medio", "bateria", "lejos"):
                     st.pop(k, None)
                 _escribir(_f(raiz, id_, co["cid"]), st)
                 os.remove(pts)
