@@ -1,0 +1,3 @@
+#demo-franja { display: block; padding: 7px 16px; background: #d9f24a; color: #0c0f0e; font: 700 .82rem/1.3 system-ui, sans-serif; text-align: center; text-decoration: none; position: relative; z-index: 60; }
+#demo-franja:hover { text-decoration: underline; }
+#demo-cartel { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 9999; width: max-content; max-width: calc(100vw - 32px); padding: 12px 18px; border-radius: 8px; background: #eef1ea; color: #0c0f0e; font: 600 .95rem/1.4 system-ui, sans-serif; }

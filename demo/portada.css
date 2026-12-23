@@ -1,0 +1,28 @@
+@font-face{font-family:"Anton";src:url("demo/fonts/anton.woff2") format("woff2");font-display:swap}
+:root{color-scheme:dark;--tinta:#0e1110;--sup:#161b18;--texto:#eef1ea;--suave:#a9b3a5;--lima:#d9f24a;--m:clamp(18px,4.4vw,72px);--aire:clamp(72px,10vw,150px)}
+*{box-sizing:border-box;margin:0}html{scroll-behavior:smooth}
+body{background:var(--tinta);color:var(--texto);font:18px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+a{color:inherit;text-underline-offset:4px}img{display:block;max-width:100%;height:auto}:focus-visible{outline:3px solid var(--lima);outline-offset:4px}
+h1,h2{font-family:"Anton",Impact,sans-serif;font-weight:400;text-transform:uppercase;line-height:1.04;text-wrap:balance}
+h1{font-size:clamp(56px,8.6vw,150px)}h2{font-size:clamp(38px,5.2vw,88px)}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px var(--m)}
+.marca{font-weight:800;letter-spacing:.04em;text-transform:uppercase;text-decoration:none;font-size:15px;white-space:nowrap}nav{display:flex;gap:clamp(14px,2.4vw,34px)}nav a{text-decoration:none;padding:11px 0;font-size:16px;font-weight:600}nav a:hover{text-decoration:underline}
+section{padding:0 var(--m);margin-bottom:var(--aire)}
+.arriba{display:grid;grid-template-columns:1.25fr auto;gap:clamp(32px,6vw,110px);align-items:center;padding-top:clamp(16px,3vw,48px)}
+.arriba p{max-width:40ch;margin-top:26px;font-size:clamp(18px,1.5vw,23px)}.botones{display:flex;flex-wrap:wrap;gap:12px}
+.boton{display:inline-flex;align-items:center;min-height:54px;padding:0 26px;border-radius:8px;background:var(--lima);color:var(--tinta);font:400 21px/1 "Anton",Impact,sans-serif;text-transform:uppercase;text-decoration:none;transition:transform .15s}.boton:hover{transform:translateY(-2px)}.boton:active{transform:none}
+.boton.claro{background:none;color:var(--texto);box-shadow:inset 0 0 0 2px var(--texto)}
+.movil{width:min(360px,calc(100vw - 2*var(--m)));height:min(720px,86svh);border-radius:34px;border:9px solid #272e2a;overflow:hidden;background:var(--sup);margin-inline:auto}
+.movil iframe{width:100%;height:100%;border:0;border-radius:25px;display:block}figcaption{margin:14px auto 0;max-width:34ch;text-align:center;color:var(--suave);font-size:16px}
+.lima{background:var(--lima);color:var(--tinta);padding-block:clamp(48px,6.5vw,100px)}.lima svg{display:block;width:calc(100% + 2*var(--m));margin:clamp(20px,3vw,44px) calc(-1*var(--m)) 0}
+.lima ol{list-style:none;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:24px clamp(24px,4vw,64px);margin-top:32px;font-weight:500}.lima b{display:block;font-weight:800}
+.app{display:grid;grid-template-columns:1fr 1fr;gap:clamp(32px,6vw,100px);align-items:center}.app p{margin:22px 0 30px;max-width:48ch}
+table{width:100%;border-collapse:collapse}th{text-align:left;font-size:16px;font-weight:500;color:var(--suave);padding-bottom:10px}td{padding:13px 16px 13px 0;border-top:1px solid #333b36}td:first-child{font-weight:700}
+.fotos{display:grid;grid-template-columns:1fr 1fr;gap:16px}.fotos img{border-radius:20px}.fotos img:last-child{margin-top:56px}
+.enlaces ul{list-style:none;padding:0;margin-top:clamp(20px,3vw,44px)}.enlaces a{display:grid;grid-template-columns:1.1fr 1fr;gap:6px 32px;align-items:center;padding:22px 0;border-top:1px solid #333b36;text-decoration:none}
+.enlaces b{font:400 clamp(26px,3vw,46px)/1.1 "Anton",Impact,sans-serif;text-transform:uppercase;transition:color .15s}.enlaces a:hover b{color:var(--lima)}
+.instalar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:clamp(24px,5vw,90px)}.instalar p{max-width:60ch}.instalar pre{margin:22px 0;padding:20px;background:var(--sup);border-radius:8px;overflow-x:auto;font:15px/1.7 ui-monospace,Consolas,monospace}.instalar p+p{margin-top:16px}code{font-family:ui-monospace,Consolas,monospace;font-size:.92em}
+footer{display:flex;flex-wrap:wrap;gap:8px 36px;padding:28px var(--m) 40px;border-top:1px solid #333b36;color:var(--suave);font-size:16px}
+@media(max-width:900px){.arriba,.app,.instalar{grid-template-columns:minmax(0,1fr)}.lima ol{grid-template-columns:1fr}.enlaces a{grid-template-columns:1fr}.movil{height:640px}}
+@media(max-width:480px){nav a:first-child{display:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.boton,.enlaces b{transition:none}}

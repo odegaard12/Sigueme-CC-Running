@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sígueme CC: tu carrera en directo, en tu propia web</title>
+<meta name="description" content="Web libre y autoalojada para que te sigan en directo en una carrera: mapa 3D, kilómetros, ritmo y hora de llegada. Con app Android que guarda tu posición sin cobertura.">
+<meta property="og:title" content="Sígueme CC"><meta property="og:description" content="Tu carrera en directo, en tu propia web. Libre y autoalojada."><meta property="og:type" content="website">
+<meta property="og:url" content="https://odegaard12.github.io/Sigueme-CC-Running/"><meta property="og:image" content="https://odegaard12.github.io/Sigueme-CC-Running/og.jpg">
+<link rel="canonical" href="https://odegaard12.github.io/Sigueme-CC-Running/"><meta name="theme-color" content="#0e1110">
+<link rel="icon" href="demo/favicon.png"><link rel="stylesheet" href="portada.css">
+</head>
+<body>
+<header><a class="marca" href="./">Sígueme CC</a><nav aria-label="Secciones"><a href="#movil">Móvil y reloj</a><a href="#instalar">Instalar</a><a href="https://github.com/odegaard12/Sigueme-CC-Running">GitHub</a></nav></header>
+<main>
+
+<section class="arriba">
+<div><h1>Que te vean llegar</h1>
+<p>Una web tuya para que familia y amigos te sigan en carrera: por dónde vas, a qué ritmo y a qué hora llegas a meta. Libre y gratis.</p>
+<p class="botones"><a class="boton" href="demo/inicio/">Abrir la demostración</a><a class="boton claro" href="#instalar">Montar la mía</a></p></div>
+<figure><div class="movil"><iframe src="demo/index.html" title="Demostración: una carrera inventada en directo"></iframe></div>
+<figcaption>Esta carrera está en marcha ahora. Es inventada, igual que Nora.</figcaption></figure>
+</section>
+
+<section class="lima">
+<h2>En el monte no hay cobertura</h2>
+<svg viewBox="0 0 1200 300" role="img" aria-label="Perfil de una carrera con un tramo sin cobertura entre los kilómetros 6 y 9">
+<path d="M0 250C70 246 120 214 190 196S300 214 360 176 450 70 520 58 620 110 690 92 800 44 860 74 960 176 1030 190 1140 236 1200 246V300H0Z" fill="#0e1110"/>
+<path d="M508 60C560 40 620 110 690 92 720 85 742 72 762 62V300H508Z" fill="#d9f24a"/><path d="M508 60C560 40 620 110 690 92 720 85 742 72 762 62" fill="none" stroke="#0e1110" stroke-width="5" stroke-dasharray="3 13" stroke-linecap="round"/>
+</svg>
+<ol><li><b>Km 6. Se pierde la red.</b> El móvil sigue contando con el GPS y guarda cada punto.</li><li><b>Entre medias.</b> La web avisa de que no hay señal y calcula por dónde vas a tu ritmo.</li><li><b>Km 9. Vuelve la red.</b> Los puntos guardados llegan de golpe y no se pierde ni un kilómetro.</li></ol>
+</section>
+
+<section id="movil" class="app">
+<div class="texto"><h2>El móvil, en el bolsillo</h2>
+<p>La app de Android te lleva paso a paso hasta «Todo listo». Después pulsas un botón y no la tocas más: sigue con la pantalla apagada y manda a tu pulsera cada subida y cada avituallamiento.</p>
+<table><thead><tr><th>Con qué corres</th><th>Qué usas</th></tr></thead><tbody>
+<tr><td>Android</td><td>La app Sígueme CC</td></tr><tr><td>iPhone</td><td>Traccar Client, gratis</td></tr><tr><td>Reloj Amazfit</td><td>La miniapp de Zepp OS, en pruebas</td></tr><tr><td>iGPSPORT</td><td>El enlace de su seguimiento</td></tr></tbody></table></div>
+<div class="fotos"><img src="app-lista.webp" width="540" height="1200" loading="lazy" alt="La app con el mensaje «Ya puedes salir» y el botón «Empezar seguimiento»"><img src="app-corre.webp" width="540" height="1200" loading="lazy" alt="La app siguiendo una carrera, en el kilómetro 1,5 de 5"></div>
+</section>
+
+<section class="enlaces">
+<h2>Mira por dentro</h2>
+<ul>
+<li><a href="demo/__VIVO__"><b>Cinco amigos a la vez</b><span>Cada uno con su móvil, en el mismo mapa y con su puesto.</span></a></li>
+<li><a href="demo/__ARCHIVO__"><b>Después de la meta</b><span>El resultado, los ritmos por kilómetro y la repetición de la carrera.</span></a></li>
+<li><a href="demo/hoy.html"><b>El panel de quien corre</b><span>Solo enseña lo que falta para salir.</span></a></li>
+<li><a href="demo/rutas/"><b>Rutas para el reloj</b><span>Con sus subidas y avituallamientos, listas para descargar.</span></a></li>
+</ul>
+</section>
+
+<section id="instalar" class="instalar">
+<h2>Una Raspberry Pi basta</h2>
+<div><p>Hace falta Python 3.9 o superior y nada más: ni base de datos ni Docker. Para que te vean desde fuera, un túnel gratuito con https.</p>
+<pre tabindex="0"><code>git clone https://github.com/odegaard12/Sigueme-CC-Running
+cd Sigueme-CC-Running
+python3 server.py --hash-clave
+ADMIN_USER=tu_usuario ADMIN_HASH='scrypt:…' python3 server.py 8710</code></pre>
+<p>Abre <code>http://localhost:8710/hoy.html</code>, entra y sube el GPX de tu carrera. El <a href="https://github.com/odegaard12/Sigueme-CC-Running#readme">README</a> explica el resto.</p>
+<p>Tu posición solo se publica durante la carrera, y puedes ocultar los metros de salida y de meta si están cerca de casa. La app la manda a tu servidor y a ningún otro sitio.</p></div>
+</section>
+</main>
+<footer><p>Sígueme CC, licencia MIT</p><p><a href="https://github.com/odegaard12/Sigueme-CC-Running/issues">Contar un fallo</a></p><p>Imágenes del mapa: Esri, Maxar, Earthstar Geographics</p></footer>
+</body>
+</html>
