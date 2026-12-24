@@ -54,6 +54,32 @@ class PlanTest {
         assertEquals(2 to "KM 6 · faltan 4,0km · +0m", plan.avisoQueToca(6.0, 1))
     }
 
+    @Test fun dosAvisosSeguidosSalenLosDos() {
+        val p = Plan("""{"carrera": {"distancia_km": 10}, "ruta": [[-4.0, 40.0], [-4.0, 40.1]], "avisos": [
+            {"id": 1, "km": 5.0, "texto": "CRUCE PELIGROSO", "valido_hasta": 5.3},
+            {"id": 2, "km": 5.0, "texto": "AVITUALLAMIENTO {dist}", "valido_hasta": 5.5, "objetivo_km": 5.4}]}""")
+        assertEquals(1 to "CRUCE PELIGROSO", p.avisoQueToca(5.05, 0))
+        assertEquals(2, p.avisoQueToca(5.1, 1)!!.first)
+        assertEquals(2, p.avisoQueToca(5.4, 0)!!.first)        // el primero ya no vale: el que sí
+    }
+
+    @Test fun planNuevoConOtraNumeracion() {
+        assertEquals(0, plan.avisoHasta(1.9)); assertEquals(1, plan.avisoHasta(2.0)); assertEquals(2, plan.avisoHasta(9.0))
+    }
+
+    @Test fun saltoAOtroTramoQueNoEra() {
+        // 3 km al norte y vuelta por una calle paralela a 300 m; parado 12 min a 170 m del km 2,5 acaba encajando en la vuelta
+        val lon2 = -4.0 + 0.3 * gradoKm / Math.cos(Math.toRadians(40.0))
+        val p = Plan("""{"carrera": {"distancia_km": 6.3}, "ruta": [${((0..30).map { "[-4.0, ${punto(it * 0.1)}]" } + (30 downTo 0).map { "[$lon2, ${punto(it * 0.1)}]" }).joinToString(",")}]}""")
+        val fuera = -4.0 + 0.17 * gradoKm / Math.cos(Math.toRadians(40.0))
+        assertNull(p.kmEnRuta(punto(2.5), fuera, 2.5, 3.0))
+        val salto = p.kmEnRuta(punto(2.5), fuera, 2.5, 14.5)!!
+        assertEquals(3.8, salto, 0.1)
+        assertNull(p.kmEnRuta(punto(2.6), -4.0, salto, 14.5))                           // de vuelta en su calle ya no encajaba nunca
+        assertEquals(2.6, p.kmTrasSalto(punto(2.6), -4.0, 2.5, salto)!!, 0.06)
+        assertNull(p.kmTrasSalto(punto(2.0), lon2, 2.5, salto))                         // y si de verdad iba por la otra, no retrocede
+    }
+
     @Test fun esperaALaHoraDeSalida() {
         val p = Plan("""{"carrera": {"fecha": "2027-05-16", "hora_salida": "10:00", "zona_horaria": "Europe/Madrid"}, "ruta": []}""")
         val diez = java.time.ZonedDateTime.of(2027, 5, 16, 10, 0, 0, 0, java.time.ZoneId.of("Europe/Madrid")).toInstant().toEpochMilli()

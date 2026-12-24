@@ -39,6 +39,8 @@ a { color: inherit; }
 .cd-datos { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 0 var(--m); color: var(--suave); font-size: 0.9rem; }
 .pill-estado { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: var(--sup2);
   color: var(--texto); font-weight: 800; font-size: 0.75rem; letter-spacing: 0.04em; text-transform: uppercase; }
+@media (max-width: 599px) { .cd-ruta { flex-basis: 100%; } }      /* su línea desde el principio: vacías cabían junto a la pastilla y al llenarse bajaban */
+.pill-estado.sin-saber { visibility: hidden; }      /* guarda su hueco: al llegar empujaba el mapa */
 .pill-estado.vivo { background: var(--acento); color: var(--tinta); }
 .pill-estado.vivo::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: latido 1.6s ease-in-out infinite; }
 .pill-estado.previo { color: var(--aviso); }

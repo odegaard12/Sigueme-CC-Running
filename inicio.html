@@ -13,12 +13,14 @@
 <meta property="og:url" content="">
 <meta property="og:image" content="/og.jpg">
 <link rel="icon" href="/favicon.png?v=4">
+<link rel="preload" href="/fonts/anton.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/api/carreras" as="fetch" crossorigin>
 <link rel="stylesheet" href="/cartel.css?v=44">
-<link rel="stylesheet" href="/menu.css?v=2">
+<link rel="stylesheet" href="/menu.css?v=3">
 </head>
 <body class="cartel portada">
 <header class="barra"><a class="marca" href="/inicio" aria-label="Inicio"></a><nav class="pestanas-sitio" aria-label="Secciones"><a href="/inicio" aria-current="page">Inicio</a><a href="/carreras/">Carreras</a><a href="/rutas">Rutas y relojes</a></nav><nav class="cuenta" aria-label="Tu cuenta"><a href="/mis-rutas.html" id="nav-admin">Entrar</a></nav></header>
-<main>
+<main class="esperando">
   <section class="hero-nuevo">
     <p class="hero-eb" id="hero-pill"></p>
     <h1 class="hero-titulo" id="hero-titulo">Sígueme CC</h1>
@@ -50,7 +52,7 @@
   </section>
 </main>
 <noscript><p class="vacio" style="padding:0 22px 30px">Esta página necesita JavaScript para enseñar la carrera.</p></noscript>
-<script src="/inicio.js?v=20"></script>
-<script src="/marca-usuario.js?v=18" defer></script>
+<script src="/inicio.js?v=21"></script>
+<script src="/marca-usuario.js?v=19" defer></script>
 </body>
 </html>

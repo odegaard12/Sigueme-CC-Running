@@ -73,5 +73,15 @@ try:
 except urllib.error.HTTPError as e:
     s = e.code
 ok(s == 403, 'un identificador inventado sigue dando 403')
+# 4) la portada y «Carreras» la anuncian una sola vez, y las direcciones con barra al final también valen
+pide = lambda u: urllib.request.urlopen(U + u, timeout=20).read().decode('utf-8')
+d = json.loads(pide('/api/carreras'))
+ok(d['en_marcha'] and c_mismo['id'] not in [x['id'] for x in d['directos']], 'en la portada, la carrera del dueño abierta a invitados sale una sola vez')
+ok(c_otro['id'] in [x['id'] for x in d['directos']], 'y la de otro día sigue saliendo')
+ok(pide('/carreras').count('class="aviso"') == 1, 'en «Carreras», un solo aviso de «En directo»')
+for u in ('/rutas/', '/inicio/', '/pulseras/', '/privacidad/', '/d/' + c_mismo['id'] + '/'):
+    try: r = urllib.request.urlopen(U + u, timeout=20).status
+    except urllib.error.HTTPError as e: r = e.code
+    ok(r == 200, f'{u.replace(c_mismo["id"], "<id>")} se abre ({r})')
 print('\nTODO BIEN' if not malos else f'\nFALLOS: {len(malos)}')
 sys.exit(0 if not malos else 1)

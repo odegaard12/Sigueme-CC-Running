@@ -7,7 +7,7 @@ si falta ese entorno o las claves, los avisos quedan apagados y la campana no sa
 
 Ficheros ocultos (no se sirven; la réplica los lleva a la otra Pi): .push_subs.json (suscripciones) y .push_estado.json
 (lo ya enviado en esta carrera)."""
-import json, os, re, subprocess, tempfile, threading, time
+import base64, json, os, re, subprocess, tempfile, threading, time
 from datetime import datetime, timezone
 from urllib.parse import urlparse
 
@@ -74,7 +74,13 @@ def valida(sub):
     host = (u.hostname or "").lower()
     if u.scheme != "https" or not any(host == h or host.endswith("." + h) for h in HOSTS):
         return False
-    return all(isinstance(keys.get(k), str) and 0 < len(keys[k]) <= 200 for k in ("p256dh", "auth"))
+    # las dos claves de verdad (un punto de la curva y 16 bytes): con unas inventadas el envío falla al cifrar, nadie las daba de baja
+    # y se quedaban ocupando la lista
+    try:
+        p, a = (base64.urlsafe_b64decode(keys[k][:200] + "=" * (-len(keys[k][:200]) % 4)) for k in ("p256dh", "auth"))
+    except (KeyError, TypeError, ValueError):
+        return False
+    return len(p) == 65 and p[0] == 4 and len(a) == 16
 
 
 def alta(root, sub):

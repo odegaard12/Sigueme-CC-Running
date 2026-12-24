@@ -66,6 +66,8 @@ function dibujarMapa(r) {
     const acum = acumulados(r.coords, r.distancia_km);
     const map = new maplibregl.Map({
       container: cont, interactive: true, attributionControl: { compact: true }, cooperativeGestures: true,
+      locale: { 'CooperativeGesturesHandler.WindowsHelpText': 'Usa Ctrl + rueda para hacer zoom', 'CooperativeGesturesHandler.MacHelpText': 'Usa ⌘ + rueda para hacer zoom',
+        'CooperativeGesturesHandler.MobileHelpText': 'Mueve el mapa con dos dedos', 'NavigationControl.ZoomIn': 'Acercar', 'NavigationControl.ZoomOut': 'Alejar', 'Map.Title': 'Mapa' },
       style: { version: 8, sources: { sat: { type: 'raster', tileSize: 256, maxzoom: 18, attribution: 'Esri, Maxar, Earthstar Geographics',
         tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'] } },
         layers: [{ id: 'sat', type: 'raster', source: 'sat' }] },
@@ -78,9 +80,10 @@ function dibujarMapa(r) {
       map.addLayer({ id: 'linea', type: 'line', source: 'ruta', paint: { 'line-color': '#d9f24a', 'line-width': 4 }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
       const marcas = [];
       for (const a of r.avituallamientos) {
-        const el = document.createElement('button'); el.type = 'button'; el.className = 'marca-avit'; el.textContent = km(a.km); el.setAttribute('aria-label', a.name + ', km ' + km(a.km));
+        const el = document.createElement('button'); el.type = 'button'; el.className = 'marca-avit'; el.textContent = km(a.km);
         const pop = new maplibregl.Popup({ offset: 18, closeButton: false }).setText(a.name + ' · km ' + km(a.km));
         marcas.push(new maplibregl.Marker({ element: el }).setLngLat(puntoEn(r.coords, acum, a.km)).setPopup(pop).addTo(map));
+        el.setAttribute('aria-label', a.name + ', km ' + km(a.km));      // después: al ponerla, MapLibre las llama a todas «Map marker»
       }
       // con poco zoom, los avituallamientos muy juntos se pisan: sale el primero y los demás al acercar
       const despejar = () => {
@@ -126,6 +129,6 @@ function pintar(r) {
 fetch('/api/ruta-publica?id=' + encodeURIComponent(id)).then(r => { if (!r.ok && r.status !== 404) throw new Error('HTTP ' + r.status); return r.ok ? r.json() : null; }).then(r => {
   if (!r) { $('titulo').textContent = 'Ruta no disponible'; $('error').hidden = false; return; }
   pintar(r);
-}).catch(() => { $('titulo').textContent = 'Sin conexión'; $('error').querySelector('.vacio').textContent = 'No se ha podido cargar la ruta. Prueba otra vez cuando tengas red.'; $('error').hidden = false; });
+}).finally(() => document.querySelectorAll('.esperando').forEach(e => e.classList.remove('esperando'))).catch(() => { addEventListener('online', () => location.reload(), { once: true }); $('titulo').textContent = 'Sin conexión'; $('error').querySelector('.vacio').textContent = 'No se ha podido cargar la ruta. Prueba otra vez cuando tengas red.'; $('error').hidden = false; });
 
 // (el enlace de acceso de la cabecera lo pone marca-usuario.js)

@@ -85,12 +85,18 @@ async function datos(r, u) {
   } catch (err) { red.catch(() => {}); return g; }
 }
 
-// ficheros con versión (app.js?v=113), la librería del mapa, las fuentes y las imágenes: de la caché y se renuevan detrás
+// ficheros con versión (app.js?v=114), la librería del mapa, las fuentes y las imágenes: de la caché y se renuevan detrás
 async function viejoYNuevo(r) {
   const c = await caches.open(DATOS), g = await c.match(r);
-  const red = fetch(r).then(resp => { if (resp.ok && resp.type === 'basic') guardar(c, r, resp.clone()); return resp; });
+  const red = fetch(r).then(async resp => {
+    if (!resp.ok || resp.type !== 'basic') return resp;
+    const copia = resp.clone();
+    if (!g && new URL(r.url).search) await c.delete(r, { ignoreSearch: true });      // la versión nueva sustituye a las viejas: se acumulaban todas
+    guardar(c, r, copia); return resp;
+  });
   if (g) { red.catch(() => {}); return g; }
-  return red;
+  // sin red, una página guardada que pide una versión que ya no está: vale la que haya
+  return red.catch(async err => { const otra = await c.match(r, { ignoreSearch: true }); if (otra) return otra; throw err; });
 }
 
 // teselas del mapa (Esri, relieve de AWS): las ya vistas salen sin red

@@ -7,7 +7,9 @@ tempfile.tempdir = tempfile.mkdtemp(prefix='avruta-')
 atexit.register(shutil.rmtree, tempfile.tempdir, True)
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / 'herramientas'))
+sys.path.append(str(pathlib.Path(__file__).resolve().parent))
 import avisos_web as aw, avisos_ruta as ar
+from comun import CLAVES_PUSH
 
 malos = []
 def ok(c, t):
@@ -27,14 +29,14 @@ avisos = [{'id': 1, 'km': 2.0, 'valido_hasta': 2.4, 'texto': 'SUBIDA 1', 'tipo':
           {'id': 3, 'km': 8.0, 'valido_hasta': 8.4, 'texto': 'ULTIMO KM', 'tipo': 'ultimo_km'}]
 ruta = {'features': [{'geometry': {'coordinates': coords}}]}
 plan = {'avisos': avisos}
-SUB = {'endpoint': 'https://web.push.apple.com/abc', 'keys': {'p256dh': 'x', 'auth': 'y'}}
+SUB = {'endpoint': 'https://web.push.apple.com/abc', 'keys': CLAVES_PUSH}
 CLAVE = 'clave-dueno-de-prueba-12345678'
 T0 = 1_800_000_000.0
 
 def en_km(km, t, salida=True):
     return {'started_at': 'hoy' if salida else None, 'gps_ult': [LAT, -8.0 + km / m_por_grado, t]}
 
-ok(not ar.alta(raiz, aw, CLAVE, {'endpoint': 'https://evil.example/x', 'keys': {'p256dh': 'x', 'auth': 'y'}}), 'una suscripción de un servicio que no es de avisos no se guarda')
+ok(not ar.alta(raiz, aw, CLAVE, {'endpoint': 'https://evil.example/x', 'keys': CLAVES_PUSH}), 'una suscripción de un servicio que no es de avisos no se guarda')
 ok(ar.alta(raiz, aw, CLAVE, SUB) and ar.alta(raiz, aw, CLAVE, SUB) and len(json.load(open(pathlib.Path(raiz) / '.push_corredor.json'))[CLAVE]) == 1, 'su móvil se apunta (dos veces no se duplica)')
 ok(ar.revisar(raiz, aw, en_km(1.0, T0), plan, ruta, CLAVE, None, T0) == 0, 'km 1: aún no hay aviso')
 ok(ar.revisar(raiz, aw, en_km(2.1, T0 + 600), plan, ruta, CLAVE, None, T0 + 600) == 1 and enviados[-1][1:] == ('SUBIDA 1', 'subida-1'), 'km 2,1: «SUBIDA 1» a su móvil')

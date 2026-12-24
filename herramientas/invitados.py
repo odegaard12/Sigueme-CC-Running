@@ -93,9 +93,17 @@ def _guardar(raiz, usuarios):
     _escribir(_fichero(raiz), {"usuarios": usuarios})
 
 
+class Ocupado(Exception):
+    """Demasiadas claves comprobándose a la vez."""
+
+
 def _hash(codigo, sal):
-    with _scrypt_sem:
+    if not _scrypt_sem.acquire(timeout=5):          # sin tope, una avalancha dejaba a todos esperando con su conexión ocupada
+        raise Ocupado()
+    try:
         return hashlib.scrypt(codigo.encode(), salt=sal, n=2 ** 14, r=8, p=1, dklen=32).hex()
+    finally:
+        _scrypt_sem.release()
 
 
 def _normal(codigo):

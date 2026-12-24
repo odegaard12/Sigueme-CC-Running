@@ -67,6 +67,12 @@ with sync_playwright() as p:
     g = movil(); g.goto(U + '/inicio', wait_until='domcontentloaded'); g.wait_for_selector('#hero-boton:not([hidden])')
     ok('sale a las' in g.inner_text('#hero-accion-tit').lower() and 'a punto de salir' in g.inner_text('body').lower() and 'en directo ·' not in g.inner_text('body').lower(), 'media hora antes, con el móvil encendido en la salida, la portada no dice «Está corriendo ahora»')
     dm.volver(str(W), yo1['ident'])
+    # el móvil la saca de segundo plano horas después: se vuelve a pedir
+    vuelve = "() => { window.sello = 1; const n = Date.now; Date.now = () => n() + %d * 60000; document.dispatchEvent(new Event('visibilitychange')); }"
+    g.evaluate(vuelve % 1); g.wait_for_timeout(700)
+    ok(g.evaluate('window.sello') == 1, 'la portada no se recarga por volver a ella al minuto')
+    with g.expect_navigation(timeout=15000): g.evaluate(vuelve % 60)
+    ok(g.evaluate('window.sello') is None, 'pero sí al volver una hora después')
 
     # ---- retirarse sin querer siendo el único que corre
     mira = movil(); mira.goto(U + '/d/' + c1['id'], wait_until='domcontentloaded'); mira.wait_for_selector('.corredor-dir', timeout=20000)

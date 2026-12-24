@@ -48,18 +48,18 @@ function conGpx(f, href) {
 
 const cuenta = (n, uno, varios) => n + ' ' + (n === 1 ? uno : varios);
 
-async function json(url) { try { const r = await fetch(url); const d = r.ok ? await r.json() : null; if (d) d.sinRed = r.headers.get('X-Sin-Red'); return d; } catch (e) { return null; } }
+async function json(url) { try { const r = await Promise.race([fetch(url), new Promise((_, no) => setTimeout(no, 15000))]); const d = r.ok ? await r.json() : null; if (d) d.sinRed = r.headers.get('X-Sin-Red'); return d; } catch (e) { return null; } }
 
 // (el enlace de acceso de la cabecera lo pone marca-usuario.js)
 
 (async () => {
-  const [datos, pub] = await Promise.all([json('/api/carreras'), json('/api/rutas-publicas')]);
+  const pub = json('/api/rutas-publicas'), datos = await json('/api/carreras');      // la carrera no espera a las rutas
+  const listo = () => document.querySelectorAll('.esperando').forEach(e => e.classList.remove('esperando'));
   const lista = ((datos && datos.carreras) || []).slice().sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
-  const rutas = (pub && pub.rutas) || [];
   if (!datos) {                       // sin red o el servidor caído un momento: no es que no haya carreras
     $('hero-titulo').textContent = 'Sin conexión'; $('hero-pill').hidden = true; $('hero-accion-tit').textContent = 'Sígueme CC';
     $('hero-linea').textContent = 'No se han podido cargar las carreras. Se vuelve a intentar solo.';
-    setTimeout(() => location.reload(), 15000);
+    listo(); setTimeout(() => location.reload(), 15000);
     return;
   }
   const pill = $('hero-pill'), titulo = $('hero-titulo'), linea = $('hero-linea'), boton = $('hero-boton');
@@ -97,7 +97,7 @@ async function json(url) { try { const r = await fetch(url); const d = r.ok ? aw
     partes = [fecha(p.fecha), p.lugar];
     cifras = [[p.distancia_km ? km(p.distancia_km) : '', 'KM'], [p.desnivel_m ? miles(p.desnivel_m) : '', 'D+'], [p.hora_salida || '', 'SALIDA']];
     puntos = p.traza;
-    texto = 'Ver la carrera ▶'; href = '/index.html?previa'; gpx = '/ruta-carrera.gpx';      // «/» es esta portada hasta el día de la carrera
+    texto = 'Ver la carrera ▶'; href = p.directo ? '/d/' + p.directo : '/index.html?previa'; gpx = '/ruta-carrera.gpx';      // «/» es esta portada hasta el día de la carrera
   } else if (siguienteDir) {                    // la próxima carrera de un invitado, si la del dueño no tiene otra a la vista
     heroDir = siguienteDir;
     estado = 'Próxima carrera'; nombre = siguienteDir.nombre;
@@ -130,8 +130,9 @@ async function json(url) { try { const r = await fetch(url); const d = r.ok ? aw
   const vivoYa = !copia && (datos.en_marcha || (heroDir && heroDir === enVivoDir));
   document.querySelector('.hero-dos').classList.toggle('vivo', !!vivoYa);
   const aunNo = vivoYa && heroDir && sinSalir(heroDir);
-  $('hero-accion-tit').textContent = aunNo ? 'Sale a las ' + heroDir.hora_salida : vivoYa ? 'Está corriendo ahora' : ultima ? 'Resultado' : estado ? 'Síguelo en directo' : 'Sígueme CC';
-  linea.textContent = aunNo ? 'Entra y espera: el mapa se mueve solo.' : vivoYa ? 'Mira dónde va, su km y a qué hora llega.'
+  const varios = vivoYa && heroDir && heroDir.corredores.length > 1;
+  $('hero-accion-tit').textContent = aunNo ? 'Sale a las ' + heroDir.hora_salida : vivoYa ? (varios ? 'Están corriendo ahora' : 'Está corriendo ahora') : ultima ? 'Resultado' : estado ? 'Síguelo en directo' : 'Sígueme CC';
+  linea.textContent = aunNo ? 'Entra y espera: el mapa se mueve solo.' : varios ? 'Mira dónde va cada uno, su km y a qué hora llega.' : vivoYa ? 'Mira dónde va, su km y a qué hora llega.'
     : ultima ? (tiempo(ultima.tiempo_s) ? 'Terminada en ' + tiempo(ultima.tiempo_s) + '. Mírala entera en un minuto, con el mapa y el perfil.' : 'Terminada. Mira el recorrido, con el mapa y el perfil.')
     : estado ? 'El día de la carrera verás aquí su posición, su km y a qué hora llega.' : 'Todavía no hay carreras.';
   // cuenta atrás hasta la salida (hora de la web: la del que mira; vale para saber cuánto falta, no al segundo)
@@ -187,9 +188,14 @@ async function json(url) { try { const r = await fetch(url); const d = r.ok ? aw
       const sec = $('directos-sec'), car = $('carreras-sec'); if (car) car.parentNode.insertBefore(sec, car);
     }
   }
+  listo();
+  const rutas = ((await pub) || {}).rutas || [];
   if (rutas.length) {
     $('rutas-sec').hidden = false;
     rutas.slice(0, 3).forEach((r, i) => $('rutas').append(conGpx(fila('/r/' + r.id, r.nombre, r.autor ? 'de ' + r.autor : '', r.traza,
       [km(r.distancia_km), 'KM'], [miles(r.desnivel_m || 0), 'D+'], i), '/api/ruta-publica/reloj.gpx?id=' + encodeURIComponent(r.id))));
   }
 })();
+// quien la dejó abierta y vuelve horas después veía «Próxima carrera» con la gente ya corriendo
+const abierta = Date.now();
+document.addEventListener('visibilitychange', () => { if (!document.hidden && navigator.onLine && Date.now() - abierta > 5 * 60000) location.reload(); });

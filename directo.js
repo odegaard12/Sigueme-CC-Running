@@ -96,7 +96,7 @@ function pintar(d) {
     f.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); elige(); } });
   });
   // la tira de caras de arriba: la foto de cada uno (o su inicial), su nombre y su tiempo; al tocar, el mapa va a él
-  const tira = $('tira'); tira.textContent = '';
+  const tira = $('tira'), corrida = tira.scrollLeft; tira.textContent = '';      // rehacerla la devolvía al principio cada 10 s
   $('tarjeta-corr').hidden = !d.corredores.length;
   $('tira-tit').textContent = d.corredores.length > 1 ? 'Corredores' : 'Corredor';       // ficha de corredor (uno) o de corredores (varios)
   tira.classList.toggle('solo', d.corredores.length === 1);
@@ -110,19 +110,21 @@ function pintar(d) {
     const s = document.createElement('small');
     if (alerta(g)) s.classList.add('alerta');
     s.textContent = alerta(g) && d.corredores.length > 1 ? alerta(g) : d.corredores.length === 1 ? [etiqueta(g), g.km ? km(g.km) + ' km' : '', g.tiempo_s != null ? tiempo(g.tiempo_s) : '', ritmo(g), prevista(g), alerta(g) || visto(g)].filter(Boolean).join(' · ')
-      : g.situacion === 'retirado' ? 'Retirado' : (g.tiempo_s != null ? tiempo(g.tiempo_s) : etiqueta(g));
+      : g.situacion === 'retirado' ? 'Retirado' : g.situacion === 'corriendo' && !acabada() ? km(g.km || 0) + ' km'      // corriendo, el tiempo es el mismo para todos
+      : (g.tiempo_s != null ? tiempo(g.tiempo_s) : etiqueta(g));
     b.style.setProperty('--c', color(g));
     b.append(av, n, s);
     if (pu[g.cid]) { const pb = document.createElement('span'); pb.className = 'pos'; pb.textContent = pu[g.cid] + 'º'; b.append(pb); }
     b.addEventListener('click', () => elegir(g.cid)); tira.append(b);
   });
+  tira.scrollLeft = corrida;
   if (conFoco) { const f = [...$(conFoco[0]).children].find(x => x.dataset.cid === conFoco[1]); if (f) f.focus({ preventScroll: true }); }
   $('aviso-posicion').hidden = d.corredores.some(g => g.lat != null);
   if (mapa && estiloListo) { ponerRuta(d); pintarMarcas(); }
   if (elegido) verParciales();
 }
 
-function elegir(cid) { elegido = elegido === cid ? null : cid; pintar(datos); if (elegido) verEnMapa(cid); verParciales(); }
+function elegir(cid) { elegido = elegido === cid ? null : cid; pintar(datos); if (elegido) verEnMapa(cid); else verParciales(); }
 
 // las barras del ritmo de cada km del corredor elegido (se piden al servidor solo al elegirlo y al refrescar)
 async function verParciales() {
@@ -226,6 +228,7 @@ function pintarMarcas() {
       const el = document.createElement('div'); el.className = 'corredor-dir' + (g.situacion === 'en_meta' ? ' meta' : ''); el.textContent = iniciales(g.nombre); el.title = g.nombre; el.style.setProperty('--c', color(g));
       const s0 = sitio(g);
       marcas[g.cid] = new maplibregl.Marker({ element: el }).setLngLat(s0.pos).setPopup(new maplibregl.Popup({ offset: 16, closeButton: false }).setText(g.nombre)).addTo(mapa);
+      el.setAttribute('role', 'button'); el.setAttribute('aria-label', g.nombre);
       marcas[g.cid]._km = s0.km;
     } else {
       const s1 = sitio(g), m = marcas[g.cid];
@@ -235,7 +238,9 @@ function pintarMarcas() {
     marcas[g.cid].getPopup().setText((pu[g.cid] ? pu[g.cid] + 'º · ' : '') + g.nombre);
     marcas[g.cid].getElement().style.zIndex = elegido === g.cid ? '20' : String(pu[g.cid] ? 10 - Math.min(pu[g.cid], 9) : 1);
     marcas[g.cid].getElement().classList.toggle('elegido', elegido === g.cid);
-    if (g.foto) { const e2 = marcas[g.cid].getElement(); e2.classList.add('con-foto'); e2.style.backgroundImage = 'url(/d/' + ID + '/foto/' + g.cid + '.png?v=' + g.foto + ')'; e2.textContent = ''; }
+    const e2 = marcas[g.cid].getElement(); e2.classList.toggle('meta', g.situacion === 'en_meta');
+    if (!g.foto && e2.classList.contains('con-foto')) { e2.classList.remove('con-foto'); e2.style.backgroundImage = ''; e2.textContent = iniciales(g.nombre); }      // la quitó: fuera también de quien ya miraba
+    if (g.foto) { e2.classList.add('con-foto'); e2.style.backgroundImage = 'url(/d/' + ID + '/foto/' + g.cid + '.png?v=' + g.foto + ')'; e2.textContent = ''; }
   }
   desolapar();
 }
@@ -252,7 +257,7 @@ function arrancarMapa(d) {
   const lons = d.ruta.map(p => p[0]), lats = d.ruta.map(p => p[1]);
   mapa = new maplibregl.Map({ container: 'mapa', attributionControl: { compact: true }, cooperativeGestures: true, maxPitch: 62,
     locale: { 'CooperativeGesturesHandler.WindowsHelpText': 'Usa Ctrl + rueda para hacer zoom', 'CooperativeGesturesHandler.MacHelpText': 'Usa ⌘ + rueda para hacer zoom',
-      'CooperativeGesturesHandler.MobileHelpText': 'Mueve el mapa con dos dedos', 'NavigationControl.ZoomIn': 'Acercar', 'NavigationControl.ZoomOut': 'Alejar' },
+      'CooperativeGesturesHandler.MobileHelpText': 'Mueve el mapa con dos dedos', 'NavigationControl.ZoomIn': 'Acercar', 'NavigationControl.ZoomOut': 'Alejar', 'Map.Title': 'Mapa' },
     style: { version: 8, sources: { sat: { type: 'raster', tileSize: 256, maxzoom: 18, attribution: 'Esri, Maxar, Earthstar Geographics',
       tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'] } },
       layers: [{ id: 'sat', type: 'raster', source: 'sat' }] },
@@ -311,6 +316,7 @@ function mapaListo(d) {
 let pidiendo = null;
 async function cargar() {
   clearTimeout(turno);
+  if (document.hidden && datos) { turno = setTimeout(cargar, 30000); return; }      // nadie la mira: al volver a ella se pide al momento
   if (pidiendo) { pidiendo.abort(); pidiendo = null; }
   // con tope: al pasar de wifi a datos la petición se quedaba colgada y no había más actualizaciones
   const yo = pidiendo = new AbortController(), tope = setTimeout(() => yo.abort(), 12000);
@@ -334,7 +340,9 @@ async function cargar() {
   } catch (e) {
     if (yo !== pidiendo) return;
     avisoRed(ultimoBueno || '1'); clearTimeout(turno); turno = setTimeout(cargar, 15000);
-  } finally { clearTimeout(tope); if (yo === pidiendo) pidiendo = null; }
+  } finally {
+    clearTimeout(tope); if (yo === pidiendo) { pidiendo = null; document.querySelectorAll('.esperando').forEach(e => e.classList.remove('esperando')); }
+  }
 }
 // al volver la red o desbloquear el móvil, lo último ya, sin esperar al turno
 addEventListener('online', () => cargar());

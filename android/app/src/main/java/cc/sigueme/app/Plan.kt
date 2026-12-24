@@ -100,6 +100,14 @@ class Plan(json: String) {
         return null
     }
 
+    /** Un salto que no era: perdido un rato lejos de la ruta (o parado en el coche), el tope crece y acaba encajando en un tramo
+     *  posterior que pasa cerca; como luego solo se avanza, el resto de la carrera salía «Fuera de la ruta». Si tras el salto no
+     *  vuelve a encajar, se busca otra vez desde el km de antes, sin llegar al del salto. */
+    fun kmTrasSalto(la: Double, lo: Double, antes: Double, salto: Double): Double? = kmEnRuta(la, lo, antes, salto - 0.2)
+
+    /** El último aviso hasta ese km. Al cambiar el plan en marcha los avisos se renumeran: por el número se perdían o se repetían. */
+    fun avisoHasta(k: Double): Int = avisos.lastOrNull { it.km <= k + 0.01 }?.id ?: 0
+
     /** Hasta qué km ha podido llegar: a 60 km/h desde la última vez que se supo dónde iba (o desde la salida oficial).
      *  Otro día (una prueba, empezando en cualquier punto) cuenta desde que se pulsó EMPEZAR y, tras varias lecturas
      *  sin encajar, sin tope. */
@@ -111,9 +119,11 @@ class Plan(json: String) {
     }
 
     /** Por ESTADO, no por eventos: si te saltas varios avisos (GPS perdido, móvil
-     *  apagado), sale el último que toca y, si ya no vale, cómo estás ahora. */
+     *  apagado), salen los que aún valen y, si no vale ninguno, cómo estás ahora. Dos en el mismo km (uno puesto a mano y una
+     *  subida) salen los dos, uno detrás de otro: antes el primero se perdía. */
     fun avisoQueToca(k: Double, enviado: Int): Pair<Int, String>? {
-        val a = avisos.lastOrNull { it.km <= k && it.id > enviado } ?: return null
+        val tocan = avisos.filter { it.km <= k && it.id > enviado }
+        val a = tocan.firstOrNull { k <= it.validoHasta } ?: tocan.lastOrNull() ?: return null
         if (k > a.validoHasta) return a.id to textoEstado(k)
         val falta = (a.objetivoKm ?: k) - k
         var texto = a.texto.replace("{dist}", if (falta > 0.05) "en " + kmTxt(falta) else "AQUÍ")

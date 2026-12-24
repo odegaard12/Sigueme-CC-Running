@@ -57,7 +57,7 @@ function ficha(r, i) {
   return art;
 }
 
-async function json(url) { try { const r = await fetch(url); return r.ok ? await r.json() : null; } catch (e) { return null; } }
+async function json(url) { try { const r = await Promise.race([fetch(url), new Promise((_, no) => setTimeout(no, 15000))]); return r.ok ? await r.json() : null; } catch (e) { return null; } }
 
 // (el enlace de acceso de la cabecera lo pone marca-usuario.js)
 
@@ -69,6 +69,8 @@ async function json(url) { try { const r = await fetch(url); return r.ok ? await
   $('sin-rutas').hidden = rs.length > 0;
   if (rutas === null) {
     $('sin-rutas').hidden = false;
-    $('sin-rutas').textContent = 'No se han podido cargar las rutas. Comprueba la conexión y recarga la página.';
+    $('sin-rutas').textContent = 'No se han podido cargar las rutas. Se vuelve a intentar al volver la red.';
+    addEventListener('online', () => location.reload(), { once: true });
   }
+  document.querySelectorAll('.esperando').forEach(e => e.classList.remove('esperando'));
 })();

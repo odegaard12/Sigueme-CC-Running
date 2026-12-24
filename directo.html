@@ -14,7 +14,7 @@
 <link rel="icon" href="/favicon.png?v=4">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="stylesheet" href="/cartel.css?v=44">
-<link rel="stylesheet" href="/menu.css?v=2">
+<link rel="stylesheet" href="/menu.css?v=3">
 <link rel="stylesheet" href="/mapa.css?v=1">
 <link rel="stylesheet" href="/lib/maplibre-gl-4.7.1.css">
 </head>
@@ -22,17 +22,17 @@
 <header class="barra"><a class="marca" href="/inicio" aria-label="Inicio"></a><nav class="pestanas-sitio" aria-label="Secciones"><a href="/inicio">Inicio</a><a href="/carreras/" aria-current="page">Carreras</a><a href="/rutas">Rutas y relojes</a></nav><nav class="cuenta" aria-label="Tu cuenta"><a href="/mis-rutas.html">Entrar</a></nav></header>
 <div class="cab-fila">
 <div class="campo cab">
-  <span class="pill-hero" id="estado" hidden></span>
+  <span class="pill-hero esperando" id="estado">&nbsp;</span>
   <h1 class="nombre-ruta" id="titulo">{{TITULO}}</h1>
-  <p class="autor" id="linea"></p>
-  <div class="acciones"><button class="boton claro" id="compartir" type="button">Compartir el directo</button></div>
+  <p class="autor esperando" id="linea">&nbsp;</p>
+  <div class="acciones esperando"><button class="boton claro" id="compartir" type="button">Compartir el directo</button></div>
 </div>
   <section class="tarjeta-corr" id="tarjeta-corr" hidden>
     <h2 id="tira-tit">Corredor</h2>
     <div class="tira" id="tira" role="group" aria-label="Corredores: toca uno para verlo en el mapa"></div>
   </section>
 </div>
-<main>
+<main class="esperando">
   <section class="oscuro" id="sec-unirse" hidden>
     <div class="tarjeta-dir">
       <h2 class="titulo">¿Corres tú también?</h2>
@@ -72,7 +72,7 @@
 <script src="/avisos-movil.js?v=4"></script>
 <script src="/directo-movil.js?v=8"></script>
 <script src="/foto-corredor.js?v=2"></script>
-<script src="/directo.js?v=35"></script>
-<script src="/marca-usuario.js?v=18" defer></script>
+<script src="/directo.js?v=36"></script>
+<script src="/marca-usuario.js?v=19" defer></script>
 </body>
 </html>

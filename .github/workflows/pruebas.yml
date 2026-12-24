@@ -44,7 +44,9 @@ jobs:
           python pruebas/igpsport.py
           python pruebas/casos_dificiles.py
       - name: El móvil del dueño alimenta la carrera principal y la compartida
-        run: python pruebas/espejo.py
+        run: |
+          python pruebas/espejo.py
+          python pruebas/cambiar_hora.py
       - name: Posiciones válidas mientras muchos miran la página del directo
         run: python pruebas/concurrencia.py
       - name: Repaso (dos pasos, sesiones y carreras en directo)
@@ -53,5 +55,7 @@ jobs:
         run: python pruebas/endurecimiento.py
       - name: Datos personales (qué se enseña, cuánto dura, cómo se borra)
         run: python pruebas/privacidad.py
+      - name: Aguante (envíos enormes o a medias, redes compartidas, reloj sin hora)
+        run: python pruebas/aguante.py
       - name: Carga (60 espectadores a la vez)
         run: python pruebas/carga.py 60

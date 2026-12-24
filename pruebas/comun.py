@@ -1,10 +1,14 @@
 """Lo común de las pruebas: una carpeta limpia con la web del repo y un GPX
 inventado (nunca una ruta real: el repo es público)."""
-import atexit, math, pathlib, shutil, socket, tempfile
+import atexit, base64, math, pathlib, shutil, socket, tempfile
 
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
 WEB = ('server.py', 'index.html', 'app.js', 'sw.js', 'admin.html', 'robots.txt', 'rider.png',
        'favicon.png', 'app.html', 'app-enlace.js', 'og.jpg', 'manifest.webmanifest', 'icon-192.png', 'mis-rutas.html', 'rutas.html', 'rutas.js', 'mis-rutas.js', 'inicio.html', 'pulseras.html', 'inicio.js', 'ruta.html', 'ruta.js', 'cartel.css', 'directo.css', 'mapa.css', 'menu.css', 'cartel-panel.css', 'relojes.js', 'directo.html', 'directo.js', 'directo-movil.js', 'privacidad.html', 'avisos-movil.js', 'marca-usuario.js', 'foto-corredor.js')
+
+
+# unas claves de avisos inventadas pero con la forma de las de verdad (un punto de la curva y 16 bytes)
+CLAVES_PUSH = {'p256dh': base64.urlsafe_b64encode(b'\x04' + b'\x01' * 64).decode().rstrip('='), 'auth': base64.urlsafe_b64encode(b'\x02' * 16).decode().rstrip('=')}
 
 
 def carpeta(prefijo, datos=('carrera.json',)):

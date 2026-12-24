@@ -139,9 +139,58 @@ def aclarar(lista, n):
     return corta if not lista or corta[-1] == lista[-1] else corta + [lista[-1]]
 
 
+_carreras = {}                      # (raiz, id) → (fecha del fichero, carrera, lo que se dibuja): las últimas usadas
+
+
+def _marca(raiz, id_):
+    e = os.stat(_f(raiz, id_))
+    return e.st_mtime_ns, e.st_size, e.st_ino
+
+
+def _carrera(raiz, id_):
+    """(carrera, su recorrido y su perfil para el mapa) sin releer el fichero si no ha cambiado: leer la ruta entera del disco era casi
+    todo el trabajo de cada posición recibida y de cada espectador. ⚠️ Es la copia común: quien la vaya a cambiar, con carrera()."""
+    if not ID_RE.match(str(id_ or "")):
+        return None, None
+    try:
+        marca = _marca(raiz, id_)
+    except OSError:
+        _carreras.pop((raiz, id_), None)
+        return None, None
+    v = _carreras.get((raiz, id_))
+    if not v or v[0] != marca:
+        c = _leer(_f(raiz, id_))
+        if not isinstance(c, dict) or not isinstance(c.get("corredores"), list):      # «[1]» tumbaba la lista entera
+            return None, None
+        v = (marca, c, {"ruta": [[round(x[0], 5), round(x[1], 5)] for x in aclarar(c.get("coords") or [], 600)], "perfil": aclarar(c.get("perfil") or [], 150)})
+        _carreras[raiz, id_] = v
+        # la Pi es pequeña: como mucho 60 000 puntos de recorrido en memoria (unos 10 MB); fuera las más antiguas
+        while len(_carreras) > 1 and sum(len(x[1].get("coords") or []) for x in list(_carreras.values())) > 60000:
+            _carreras.pop(next(iter(list(_carreras))), None)
+    return v[1], v[2]
+
+
 def carrera(raiz, id_):
-    c = _leer(_f(raiz, id_)) if ID_RE.match(str(id_ or "")) else None
-    return c if isinstance(c, dict) and isinstance(c.get("corredores"), list) else None      # «[1]» tumbaba la lista entera
+    c = _carrera(raiz, id_)[0]
+    return dict(c, corredores=[dict(x) for x in c["corredores"]]) if c else None
+
+
+_resumenes = {}                     # (raiz, id) → (fecha del fichero, resumen)
+
+
+def resumen(raiz, id_):
+    """Fecha, hora, salida e identificadores del dueño, sin releer la carrera entera si no ha cambiado (se pregunta por todas con
+    cada posición recibida: con 80 guardadas eran 0,3 s de procesador cada vez)."""
+    try:
+        marca = _marca(raiz, id_)
+        if _resumenes.get((raiz, id_), (None,))[0] != marca:
+            c = carrera(raiz, id_)
+            _resumenes[raiz, id_] = (marca, c and {"fecha": c.get("fecha"), "hora_salida": c.get("hora_salida"), "salida_ts": salida(c).timestamp(),
+                                                  "dueno": [x["ident"] for x in c["corredores"] if x.get("usuario") == "dueno"]})
+        return _resumenes[raiz, id_][1]
+    except (OSError, KeyError, ValueError, TypeError):
+        _resumenes.pop((raiz, id_), None)
+        return None
 
 
 def _ids(raiz):
@@ -217,6 +266,43 @@ def crear(raiz, usuario, nombre_corredor, ruta, fecha, hora, calcular, limite_h=
     return c, yo
 
 
+def movible(raiz, c, ahora=None):
+    """¿Se le puede cambiar aún el día y la hora? Mientras no haya salido nadie (también con la hora ya pasada: salidas retrasadas)."""
+    return (ahora or time.time()) <= fin(c) and not any(st.get("salida_real") or st.get("llegada") for st in (estado(raiz, c["id"], x["cid"]) for x in c["corredores"]))
+
+
+def mover(raiz, id_, fecha, hora, usuario=None, ahora=None):
+    """Cambia el día y la hora sin tocar los enlaces ni los apuntados (antes había que borrarla y volver a invitar a todos).
+    La cambia su creador (o el dueño de la web, con usuario=None). False si no existe."""
+    fecha, hora = fecha_creible(fecha), str(hora or "")
+    fecha = datetime.strptime(fecha, "%Y-%m-%d").date().isoformat()
+    if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", hora):
+        raise ValueError("pon la hora de salida (HH:MM)")
+    with _lock:
+        c = carrera(raiz, id_)
+        if not c or (usuario is not None and c.get("creador") != usuario):
+            return False
+        if (c["fecha"], c["hora_salida"]) == (fecha, hora):
+            return True
+        if not movible(raiz, c, ahora):
+            raise ValueError("ya ha salido alguien o ha terminado: no se puede cambiar la hora")
+        nueva = dict(c, fecha=fecha, hora_salida=hora, cambiada=datetime.now(timezone.utc).isoformat())
+        if (ahora or time.time()) > fin(nueva):
+            raise ValueError("ese día y esa hora ya han pasado")
+        _escribir(_f(raiz, id_), nueva)
+        for co in c["corredores"]:           # lo andado hasta ahora era de la otra hora: calentando, o en su casa
+            st = estado(raiz, id_, co["cid"])
+            if st:
+                _escribir(_f(raiz, id_, co["cid"]), {k: st[k] for k in ("foto", "retirado", "app_t", "movil_t", "bateria") if k in st})
+            _ultimos.pop(co["ident"], None)
+            _parciales_cache.pop((id_, co["cid"]), None)
+            try:
+                os.remove(_f(raiz, id_, co["cid"], "pts"))
+            except OSError:
+                pass
+    return True
+
+
 def unirse(raiz, id_, token, nombre, usuario=None, ahora=None, abierto=False):
     """Apuntarse con el enlace de invitación. Devuelve el corredor nuevo (con su identificador) o None."""
     with _lock:
@@ -283,10 +369,15 @@ def _elegir_km(cum, coords, la, lo, desde, dt, libre):
     delante = 999.0 if libre else min(8.0, 0.35 + V_MAX * dt / 3600)
     esperado = desde if libre else desde + min(delante, V_ESP * dt / 3600)
     mejor = None
+    # descartar por latitud y longitud antes de la trigonometría: 300 puntos fuera de una ruta de 100 km paraban a todos casi 2 s
+    m_la = 0.0015
+    m_lo = m_la / max(0.05, math.cos(math.radians(la)))
     for j in range(bisect_left(cum, desde - 0.5), len(coords)):      # directo a su tramo: desde el principio, miles de vueltas por punto
         p = coords[j]
         if cum[j] > desde + delante:
             break
+        if abs(p[1] - la) > m_la or abs(p[0] - lo) > m_lo:
+            continue
         d = _km((la, lo), (p[1], p[0]))
         if d >= 0.15:
             continue
@@ -305,6 +396,16 @@ def _elegir_km(cum, coords, la, lo, desde, dt, libre):
             f = max(0.0, min(1.0, (px * dx + py * dy) / ((dx * dx + dy * dy) or 1e-18)))
             cerca = min(cerca, ((px - f * dx) ** 2 + (py - f * dy) ** 2, cum[i] + f * (cum[i + 1] - cum[i])))
     return min(max(cerca[1], desde - 0.5), desde + delante)
+
+
+def km_tapado(coords, cum, km, ocultar_m):
+    """El km que se puede enseñar de quien está en la zona oculta: el del borde de la zona, no el suyo (con la ruta a la vista, el
+    km es el sitio exacto). En la de la salida, 0."""
+    d = ocultar_m / 1000
+    ini, fin_ = coords[0], coords[-1]
+    sale = next((k for k, p in zip(cum, coords) if _km((p[1], p[0]), (ini[1], ini[0])) >= d), cum[-1])
+    entra = next((k for k, p in zip(reversed(cum), reversed(coords)) if _km((p[1], p[0]), (fin_[1], fin_[0])) >= d), 0.0)
+    return 0.0 if km < sale else min(km, max(entra, sale))
 
 
 def _pico(antes, la, lo, t, seguidos):
@@ -331,7 +432,7 @@ def _abrir_privado(ruta):
 
 
 def recibir(raiz, ident, puntos, ahora=None):
-    """Puntos de un corredor (los de server.puntos_traccar). False si el identificador no es de ninguna carrera."""
+    """Puntos de un corredor (los de server.puntos_traccar): cómo va (ver _situacion), o False si el identificador no es de ninguna carrera."""
     ahora = ahora or time.time()
     # 3000 puntos (más de 4 h a uno cada 5 s) por envío; la app manda de 300 en 300. Sin tope, uno solo paraba a los demás
     con_pos = sorted((p for p in puntos if p.get("lat") is not None), key=lambda p: p["t"])[-3000:]
@@ -341,7 +442,7 @@ def recibir(raiz, ident, puntos, ahora=None):
             return False
         st = estado(raiz, c["id"], co["cid"])
         if st.get("retirado"):
-            return True                                   # retirado: se ignoran sus puntos
+            return "retirado"                             # se ignoran sus puntos
         if con_pos:
             st["movil_t"] = round(ahora)                  # solo la hora: para decirle a su dueño que el móvil está conectado
         bat = [p["bateria"] for p in puntos if p.get("bateria") is not None]
@@ -453,7 +554,7 @@ def recibir(raiz, ident, puntos, ahora=None):
         else:
             st.pop("lejos", None)
         _escribir(_f(raiz, c["id"], co["cid"]), st)
-    return True
+    return _situacion(st)
 
 
 def empezar_desde_app(raiz, ident):
@@ -500,7 +601,7 @@ def plan_app(c):
             "ruta": [[x[0], x[1]] for x in c["coords"]],
             "perfil": c.get("perfil") or [], "avituallamientos": c.get("avituallamientos") or [],
             "avisos": pl.get("avisos", []), "subidas": pl.get("subidas", []), "restante": pl.get("restante", []),
-            "generado": c.get("creada")}
+            "generado": c.get("cambiada") or c.get("creada")}
 
 
 def guardar_foto(raiz, ident, png):
@@ -614,8 +715,11 @@ def _parciales(raiz, id_, cid):
     if not st.get("salida_real") or not os.path.isfile(ruta):
         return st.get("parciales") or []                  # carrera vieja: los puntos ya se borraron y quedan los parciales
     clave, marca = (id_, cid), os.path.getmtime(ruta)
-    if clave in _parciales_cache and _parciales_cache[clave][0] == marca:
-        return _parciales_cache[clave][1]
+    hecho = _parciales_cache.get(clave)
+    # corriendo entra un punto cada pocos segundos: se rehacen como mucho el 5 % del tiempo (con 5 h de puntos, un cuarto de segundo cada vez)
+    if hecho and (hecho[0] == marca or (not st.get("llegada") and time.monotonic() < hecho[2])):
+        return hecho[1]
+    t_cpu = time.monotonic()
     salida_t, km, siguiente, antes, out = st["salida_real"], 0.0, 1, st["salida_real"], []
     t_ant, fuera, t_ok, ult, picos = None, 0, st["salida_real"], None, 0
     with open(ruta, encoding="utf-8") as f:
@@ -647,7 +751,7 @@ def _parciales(raiz, id_, cid):
     # el último: una ruta de «10 km» mide 9,99 y al llegar faltaba su km 10
     if st.get("llegada") and 0 < siguiente - _cum_de(c)[-1] < 0.05 and st["llegada"] > antes and len(out) == siguiente - 1:
         out.append(round(st["llegada"] - antes))
-    _parciales_cache[clave] = (marca, out)
+    _parciales_cache[clave] = (marca, out, time.monotonic() + min(30, 20 * (time.monotonic() - t_cpu)))
     return out
 
 
@@ -663,7 +767,8 @@ def cerrar_llegadas(raiz, ahora=None):
     a los seguidores no les llegaba el aviso y, si luego pulsaba «Retirarme», perdía su tiempo."""
     ahora = ahora or time.time()
     for id_ in _ids(raiz):
-        c = carrera(raiz, id_)
+        r = resumen(raiz, id_)
+        c = carrera(raiz, id_) if r and 0 <= ahora - r["salida_ts"] <= 80 * 3600 else None
         if not c or not 0 <= ahora - salida(c).timestamp() <= ((c.get("limite_h") or 6) + 2) * 3600:
             continue
         for co in c["corredores"]:
@@ -688,7 +793,7 @@ def _situacion(st):
 
 def publico(raiz, id_, ahora=None):
     """Lo que ve cualquiera en /d/<id>: la carrera y cada corredor (posición solo desde que está en marcha)."""
-    c = carrera(raiz, id_)
+    c, dibujo = _carrera(raiz, id_)
     if not c:
         return None
     ahora = ahora or time.time()
@@ -716,6 +821,8 @@ def publico(raiz, id_, ahora=None):
                 x["lat"], x["lon"] = st["ult"][0], st["ult"][1]
                 if c.get("ocultar_m") and 1000 * min(_km((x["lat"], x["lon"]), (e[1], e[0])) for e in (c["coords"][0], c["coords"][-1])) < c["ocultar_m"]:
                     del x["lat"], x["lon"]
+                    if sit != "en_meta":
+                        x["km"] = round(km_tapado(c["coords"], _cum_de(c), x["km"], c["ocultar_m"]), 2)
             if st.get("bateria") is not None and st["bateria"] < 20:      # solo si se está acabando, que es lo que enseña la web
                 x["bateria"] = st["bateria"]
         if st.get("salida_real"):
@@ -733,8 +840,7 @@ def publico(raiz, id_, ahora=None):
     sal = salida(c)
     return {"id": id_, "nombre": c["nombre"], "fecha": c["fecha"], "hora_salida": c["hora_salida"],
             "distancia_km": c.get("distancia_km"), "desnivel_m": c.get("desnivel_m"),
-            "ruta": [[round(x[0], 5), round(x[1], 5)] for x in aclarar(c["coords"], 600)],
-            "perfil": aclarar(c.get("perfil") or [], 150),
+            "ruta": dibujo["ruta"], "perfil": dibujo["perfil"],
             "subidas": c.get("subidas") or [], "salida_ts": sal.timestamp(),
             "estado": _estado_carrera(c, gente, ahora), "corredores": gente}
 
@@ -756,8 +862,9 @@ def lista(raiz, ahora=None):
     ahora = ahora or time.time()
     out = []
     for id_ in _ids(raiz):
-        p = publico(raiz, id_, ahora)
-        if not p or ahora - p["salida_ts"] > 60 * 86400:
+        r = resumen(raiz, id_)
+        p = publico(raiz, id_, ahora) if r and ahora - r["salida_ts"] <= 60 * 86400 else None
+        if not p:
             continue
         out.append({"id": id_, "nombre": p["nombre"], "fecha": p["fecha"], "hora_salida": p["hora_salida"],
                     "distancia_km": p["distancia_km"], "desnivel_m": p["desnivel_m"], "estado": p["estado"],
@@ -783,7 +890,7 @@ def mias(raiz, usuario):
         st = estado(raiz, id_, yo["cid"]) if yo else {}
         out.append({"id": id_, "nombre": c["nombre"], "fecha": c["fecha"], "hora_salida": c["hora_salida"],
                     "estado": pub["estado"] if pub else "terminada",
-                    "creador": c.get("creador") == usuario, "invitacion": c["invitacion"] if c.get("creador") == usuario else None,
+                    "creador": c.get("creador") == usuario, "movible": c.get("creador") == usuario and movible(raiz, c), "invitacion": c["invitacion"] if c.get("creador") == usuario else None,
                     "ident": yo["ident"] if yo else None, "corredores": [x["nombre"] for x in c["corredores"]],
                     "retirado": bool(st.get("retirado")), "puede_volver": bool(st.get("retirado")) and time.time() <= fin(c), "foto": bool(st.get("foto")), "movil": movil(st) if yo else None})
     out.sort(key=lambda x: x["fecha"], reverse=True)

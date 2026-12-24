@@ -26,7 +26,8 @@ window.compartirEnlace = async function (titulo, url, b, hecho) {
   try {
     await navigator.clipboard.writeText(url);
     if (typeof hecho === 'function') return hecho();
-    const antes = b.textContent; b.textContent = hecho || 'Enlace copiado'; setTimeout(() => { b.textContent = antes; }, 2500);
+    const antes = b.dataset.antes || b.textContent; b.dataset.antes = antes;      // con dos toques seguidos se quedaba en «Enlace copiado»
+    b.textContent = hecho || 'Enlace copiado'; setTimeout(() => { b.textContent = antes; delete b.dataset.antes; }, 2500);
   } catch (e) { prompt('Copia este enlace:', url); }
 };
 // ¿Este navegador sigue pudiendo recibir avisos? (se quita el permiso en los ajustes y el botón seguía diciendo «activados»)

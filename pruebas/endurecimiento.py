@@ -4,6 +4,8 @@ import os, pathlib, sys, tempfile, json
 AQUI = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI.parent))
 sys.path.insert(0, str(AQUI.parent / 'herramientas'))
+sys.path.append(str(AQUI))
+from comun import CLAVES_PUSH
 import server, invitados, generar_resultado
 
 resultados = []
@@ -210,7 +212,7 @@ except ValueError:
 # --- v1.74.0: avisos push con la lista llena: no se echa a los de verdad -----------------------------
 import avisos_web, directos as _dm
 with tempfile.TemporaryDirectory() as t4:
-    _s = lambda n: {'endpoint': f'https://fcm.googleapis.com/fcm/send/{n}', 'keys': {'p256dh': 'a', 'auth': 'b'}}
+    _s = lambda n: {'endpoint': f'https://fcm.googleapis.com/fcm/send/{n}', 'keys': CLAVES_PUSH}
     _viejo = avisos_web.MAX_SUBS
     avisos_web.MAX_SUBS = 3
     for n in range(3):

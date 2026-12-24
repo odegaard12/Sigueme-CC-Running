@@ -41,6 +41,7 @@
   .dir-botones { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; } .dir-botones .btn { margin: 0; padding: 0 4px; text-align: center; font-size: clamp(.92rem, 3.9vw, 1.15rem); }
   .dir-botones .btn:first-child { grid-column: 1 / -1; font-size: 1.35rem; }
   @media (min-width: 700px) { .dir-botones { grid-template-columns: repeat(3, 1fr); } .dir-botones .btn:first-child { grid-column: auto; font-size: 1.15rem; } }
+  .dir-mas .btn + .sub { margin-top: 16px; } .dir-cuando { display: grid; grid-template-columns: 3fr 2fr; gap: 10px; margin: 8px 0 14px; } .dir-cuando .btn { grid-column: 1 / -1; margin: 0; }
   .dir-mas { margin-top: 6px; } .dir-mas summary { list-style: none; text-transform: none; color: #a9b3a5; font: 600 .95rem system-ui, sans-serif; }
   .dir-mas summary::-webkit-details-marker { display: none; } .dir-mas summary::after { content: "+"; margin-left: 8px; color: var(--accent); font: 700 1.2rem/1 system-ui, sans-serif; } .dir-mas[open] summary::after { content: "–"; }
   .dir-menos, .pie-cuenta { display: flex; flex-wrap: wrap; gap: 0 24px; margin-top: 6px; }
@@ -88,7 +89,7 @@
   @media (prefers-reduced-motion: reduce) { .entra { animation: none; } .btn { transition: none; } }
 </style>
 <link rel="stylesheet" href="/cartel-panel.css?v=22">
-<link rel="stylesheet" href="/menu.css?v=2">
+<link rel="stylesheet" href="/menu.css?v=3">
 <style>.ver-clave{display:flex;gap:8px;align-items:center;margin:8px 0 4px;font-size:.95rem;color:var(--suave,#aab)}.ver-clave input{width:20px;height:20px;margin:0}.nota-acceso{margin:18px 0 0;font-size:.85rem;opacity:.7}</style>
 </head>
 <body class="mis">
@@ -123,6 +124,7 @@
     <div class="tarjeta entra" id="card-directos" hidden>
       <h2>Tus directos</h2>
       <div id="directos"></div>
+      <div class="msg" id="msg-directos" role="status"></div>
     </div>
     <div class="tarjeta entra" id="card-abiertas" hidden>
       <h2>Directos a los que te puedes apuntar</h2>
@@ -230,7 +232,7 @@
 <script src="/avisos-movil.js?v=4"></script>
 <script src="/directo-movil.js?v=8"></script>
 <script src="/foto-corredor.js?v=2"></script>
-<script src="/mis-rutas.js?v=39"></script>
-<script src="/marca-usuario.js?v=18" defer></script>
+<script src="/mis-rutas.js?v=40"></script>
+<script src="/marca-usuario.js?v=19" defer></script>
 </body>
 </html>

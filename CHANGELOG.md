@@ -4,6 +4,75 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.11.0 · 24 dic 2026
+
+**La app Android**
+
+- Si el móvil cierra la app o se reinicia en plena carrera, avisa y al abrirla ofrece «Seguir la carrera». Antes solo decía «Parado».
+- Los avisos de «Seguimiento detenido», «Sin GPS» o «La web no reconoce este móvil» ya no se borran solos a los 10 minutos.
+- Una carrera corrida entera sin cobertura llega a la web al recuperarla. Antes se quedaba en «Sin iniciar».
+- Al pararse sola con posiciones sin mandar, lo dice. La web no admite las de hace más de un día.
+- Perderse un rato lejos de la ruta ya no hace saltar el km a un tramo posterior para el resto de la carrera.
+- Dos avisos en el mismo km salen los dos, y cambiar el plan en marcha ni los pierde ni los repite.
+- Sin GPS, la notificación fija lo dice. Se quedaba en «Posición enviada».
+- Distingue «sin cobertura» de «la web no responde», y quita el error viejo cuando vuelve a enviar bien.
+- Si en la web consta como retirado, la app lo dice.
+- Con la hora del móvil mal puesta, el km y los avisos van con la del GPS.
+- Al configurar a mano, un fallo no borra lo escrito y no hace falta poner `https://`.
+- En «Rutas», las cifras largas o con letra grande ya no se parten en dos líneas.
+
+**Cambiar el día o la hora**
+
+- Una carrera compartida se puede cambiar de día y de hora mientras no haya salido nadie. Los enlaces y los apuntados siguen valiendo; antes había que borrarla y volver a invitar a todos.
+- Al cambiar la hora de la carrera en el panel cambia también la compartida con invitados. Se quedaba con la vieja.
+- La carrera del dueño abierta a invitados ya no sale dos veces en la portada y en «Carreras».
+- Un enlace copiado con una barra al final se abre igual. Daba «no existe».
+
+**El panel**
+
+- Si la sesión caduca mientras se escribe, al volver a entrar lo escrito sigue ahí. Antes se perdía.
+- Sin red al abrir «Mis carreras» hay un botón «Reintentar». Antes no había forma de salir del error.
+- Con cambios sin guardar ya no se archiva la carrera con los datos viejos: avisa.
+- Al cambiar el GPX con avituallamientos a medio editar, los que quedan más allá de la nueva meta ya no vuelven.
+
+**El directo con varios corredores**
+
+- La tira de corredores se queda donde se deja. Volvía al principio cada 10 segundos.
+- Bajo cada corredor salen sus km. Antes, el mismo tiempo para todos.
+- Quien quita su foto deja de tenerla también en el mapa de quien ya estaba mirando.
+- Quien llega a meta cambia de color sin recargar la página.
+- Con la pestaña oculta no se pide nada, y faltando días para la carrera se pregunta cada medio minuto en vez de cada 5 segundos: menos batería y menos datos.
+
+**La web al cargar**
+
+- Al volver la red, «Rutas y relojes» y la ficha de una ruta se cargan solas.
+- «Compartir» con dos toques seguidos ya no se queda en «Enlace copiado».
+- La copia para ver la web sin cobertura guarda solo la última versión de cada fichero. Se acumulaban todas en el móvil.
+- La portada habla en plural cuando corren varios.
+- En un móvil sin gráficos 3D se dice que no hay mapa y los datos siguen. Antes se quedaba «Cargando el mapa…» para siempre.
+- Con mala cobertura, Inicio, Rutas y las páginas de carrera se pintaban a medias y daban un salto al llegar los datos. Ahora aparecen de una vez y en su sitio.
+- La portada enseña la carrera sin esperar a la lista de rutas.
+- Quien deja la portada abierta y vuelve más tarde ve lo de ahora, no lo de cuando la abrió.
+- En «Hoy», una contestación atrasada ya no deshace un momento lo que se acaba de pulsar, y al desbloquear el móvil se actualiza al instante.
+- En la página de una ruta, el mapa explicaba en inglés cómo moverlo.
+- Con lector de pantalla, cada marca del mapa dice qué es. Antes, todas «Map marker».
+
+**Privacidad**
+
+- Con la salida o la meta ocultas, el km tampoco delata el sitio: se queda en el borde de la zona.
+
+**El servidor aguanta más**
+
+- Un envío enorme o a medias ya no lo deja ocupado, y una sola dirección no puede llenarlo.
+- Muchas posiciones de golpe lejos de la ruta no paran las de los demás.
+- Las carreras viejas guardadas ya no hacen más lento cada envío.
+- Enseñar el directo le cuesta nueve veces menos y recibir una posición, casi la mitad: leía la ruta entera del disco cada vez.
+- Quien comparte red (el wifi de la carrera, la misma operadora) no se queda sin activar los avisos ni sin mandar su posición por culpa de otro.
+- Si se va la luz y arranca sin tener aún la hora, le pide al móvil que guarde sus puntos. Antes los apuntaba todos a la misma hora.
+- «Últimos accesos» guarda aparte los buenos y los malos: muchos intentos fallidos ya no tapan un acceso de verdad.
+- Las altas de avisos con claves falsas se rechazan.
+- «Reiniciar» o «Finalizar» mientras entra una posición ya no la deja puesta otra vez.
+
 ## v2.10.0 · 23 dic 2026
 
 **iGPSPORT**

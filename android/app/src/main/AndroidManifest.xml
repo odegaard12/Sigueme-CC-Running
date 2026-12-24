@@ -10,6 +10,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- si el móvil se reinicia en carrera, avisar de que el seguimiento se ha cortado (no arranca nada solo) -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <!-- para saber si está la app de la pulsera (Android 11+ no deja ver otras apps sin esto) -->
@@ -44,5 +46,9 @@
         </activity>
 
         <service android:name=".Seguimiento" android:exported="false" android:foregroundServiceType="location" />
+
+        <receiver android:name=".AlEncender" android:exported="false">
+            <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter>
+        </receiver>
     </application>
 </manifest>

@@ -181,7 +181,9 @@ function nuevoPopup(offset) {
   return new maplibregl.Popup({ offset, closeOnClick: false });
 }
 
-function pulsarAbrePopup(marcador, elemento) {
+function pulsarAbrePopup(marcador, elemento, nombre) {
+  // MapLibre los llama a todos «Map marker»: a un lector de pantalla hay que decirle qué es cada uno
+  elemento.setAttribute('role', 'button'); elemento.setAttribute('aria-label', nombre);
   elemento.style.cursor = 'pointer';
   // Se abre en un setTimeout(0) a propósito: así corre DESPUÉS de todos los
   // manejadores del clic (el propio de MapLibre incluido) y el estado final es
@@ -411,7 +413,8 @@ function buildMap3D() {
       'CooperativeGesturesHandler.MobileHelpText': 'Mueve el mapa con dos dedos',
       'NavigationControl.ZoomIn': 'Acercar',
       'NavigationControl.ZoomOut': 'Alejar',
-      'NavigationControl.ResetBearing': 'Volver al norte'
+      'NavigationControl.ResetBearing': 'Volver al norte',
+      'Map.Title': 'Mapa'
     },
     fadeDuration: 0,
     maxTileCacheSize: 60,
@@ -508,7 +511,8 @@ function montarMapa() {
   try {
     buildMap3D();
   } catch (e) {
-    map3dDiv.innerHTML = '<p style="color:#eef2ee;text-align:center;padding:40px 16px">No se pudo cargar el mapa 3D: ' + esc(e.message) + '</p>';
+    console.warn('mapa:', e && e.message);
+    avisoMapaRoto();      // sin gráficos 3D se quedaba «Cargando el mapa…» para siempre
     return;
   }
   // si el contexto gráfico se pierde (cambiar de app, memoria baja), rehacer.
@@ -617,7 +621,7 @@ function onMapReady() {
           '<b>' + esc(CARRERA.lugar || CARRERA.nombre || tipo) + '</b>' +
           '<span class="globo-km">' + km + '</span></div>'))
         .addTo(map3d),
-      el);
+      el, tipo);
   };
   if (startPos) bandera(startPos, circular ? 'Salida y meta' : 'Salida', circular ? 'km 0 · km ' + num(totalRouteKm) : 'km 0');
   if (endPos && !circular) bandera(endPos, 'Meta', 'km ' + num(totalRouteKm));
@@ -643,7 +647,7 @@ function onMapReady() {
           '<span class="globo-km">km ' + num(s.km) + ' · faltan ' +
           num(totalRouteKm - s.km) + ' km para meta</span></div>'))
         .addTo(map3d),
-      el);
+      el, tipo + ': ' + s.name + ', km ' + num(s.km));
   });
 
   if (riderMarkerPos) placeRiderMarker(riderMarkerPos[0], riderMarkerPos[1]);
@@ -949,7 +953,7 @@ function placeRiderMarker(lat, lon) {
         '<div class="globo"><span class="globo-tipo">' + (corredor.dorsal ? 'Dorsal ' + esc(corredor.dorsal) : 'Corredor') + '</span>' +
         '<b>' + esc(corredor.nombre || '') + '</b><span class="globo-km">' + esc((CARRERA.bici || {}).modelo || '') + '</span></div>'))
       .addTo(map3d);
-    pulsarAbrePopup(riderMarkerEl, el);
+    pulsarAbrePopup(riderMarkerEl, el, corredor.nombre || 'Corredor');
   } else {
     riderMarkerEl.setLngLat([lon, lat]);
   }
@@ -1202,6 +1206,7 @@ function pintarFantasma(km) {
     el.className = 'map3d-fantasma';
     el.title = 'Posición estimada (sin cobertura)';
     fantasmaEl = new maplibregl.Marker({ element: el, opacityWhenCovered: '0.99' }).setLngLat([p[1], p[0]]).addTo(map3d);
+    el.setAttribute('role', 'img'); el.setAttribute('aria-label', el.title);
   } else {
     fantasmaEl.setLngLat([p[1], p[0]]);
   }
@@ -1510,6 +1515,7 @@ function pollLive() {
   // hasta saber si hay resultado guardado no se pinta nada: si no, salía un
   // instante "INICIO 08:30 · SÁBADO 26/09" y luego cambiaba todo
   if (!resultadoConsultado) return;
+  if (document.hidden && yaPintado) return;      // nadie la mira: al volver a ella se pide al momento
   // la anterior aún no ha vuelto: no amontonar (pero si lleva 20 s, se da por perdida)
   if (pidiendo && Date.now() - pidiendoDesde < 20000) return;
   pidiendo = true;
@@ -1548,7 +1554,8 @@ function pollLive() {
         ritmoSondeo(60000);
         return;
       }
-      ritmoSondeo(5000);
+      // sin nadie corriendo y sin ser el día, con mirar cada medio minuto sobra
+      ritmoSondeo(data.started_at || data.lat != null || !CARRERA.fecha || CARRERA.fecha === new Date().toLocaleDateString('sv-SE', { timeZone: CARRERA.zona_horaria }) ? 5000 : 30000);
       verCasilla('speed-total', false);
       document.getElementById('resultado').hidden = true;
       document.getElementById('aviso-resultado').hidden = true;
@@ -1897,7 +1904,7 @@ function repetirCarrera() {
     ponerTexto('m-time', fmtHM(t));
     const reloj = new Date(salida + t * 1000).toISOString();
     ponerTexto('aviso-titulo', '▶ ' + horaCarrera(reloj) + ' · km ' + num(km));
-    const pasados = resultado.pasos.filter(p => new Date(p.hora).getTime() <= salida + t * 1000).length;
+    const pasados = (resultado.pasos || []).filter(p => new Date(p.hora).getTime() <= salida + t * 1000).length;
     items.forEach((li, k) => li.classList.toggle('actual', k === pasados - 1));
     if (!fin) { requestAnimationFrame(paso); return; }
     repitiendo = false;

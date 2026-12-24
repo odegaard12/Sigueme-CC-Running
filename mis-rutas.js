@@ -143,7 +143,7 @@ async function cargarDirectos(abierta) {
     }
     // a la vista, lo que se usa: conectar o ver, y compartir; plegado, invitar a correr, retirarse o borrar
     const movil = el('div'), msg = el('div', 'msg'), botones = el('div', 'dir-botones'), menos = el('div', 'dir-menos');
-    const mas = el('details', 'dir-mas'), mover = el('summary', '', [c.invitacion && !fin && 'invitar', c.ident && !fin && !c.retirado && 'retirarme', 'borrar'].filter(Boolean).join(', ').replace(/, (?=[^,]*$)/, ' o ').replace(/^./, x => x.toUpperCase()));
+    const mas = el('details', 'dir-mas'), mover = el('summary', '', [c.invitacion && !fin && 'invitar', c.movible && 'cambiar la hora', c.ident && !fin && !c.retirado && 'retirarme', 'borrar'].filter(Boolean).join(', ').replace(/, (?=[^,]*$)/, ' o ').replace(/^./, x => x.toUpperCase()));
     mas.append(mover); botones.append(ver); item.append(botones);
     if (!fin) {
       const comp = el('button', 'btn', 'Compartir el directo'); comp.type = 'button';
@@ -157,6 +157,18 @@ async function cargarDirectos(abierta) {
         window.compartirEnlace(c.nombre + ' · apúntate', url, inv, () => { msg.textContent = 'Invitación copiada: mándala por WhatsApp.'; msg.className = 'msg ok'; });
       });
       mas.append(el('p', 'sub', '¿Alguien corre contigo? Mándale la invitación y saldrá en el mismo mapa.'), inv);
+    }
+    if (c.movible) {                               // cambia la hora de salida: los enlaces y los apuntados siguen valiendo
+      const dia = el('input'), hora = el('input'), cam = el('button', 'btn', 'Guardar el cambio'), par = el('div', 'dir-cuando'); dia.type = 'date'; hora.type = 'time'; cam.type = 'button';
+      dia.value = c.fecha; hora.value = c.hora_salida; dia.setAttribute('aria-label', 'Día de la carrera'); hora.setAttribute('aria-label', 'Hora de salida');
+      cam.addEventListener('click', async () => {
+        cam.disabled = true;
+        try {
+          await post('/directo', { accion: 'mover', id: c.id, fecha: dia.value, hora: hora.value });
+          await cargarDirectos(); aviso('msg-directos', 'Cambiada: ' + fecha(dia.value) + ' a las ' + hora.value + '. Los enlaces que mandaste siguen valiendo.', 'ok');
+        } catch (err) { cam.disabled = false; msg.textContent = err.message; msg.className = 'msg err'; }
+      });
+      par.append(dia, hora, cam); mas.append(el('p', 'sub', '¿Cambia el día o la hora? Los enlaces que mandaste siguen valiendo.'), par);
     }
     if (c.puede_volver) {                          // se retiró, quizá sin querer: el botón, a la vista (también si era el último y sale «Terminada»)
       const v = el('button', 'btn principal', 'Volver a la carrera'), vmsg = el('p', 'sub', 'Te retiraste de esta carrera. Si fue sin querer, vuelve a ella.'); v.type = 'button';

@@ -9,7 +9,7 @@
 *{box-sizing:border-box}body{margin:0;background:var(--fondo);color:var(--texto);font:16px/1.45 var(--cuerpo)}
 a{color:inherit}[hidden]{display:none!important}
 .cab{display:flex;align-items:center;gap:12px;min-height:56px;padding:0 clamp(16px,3vw,36px);border-bottom:1px solid var(--linea)}
-.cab .logo{font-weight:800;font-size:.85rem;letter-spacing:.06em;text-transform:uppercase;text-decoration:none}
+.cab .logo{display:inline-flex;align-items:center;min-height:44px;font-weight:800;font-size:.85rem;letter-spacing:.06em;text-transform:uppercase;text-decoration:none}
 .cab nav{display:flex;gap:4px;margin:0 auto 0 12px}.cab nav a{display:flex;align-items:center;min-height:44px;text-decoration:none;color:var(--suave);font-weight:700;font-size:.92rem;padding:0 12px}.cab nav a:hover{color:var(--texto)}
 .cab .der{display:flex;align-items:center;gap:12px}.cab .logo,.cab nav a,.cab .der *{white-space:nowrap}
 .cab .der .salir{display:none}
@@ -38,7 +38,7 @@ h2{font:400 1.25rem/1.1 var(--display);text-transform:uppercase;margin:0 0 12px}
 .listo{display:flex;align-items:center;gap:10px;color:var(--suave);font-weight:600}
 .listo i{flex:none;display:inline-flex;width:22px;height:22px;border-radius:50%;background:var(--acento);color:var(--tinta);align-items:center;justify-content:center;font-style:normal;font-weight:800;font-size:.8rem}
 .dos{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}.dos>.caja{margin-top:0}
-.acc-fila{display:flex;gap:18px}.acc-fila .enlace{min-height:44px;font-size:.88rem}
+.cuando{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 8px}.cuando input{flex:1 1 130px;min-width:0}.acc-fila{display:flex;flex-wrap:wrap;gap:0 18px}.acc-fila .enlace{min-height:44px;font-size:.88rem}
 .enlace{background:none;border:0;color:var(--suave);font:600 .92rem var(--cuerpo);cursor:pointer;padding:10px 0;text-decoration:underline;display:inline-block}
 label{display:block;font-size:.82rem;color:var(--suave);font-weight:600;margin:0 0 6px}
 input{width:100%;background:var(--fondo);border:1px solid var(--linea);border-radius:10px;color:var(--texto);font:inherit;padding:11px 12px;color-scheme:dark}
@@ -94,7 +94,7 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(-
   .pie{flex-direction:column-reverse;align-items:stretch}.pie.pend{flex-direction:row;align-items:center;bottom:calc(84px + env(safe-area-inset-bottom))}
 }
 @media (max-width:374px){.cab{gap:8px;padding:8px 12px}.cab .logo,.salir{font-size:.8rem}.cab .der{gap:8px}.salir{padding:0 12px}}
-</style><link rel="stylesheet" href="/menu.css?v=2"></head><body>
+</style><link rel="stylesheet" href="/menu.css?v=3"></head><body>
 <header class="cab">
   <a class="logo" href="/inicio">Sígueme CC</a>
   <nav aria-label="Web"><a href="/inicio">Inicio</a><a href="/carreras/">Carreras</a><a href="/rutas">Rutas y relojes</a></nav>
@@ -164,6 +164,6 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(-
 <input type="file" id="gpx" accept=".gpx,application/gpx+xml" hidden>
 <div id="toast" role="status" hidden></div>
 <script src="/lib/qrcode-generator-1.4.4.js"></script>
-<script src="/marca-usuario.js?v=18" defer></script>
-<script src="/hoy.js?v=18"></script>
+<script src="/marca-usuario.js?v=19" defer></script>
+<script src="/hoy.js?v=19"></script>
 </body></html>

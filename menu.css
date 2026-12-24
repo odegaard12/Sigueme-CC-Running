@@ -44,3 +44,10 @@
 /* en una carrera archivada, mientras hay otra en marcha, no caben el nombre y el aviso: manda el aviso */
 @media (max-width: 559px) { .cd-barra:has(.en-directo) .cd-marca { display: none; } }
 @media (max-width: 374px) { .cuenta { gap: 10px; } :is(nav, .der) a.en-directo.en-directo { gap: 6px; font-size: .82rem; } }
+
+/* lo que llega del servidor aparece de una vez y en su sitio: antes la página se pintaba a medias y daba un salto al llegar los datos.
+   Si el script no llega, a los 8 s se ve igual */
+.esperando { visibility: hidden; animation: ya-esta 0s 8s forwards; }
+main.esperando { min-height: 90vh; }
+main.esperando::before { content: "Cargando…"; display: block; padding: 28px var(--m, 22px); color: var(--suave); visibility: hidden; animation: ya-esta 0s .7s forwards; }
+@keyframes ya-esta { to { visibility: visible; } }

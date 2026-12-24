@@ -63,6 +63,7 @@ class PerfilView(c: Context, private val perfil: List<DoubleArray>, private val 
     private val fondo = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = panel }
     private val linea = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2f * d; color = tinta }
     private val letra = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 11f * d; color = gris; typeface = Typeface.DEFAULT_BOLD }
+    init { if (perfil.size > 1) contentDescription = "Perfil: de ${perfil.minOf { it[1] }.toInt()} a ${perfil.maxOf { it[1] }.toInt()} metros de altura" }
 
     override fun onDraw(canvas: Canvas) {
         canvas.drawRoundRect(RectF(0f, 0f, width.toFloat(), height.toFloat()), 6f * d, 6f * d, fondo)
@@ -220,9 +221,10 @@ class RutasPantalla(private val act: Activity, private val prefs: SharedPreferen
 
     private fun cifra(valor: String, unidad: String, ancho: Int) = LinearLayout(act).apply {
         orientation = LinearLayout.VERTICAL; gravity = Gravity.END
-        addView(t(valor, 26f, papel, anton).apply { includeFontPadding = false; gravity = Gravity.END })
+        addView(t(valor, 26f, papel, anton).apply { includeFontPadding = false; gravity = Gravity.END; maxLines = 1 })
         addView(t(unidad, 11f, apagado).apply { gravity = Gravity.END })
-        layoutParams = LinearLayout.LayoutParams(ancho.px(), -2)
+        minimumWidth = ancho.px(); setPadding(8.px(), 0, 0, 0)          // lo que pida la cifra: «100,0» se partía en dos líneas
+        layoutParams = LinearLayout.LayoutParams(-2, -2)
     }
 
     private fun fila(r: Rutas.Resumen, i: Int): View {

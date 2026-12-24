@@ -238,6 +238,7 @@ try:
         html = pide(ruta, crudo=True).decode('utf-8')
         html = re.sub(r'https?://127\.0\.0\.1(:\d+)?', 'https://sigueme.example', html)
         sube = '../' * fichero.count('/')
+        html = re.sub(r'<link rel="preload" href="/api/[^>]*>\n?', '', html)      # aquí no hay API: contesta demo.js
         html = re.sub(r'(<(?:link|script|img)\b[^>]*?\b(?:href|src)=")/(?!/)', lambda m: m.group(1) + (sube or './'), html)
         if sube:        # las archivadas piden lo común con rutas relativas
             html = re.sub(r'(<(?:link|script|img)\b[^>]*?\b(?:href|src)=")(?=[\w-]+[./])(?!https?:|data:)', lambda m: m.group(1) + sube, html)

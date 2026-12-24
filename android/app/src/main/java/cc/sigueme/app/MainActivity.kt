@@ -242,7 +242,8 @@ class MainActivity : Activity() {
             if (Seguimiento.corriendo) "carrera"
             else prefs.getString("pestana", null) ?: if (prefs.getString("url", null) == null || plan() != null) "carrera" else "rutas")
         pedirPermisos()
-        leerEnlace(intent)
+        // al reabrirla desde Recientes, Android entrega otra vez el enlace con el que se abrió: podía ser el de una carrera vieja
+        if ((intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) leerEnlace(intent)
 
         // la pantalla entra por partes (cabecera, guía, estado...) y los cambios se animan solos
         for (i in 0 until caja.childCount) {
@@ -256,6 +257,9 @@ class MainActivity : Activity() {
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); leerEnlace(i) }
     override fun onResume() {
         super.onResume(); Seguimiento.hayRed(); reloj.post(repintar)
+        if (Seguimiento.cortado(this)) mostrar("El seguimiento se cortó", "El móvil cerró la app o se reinició. Ahora mismo la web no recibe tu posición y no hay avisos.",
+            Boton("Seguir la carrera") { retomarCortado = true; carrera() },
+            Boton("Dejarlo parado") { prefs.edit().putBoolean("en_marcha", false).apply() })
         // en marcha y sin GPS desde hace un minuto (Android lo relanzó sin ubicación): abrir la app lo recupera
         if (Seguimiento.corriendo && System.currentTimeMillis() - Seguimiento.ultimaLectura > 60_000)
             try { startForegroundService(Intent(this, Seguimiento::class.java)) } catch (e: Exception) {}
@@ -275,6 +279,7 @@ class MainActivity : Activity() {
     override fun onPause() { reloj.removeCallbacks(repintar); super.onPause() }
     override fun onDestroy() { dialogoAbierto?.dismiss(); super.onDestroy() }
 
+    private var retomarCortado = false
     private var pestanaActual = "carrera"
     private fun elegirPestana(t: String) {
         pestanaActual = t
@@ -285,6 +290,7 @@ class MainActivity : Activity() {
             val activa = t == nombre
             v.setTextColor(if (activa) fondoC else textoC)
             v.background = fondo(if (activa) verdeC else tarjetaC, 16)
+            v.isSelected = activa                       // para quien usa la app con lector de pantalla
         }
         if (t == "rutas") pantallaRutas.mostrar()
     }
@@ -533,7 +539,9 @@ class MainActivity : Activity() {
             cola > 0 && url == null -> Triple("Falta conectar la web · $cola puntos guardados", fondoC, ambarC)
             cola > 0 && Seguimiento.bloqueado(this) -> Triple("La web no acepta las posiciones · $cola guardadas", fondoC, ambarC)
             !activo && cola > 0 -> Triple("Quedan $cola posiciones por mandar · salen solas con la app abierta y cobertura", fondoC, ambarC)
+            activo && prefs.getBoolean("retirado", false) -> Triple("Retirado en la web · tu posición no se enseña. Si ya no corres, para el seguimiento", fondoC, ambarC)
             activo && enviado < prefs.getLong("empezar_t", 0) && !Seguimiento.sinEnviar(this) -> Triple("Conectando…", verdeC, guiaC)
+            cola > 0 && Seguimiento.sinEnviar(this) && Seguimiento.servidorCaido -> Triple("La web no responde · $cola puntos guardados · se reintenta solo", fondoC, ambarC)
             cola > 0 && Seguimiento.sinEnviar(this) -> Triple("Sin red · $cola puntos guardados · se mandan solos al volver la red", fondoC, ambarC)
             // nada en la cola y nada enviado en 90 s: el GPS no da posiciones (decía «Enviando ✓» sin mandar nada)
             activo && Seguimiento.sinEnviar(this) -> Triple("Sin señal GPS · no se está mandando tu posición", fondoC, ambarC)
@@ -579,13 +587,15 @@ class MainActivity : Activity() {
         configurar(u, id)
     }
 
-    private fun configurar(u: String, id: String) {
+    private fun configurar(u: String, id: String, escrito: Boolean = false) {
         val uri = Uri.parse(u)
         val host = uri.host
         // solo https: Android no deja mandar datos sin cifrar, y así no van en claro; y solo el dominio, sin ruta ni parámetros
         if (!u.startsWith("https://") || host.isNullOrBlank() || id.length < 8
             || !(uri.path.isNullOrEmpty() || uri.path == "/") || uri.query != null || uri.fragment != null) {
-            dialogo("Configuración no válida", "La dirección tiene que empezar por https:// y el identificador tiene que ser el que enseña el panel.")
+            val que = "La dirección es solo el dominio, con https://, y el identificador tiene que ser el que enseña el panel."
+            if (escrito) mostrar("Configuración no válida", que, Boton("Corregir") { aMano(u, id) }, Boton("Cancelar") {})
+            else dialogo("Configuración no válida", que)
             return
         }
         val otro = prefs.getString("url", null) != null && (prefs.getString("url", null) != u || prefs.getString("id", null) != id)
@@ -599,7 +609,8 @@ class MainActivity : Activity() {
             Boton("Sí, usarlo") {
                 val e = prefs.edit().putString("url", u).putString("id", id).remove("bloqueado_hasta").remove("malos")
                 if (otro) {      // nada de la carrera anterior: ni sus posiciones, ni su plan, ni su km
-                    e.remove("km").remove("km_t").remove("aviso").remove("meta_t").remove("ultimo_aviso").remove("estado_km").remove("web_estado").remove("empezar_pendiente")
+                    e.remove("km").remove("km_t").remove("aviso").remove("meta_t").remove("ultimo_aviso").remove("estado_km").remove("web_estado").remove("empezar_pendiente").remove("aviso_km").remove("retirado").remove("en_marcha")
+                    if (prefs.getString("url", null) != u) File(filesDir, "rutas.json").delete()      // las rutas eran del otro sitio
                     File(filesDir, "cola.jsonl").delete(); File(filesDir, "plan.json").delete()
                 }
                 e.apply()
@@ -740,6 +751,7 @@ class MainActivity : Activity() {
         if (Seguimiento.corriendo) {
             mostrar("¿Parar el seguimiento?", "La web deja de recibir tu posición y la app deja de lanzar avisos.",
                 Boton("Parar") {
+                    prefs.edit().putBoolean("en_marcha", false).apply()
                     stopService(servicio)
                     reloj.postDelayed({ pintar() }, 300)
                 },
@@ -751,6 +763,10 @@ class MainActivity : Activity() {
             // denegada dos veces, Android ya no pregunta: hace falta el camino a los ajustes
             mostrar("Falta la ubicación", "Permite la ubicación precisa para que la app sepa en qué km vas. Si Android no te pregunta, actívala en los ajustes: Permisos → Ubicación.",
                 Boton("Abrir ajustes") { ajustesApp() }, Boton("Vale") {})
+            return
+        }
+        if (LocationManager.GPS_PROVIDER !in (getSystemService(LOCATION_SERVICE) as LocationManager).allProviders) {
+            mostrar("Este aparato no tiene GPS", "Sin él no se puede saber por dónde vas. Usa otro móvil para el seguimiento.", Boton("Vale") {})
             return
         }
         if (!gpsEncendido()) {
@@ -781,6 +797,7 @@ class MainActivity : Activity() {
     }
 
     private fun arrancar(servicio: Intent) {
+        if (retomarCortado) { retomarCortado = false; arrancar(servicio, true); return }
         // se paró hace poco y sin llegar a meta: ¿es la misma carrera (parada sin querer) o una nueva?
         val km = prefs.getFloat("km", 0f)
         val reciente = System.currentTimeMillis() - prefs.getLong("km_t", 0) < 6 * 3600_000L && !prefs.contains("meta_t")
@@ -793,20 +810,22 @@ class MainActivity : Activity() {
     }
 
     private fun arrancar(servicio: Intent, retomar: Boolean) {
-        val e = prefs.edit().putBoolean("empezar_pendiente", true).putLong("empezar_t", System.currentTimeMillis()).remove("web_estado")
-        if (!retomar) e.putFloat("km", 0f).putInt("aviso", 0).remove("ultimo_aviso").remove("estado_km").remove("meta_t").remove("km_t")
+        val e = prefs.edit().putBoolean("empezar_pendiente", true).putBoolean("en_marcha", true).remove("retirado").putLong("empezar_t", System.currentTimeMillis()).remove("web_estado")
+        if (!retomar) e.putFloat("km", 0f).putInt("aviso", 0).remove("aviso_km").remove("ultimo_aviso").remove("estado_km").remove("meta_t").remove("km_t")
         e.apply()
         startForegroundService(servicio)
         reloj.postDelayed({ pintar() }, 500)
         // la carrera también en la web, sin abrir el panel (y el plan al día)
         thread {
             val msg = Seguimiento.empezarEnLaWeb(this)
-            runOnUiThread {
+            reloj.postDelayed({
                 pintar()
+                if (!Seguimiento.corriendo) return@postDelayed        // se paró mientras contestaba la web
                 dialogo("Seguimiento en marcha", (msg ?: if (Seguimiento.bloqueado(this)) "La web no acepta ahora las posiciones de este móvil: se guardan y se reintenta. Si sigue así, vuelve a escanear el código del panel."
+                    else if (Seguimiento.servidorCaido) "La web no responde ahora mismo: se reintenta sola."
                     else "Sin cobertura ahora mismo: la web se pondrá en marcha sola en cuanto la haya.") +
                     "\n\nYa puedes guardar el móvil: la app sigue sola con la pantalla apagada.")
-            }
+            }, 700)
         }
     }
 
@@ -829,18 +848,21 @@ class MainActivity : Activity() {
             .putExtra(Settings.EXTRA_APP_PACKAGE, packageName).putExtra(Settings.EXTRA_CHANNEL_ID, Seguimiento.CANAL_AVISOS))
     }
 
-    private fun aMano() {
+    private fun aMano(u: String = prefs.getString("url", "") ?: "", i: String = prefs.getString("id", "") ?: "") {
         fun campo(pista: String, valor: String, tipo: Int) = EditText(this).apply {
             hint = pista; setText(valor); inputType = tipo; textSize = 16f; setSingleLine()
             setTextColor(textoC); setHintTextColor(apagadoC)
             background = fondo(campoC, 14); setPadding(16.px(), 14.px(), 16.px(), 14.px())
         }
-        val url = campo("https://tu-dominio", prefs.getString("url", "") ?: "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
-        val id = campo("Identificador", prefs.getString("id", "") ?: "", InputType.TYPE_CLASS_TEXT)
+        val url = campo("https://tu-dominio", u, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
+        val id = campo("Identificador", i, InputType.TYPE_CLASS_TEXT)
         val caja = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         caja.addView(url); caja.addView(id, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 10.px() })
         mostrarVista("Configurar a mano", "La dirección y el identificador salen en el panel, en «Conectar el móvil».", caja,
-            Boton("Guardar") { configurar(url.text.toString().trim().trimEnd('/'), id.text.toString().trim()) },
+            Boton("Guardar") {
+                val dir = url.text.toString().trim().trimEnd('/')
+                configurar(if ("://" in dir) dir else "https://$dir", id.text.toString().trim(), escrito = true)
+            },
             Boton("Cancelar") {})
     }
 

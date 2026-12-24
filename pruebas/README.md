@@ -17,6 +17,11 @@ ejemplo del repo y un GPX inventado. No tocan nada fuera de esa carpeta.
 | `igpsport.py` | El directo con un ciclocomputador iGPSPORT inventado: enlace, carrera entera, cortes, relanzado y meta. Con `panel`, también el panel en un móvil (Playwright). |
 | `casos_dificiles.py` | Lo que pasa en una carrera de verdad: móvil encendido tarde, ida y vuelta, calentar en la línea, volver en coche, nadie la cierra. |
 | `botones.py` | Que cada botón haga lo que dice, en un móvil simulado (Playwright). |
+| `saltos.py` | Que ninguna página pegue saltos al cargar con mala cobertura y que las marcas del mapa tengan nombre (Playwright). |
+| `sesion_y_varios.py` | El panel sin red o con la sesión caducada a medio escribir, y el directo con siete corredores (Playwright). |
+| `sin_cobertura.py` | La web sin red: páginas ya vistas, copia sin versiones viejas y vuelta sola (Playwright). |
+| `cambiar_hora.py` | Cambiar el día y la hora de una carrera compartida. Con `pantalla`, también los botones. |
+| `aguante.py` | Que nadie pueda parar la web ni dejar a otros sin enviar: envíos enormes o a medias, IP compartidas, muchas carreras guardadas, la Pi sin hora. |
 
 ```bash
 python pruebas/servidor.py

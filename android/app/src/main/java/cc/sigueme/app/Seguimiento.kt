@@ -42,6 +42,9 @@ class Seguimiento : Service(), LocationListener {
     private var ultimaFija = 0L
     private var sinEncajar = 0            // lecturas seguidas sin sitio en la ruta
     private var avisadoSinGps = false
+    private var antesDelSalto = -1.0      // km de antes de un salto grande hacia delante, por si no era de verdad
+    private var salto = 0.0
+    private var desfase = 0L              // lo que va mal la hora del móvil respecto a la del GPS (puesta a mano): sin esto, ni km ni avisos
     private val vigia = android.os.Handler(Looper.getMainLooper())
     // el GPS se calla (el móvil lo duerme, muy tapado): antes, ni un aviso y la familia veía «sin señal» sin saberlo él
     private val mirarGps = object : Runnable {
@@ -50,7 +53,9 @@ class Seguimiento : Service(), LocationListener {
             if (tocaParar(pendientes(this@Seguimiento))) return
             if (!avisadoSinGps && System.currentTimeMillis() - ultimaLectura > 3 * 60_000) {
                 avisadoSinGps = true
-                avisar(this@Seguimiento, "Sin señal GPS · saca el móvil o mira que la ubicación esté encendida")
+                avisar(this@Seguimiento, "Sin señal GPS · saca el móvil o mira que la ubicación esté encendida", id = SIN_GPS)
+                // la fija solo cambiaba con cada lectura: se quedaba en «Km 5,2 · Posición enviada»
+                nm().notify(FIJA, fija("Sin señal GPS", "No se está mandando tu posición")); ultimaFija = 0L
             }
             vigia.postDelayed(this, 60_000)
         }
@@ -104,12 +109,13 @@ class Seguimiento : Service(), LocationListener {
             stopSelf()
         } catch (e: IllegalArgumentException) {          // una tableta sin GPS: la app se cerraba sin decir por qué
             avisar(this, "Seguimiento detenido · este aparato no tiene GPS")
+            prefs(this).edit().putBoolean("en_marcha", false).apply()
             stopSelf()
         }
     }
 
     /** Hasta cuándo sigue como mucho: sin plan, 14 h desde EMPEZAR. */
-    private fun finMaximo(): Long = prefs(this).getLong("empezar_t", 0L).let { t -> (if (t > 0) t else System.currentTimeMillis()).let { plan?.finMaximo(it) ?: (it + 14 * 3600_000L) } }
+    private fun finMaximo(): Long = finMaximo(this, plan, desfase)
 
     /** Lo que para el seguimiento solo: el límite de la carrera, o 15 min después de meta. */
     private fun tocaParar(pend: Int): Boolean {
@@ -118,7 +124,9 @@ class Seguimiento : Service(), LocationListener {
         val pasada = ahora > finMaximo()
         if (!pasada && !(meta > 0 && acabada(ahora - meta, pend))) return false
         if (pasada) avisar(this, "Seguimiento parado · pasó el límite de la carrera")
-        prefs(this).edit().remove("km_t").remove("meta_t").apply()      // acabada: la próxima, desde cero
+        // la web no admite lo de hace más de un día: si nadie abre la app, esas posiciones se pierden
+        if (pend > 0) avisar(this, "Quedan $pend posiciones por mandar · abre la app hoy, con cobertura")
+        prefs(this).edit().remove("km_t").remove("meta_t").putBoolean("en_marcha", false).apply()      // acabada: la próxima, desde cero
         stopSelf()
         return true
     }
@@ -135,13 +143,19 @@ class Seguimiento : Service(), LocationListener {
     private fun recargarPlan() {
         val f = File(filesDir, "plan.json")
         if (f.lastModified() == planCargado) return
-        cargarPlan(this)?.let { plan = it; planCargado = f.lastModified() }
+        cargarPlan(this)?.let {
+            plan = it; planCargado = f.lastModified()
+            val p = prefs(this)
+            if (p.getInt("aviso", 0) > 0 && p.contains("aviso_km")) p.edit().putInt("aviso", it.avisoHasta(p.getFloat("aviso_km", 0f).toDouble())).apply()
+        }
     }
 
     override fun onDestroy() {
         corriendo = false
         vigia.removeCallbacks(mirarGps)
-        prefs(this).edit().putBoolean("empezar_pendiente", false).apply()     // PARAR: la web ya no se pone en marcha
+        // PARAR: la web ya no se pone en marcha. ⚠️ Salvo que haya posiciones sin mandar: corrida entera sin cobertura, llegaban sin el
+        // «empezar» y la web se quedaba en «Sin iniciar»
+        if (pendientes(this) == 0) prefs(this).edit().putBoolean("empezar_pendiente", false).apply()
         try { (getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager).unregisterNetworkCallback(alVolverLaRed) } catch (_: Exception) {}
         if (!::lm.isInitialized) { super.onDestroy(); return }
         try { lm.removeUpdates(this) } catch (_: Exception) {}
@@ -159,7 +173,9 @@ class Seguimiento : Service(), LocationListener {
         val pend = pendientes(this)
         recargarPlan()
         val ahora = System.currentTimeMillis()
-        ultimaLectura = ahora; avisadoSinGps = false
+        ultimaLectura = ahora
+        if (avisadoSinGps) { avisadoSinGps = false; nm().cancel(SIN_GPS) }
+        desfase = (l.time - ahora).takeIf { l.time > 0 && Math.abs(it) in 120_000L..12 * 3600_000L } ?: 0L
         // retirado y sin pulsar PARAR, o en meta hace rato (también camino del coche). Antes de apuntar: el GPS que vuelve horas
         // después, ya en casa, no se manda
         if (tocaParar(pend)) return
@@ -167,12 +183,21 @@ class Seguimiento : Service(), LocationListener {
         val e = p.edit()                     // un solo guardado por lectura (antes, tres)
         var texto = "Sin plan de avisos"
         val pl = plan
-        if (pl != null && pl.antesDeSalir(ahora)) {
+        if (pl != null && pl.antesDeSalir(ahora + desfase)) {
             texto = "En la salida · empieza a las ${pl.horaSalida}"
         } else if (pl != null) {
             val ultimo = p.getFloat("km", 0f).toDouble()
-            val k = pl.kmEnRuta(l.latitude, l.longitude, ultimo,
-                pl.kmPosible(ultimo, ahora, p.getLong("km_t", 0), p.getLong("empezar_t", 0), sinEncajar))
+            val bien = { t: Long -> if (t > 0) t + desfase else t }
+            var k = pl.kmEnRuta(l.latitude, l.longitude, ultimo,
+                pl.kmPosible(ultimo, ahora + desfase, bien(p.getLong("km_t", 0)), bien(p.getLong("empezar_t", 0)), sinEncajar))
+            if (k != null && k - ultimo > 1.0 && ultimo > 0) { antesDelSalto = ultimo; salto = k }
+            if (k == null && antesDelSalto >= 0 && sinEncajar >= 12) {
+                k = pl.kmTrasSalto(l.latitude, l.longitude, antesDelSalto, salto)
+                if (k != null) {
+                    p.edit().putInt("aviso", pl.avisoHasta(antesDelSalto)).remove("meta_t").apply()      // los avisos de en medio, otra vez
+                    antesDelSalto = -1.0
+                }
+            }
             sinEncajar = if (k == null) sinEncajar + 1 else 0
             texto = if (k == null) "Fuera de la ruta (más de 150 m)" else String.format(Locale("es", "ES"), "Km %.1f de %.1f km", k, pl.distancia)
             if (k != null) {
@@ -182,15 +207,15 @@ class Seguimiento : Service(), LocationListener {
                 // que espera sale en la lectura siguiente: por estado, no se pierde)
                 if (toca != null && ahora - ultimoAviso > 20_000) {
                     ultimoAviso = ahora
-                    e.putInt("aviso", toca.first).putString("ultimo_aviso", toca.second)
-                    avisar(this, toca.second)
+                    e.putInt("aviso", toca.first).putFloat("aviso_km", (pl.avisos.firstOrNull { it.id == toca.first }?.km ?: k).toFloat()).putString("ultimo_aviso", toca.second)
+                    avisar(this, toca.second, caduca = true)
                 }
                 // meta: aviso y, a los 15 min, el seguimiento se para solo (batería y,
                 // sobre todo, que no se siga publicando dónde estás después)
                 if (k >= pl.distancia - 0.1) {
                     if (p.getLong("meta_t", 0) == 0L) {
                         e.putLong("meta_t", ahora)
-                        avisar(this, "¡Meta! · el seguimiento se para solo en 15 min")
+                        avisar(this, "¡Meta! · el seguimiento se para solo en 15 min", caduca = true)
                     }
                 }
             }
@@ -200,7 +225,13 @@ class Seguimiento : Service(), LocationListener {
         // pulsera la podía reenviar
         if (ahora - ultimaFija > 60_000) {
             ultimaFija = ahora
-            nm().notify(FIJA, fija(texto, if (pend > 0 && sinEnviar(this)) "$pend posiciones esperando cobertura" else "Posición enviada"))
+            nm().notify(FIJA, fija(texto, when {
+                bloqueado(this) -> "La web no acepta las posiciones: abre la app"
+                p.getBoolean("retirado", false) -> "Retirado en la web: tu posición no se enseña"
+                pend > 0 && sinEnviar(this) -> if (servidorCaido) "$pend posiciones guardadas: la web no responde" else "$pend posiciones esperando cobertura"
+                p.getLong("enviado_t", 0) > p.getLong("empezar_t", 0) -> "Posición enviada"
+                else -> "Conectando…"
+            }))
         }
         // un envío cada vez: con mala cobertura cada intento tarda; sin esto se amontonaban
         if (ahora - ultimoEnvio > 20_000 && ahora >= esperaHasta && !enviando.get()) {
@@ -217,7 +248,9 @@ class Seguimiento : Service(), LocationListener {
     override fun onProviderEnabled(provider: String) {}
     // GPS apagado en ajustes rápidos o por el ahorro de energía: antes, ni un aviso
     override fun onProviderDisabled(provider: String) {
-        avisar(this, "Sin GPS · enciende la ubicación o no habrá avisos ni posición")
+        avisar(this, "Sin GPS · enciende la ubicación o no habrá avisos ni posición", id = SIN_GPS)
+        nm().notify(FIJA, fija("Sin GPS", "No se está mandando tu posición")); ultimaFija = 0L
+        avisadoSinGps = true
     }
 
     private fun bateria(): Int = (getSystemService(BATTERY_SERVICE) as BatteryManager).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
@@ -231,6 +264,7 @@ class Seguimiento : Service(), LocationListener {
 
     companion object {
         const val FIJA = 1
+        const val SIN_GPS = 2
         const val CANAL_FIJO = "seguimiento"
         const val CANAL_AVISOS = "avisos"
         private val cola = Any()
@@ -239,7 +273,17 @@ class Seguimiento : Service(), LocationListener {
         /** De verdad en marcha en este proceso (si Android lo mata, vuelve a false). */
         @Volatile var corriendo = false
         @Volatile var ultimaLectura = 0L      // del GPS: si se queda vieja, al abrir la app se le vuelve a pedir
+        /** Hay red pero la web contesta con un error suyo: no es que falte cobertura. */
+        @Volatile var servidorCaido = false
         private var nAviso = 100
+
+        /** Hasta cuándo sigue como mucho: sin plan, 14 h desde EMPEZAR. */
+        fun finMaximo(c: Context, plan: Plan?, desfase: Long = 0L): Long {
+            val t = prefs(c).getLong("empezar_t", 0L).let { if (it > 0) it else System.currentTimeMillis() } + desfase
+            return (plan?.finMaximo(t) ?: (t + 14 * 3600_000L)) - desfase
+        }
+        /** Se pulsó EMPEZAR, no se ha parado y no está en marcha: Android cerró la app o se reinició el móvil. */
+        fun cortado(c: Context) = !corriendo && prefs(c).getBoolean("en_marcha", false) && System.currentTimeMillis() < finMaximo(c, cargarPlan(c))
 
         fun prefs(c: Context) = c.getSharedPreferences("sigueme", MODE_PRIVATE)
         fun cargarPlan(c: Context): Plan? = try { Plan(File(c.filesDir, "plan.json").readText()) } catch (e: Exception) { null }
@@ -261,18 +305,21 @@ class Seguimiento : Service(), LocationListener {
 
         /** Notificación normal y nueva cada vez: es lo que Mi Fitness pasa a la pulsera.
          *  Título = lo importante; cuerpo = los números (Plan.notificacion). */
-        fun avisar(c: Context, texto: String) {
+        fun avisar(c: Context, texto: String, caduca: Boolean = false, id: Int = nAviso++) {
             val (titulo, cuerpo) = Plan.notificacion(texto)
-            notificar(c, titulo, cuerpo)
+            notificar(c, titulo, cuerpo, caduca, id)
         }
 
-        /** Título y cuerpo ya hechos (el aviso de prueba usa este, con el mismo diseño que los de la carrera). */
-        fun notificar(c: Context, titulo: String, cuerpo: String) {
+        /** Título y cuerpo ya hechos (el aviso de prueba usa este, con el mismo diseño que los de la carrera).
+         *  Solo caducan los de la ruta: «Seguimiento detenido» se borraba solo a los 10 min y nadie se enteraba. */
+        fun notificar(c: Context, titulo: String, cuerpo: String, caduca: Boolean = true, id: Int = nAviso++) {
+            val abrir = PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
             val n = Notification.Builder(c, CANAL_AVISOS).setSmallIcon(R.drawable.ic_noti).setContentTitle(titulo)
                 .setContentText(cuerpo.replace('\n', ' ')).setStyle(Notification.BigTextStyle().bigText(cuerpo))
                 .setSubText("Sígueme CC").setVisibility(Notification.VISIBILITY_PUBLIC).setShowWhen(true)
-                .setCategory(Notification.CATEGORY_MESSAGE).setAutoCancel(true).setTimeoutAfter(10 * 60 * 1000L).build()
-            (c.getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(nAviso++, n)
+                .setCategory(Notification.CATEGORY_MESSAGE).setAutoCancel(true).setContentIntent(abrir)
+                .apply { if (caduca) setTimeoutAfter(10 * 60 * 1000L) }.build()
+            (c.getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(id, n)
         }
 
         private fun hora(t: Long) = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.ROOT)
@@ -350,10 +397,11 @@ class Seguimiento : Service(), LocationListener {
                            else if (codigo == 403) "La red rechazó la petición (403): la app lo reintenta sola en 15 minutos."
                            else "Demasiados intentos fallidos: la app lo reintenta sola en 15 minutos."
                 }
+                servidorCaido = codigo >= 500
                 if (codigo != 200) return null
                 try { Plan(txt); escribirSeguro(File(c.filesDir, "plan.json"), txt) } catch (e: Exception) {}
                 val msg = try { JSONObject(txt).optString("mensaje", "") } catch (e: Exception) { "" }
-                p.edit().putBoolean("empezar_pendiente", false).putString("web_estado", msg).remove("malos").apply()
+                p.edit().putBoolean("empezar_pendiente", false).putString("web_estado", msg).remove("malos").remove("bloqueado_hasta").apply()
                 return msg
             } finally {
                 empezando.set(false)
@@ -393,20 +441,33 @@ class Seguimiento : Service(), LocationListener {
                         val puntos = lote.mapNotNull { try { JSONObject(it) } catch (e: Exception) { null } }
                         if (puntos.isNotEmpty()) {
                             val cuerpo = JSONObject().put("device_id", id).put("location", JSONArray(puntos))
-                            val (codigo, respuesta) = try { post("$url/api/gps", cuerpo.toString()) } catch (e: Exception) { fallo(); return }
+                            val (codigo, respuesta) = try { post("$url/api/gps", cuerpo.toString()) } catch (e: Exception) { servidorCaido = false; fallo(); return }
+                            servidorCaido = codigo >= 500
                             if (codigo == 403 || codigo == 429) { bloquear(c, codigo, respuesta); return }
                             // el servidor no acepta ESE lote y reintentar no lo arregla: se descarta, o taparía los de detrás
                             if (codigo == 400 || codigo == 413 || codigo == 422) { hechas += lote.size; continue }
                             // un wifi con página de acceso (hotel, bar) contesta 200 a todo: solo vale el «ok» del servidor
-                            val bien = codigo == 200 && try { JSONObject(respuesta).optBoolean("ok") } catch (e: Exception) { false }
-                            if (!bien) { fallo(); return }
+                            val r = try { JSONObject(respuesta) } catch (e: Exception) { JSONObject() }
+                            if (codigo != 200 || !r.optBoolean("ok")) { fallo(); return }
+                            if (r.optInt("puntos", 1) == 0 && puntos.last().optString("timestamp") < hora(System.currentTimeMillis() - 86400_000L))
+                                avisar(c, "${puntos.size} posiciones no han entrado en la web · eran de hace más de un día")
+                            // la web contesta cómo va: retirado allí, aquí se seguía leyendo «Enviando ✓»
+                            if (corriendo) {
+                                p.edit().putBoolean("retirado", r.optString("estado") == "retirado").apply()
+                                if (r.optString("estado") == "en_meta" && p.getLong("meta_t", 0L) == 0L) {
+                                    p.edit().putLong("meta_t", System.currentTimeMillis()).apply()
+                                    avisar(c, "¡Meta! · el seguimiento se para solo en 15 min", caduca = true)
+                                }
+                            }
                         }
                         hechas += lote.size
                     }
                     espera = 20_000L; esperaHasta = 0L
                 } finally {
                     if (hechas > 0) {
-                        p.edit().putLong("enviado_t", System.currentTimeMillis()).remove("malos").apply()
+                        val e = p.edit().putLong("enviado_t", System.currentTimeMillis()).remove("malos")
+                        if (p.contains("bloqueado_hasta")) e.remove("bloqueado_hasta").remove("web_estado")      // ya entra: fuera el error viejo
+                        e.apply()
                         // sin espacio no se puede reescribir la cola: se volverá a mandar (el servidor descarta los repetidos)
                         try { quitar(c, hechas) } catch (e: Exception) { fallo() }
                     }

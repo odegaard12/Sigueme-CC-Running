@@ -4,7 +4,6 @@ import math
 import os
 import re
 import socket
-import socketserver
 import sys
 import threading
 import time
@@ -235,13 +234,13 @@ def _clave_ip(ip):
     return ip
 
 
-def segundos_de_castigo(ip):
+def segundos_de_castigo(ip, tope=10):
     with intentos_lock:
         fallos, ultimo = intentos.get(ip, (0, 0))
     if fallos < 5:
         return 0
     # del 5º al 9º fallo, frenazo; desde el 10º, 15 min bloqueada esa IP
-    castigo = 5 if fallos < 10 else 900
+    castigo = 5 if fallos < tope else 900
     restante = castigo - (time.time() - ultimo)
     return int(restante) + 1 if restante > 0 else 0
 
@@ -252,8 +251,9 @@ def fallo_de(ip):
             viejas = [k for k, v in intentos.items() if time.time() - v[1] > 3600]
             for k in viejas:
                 del intentos[k]
-        fallos, _ = intentos.get(ip, (0, 0))
-        intentos[ip] = (fallos + 1, time.time())
+        fallos, ultimo = intentos.get(ip, (0, 0))
+        # se olvida uno cada 15 min (lo mismo que dura el bloqueo): antes, diez de la semana pasada dejaban a esa IP a un intento cada 15 min
+        intentos[ip] = (max(0, fallos - int((time.time() - ultimo) // 900)) + 1, time.time())
 
 
 def acierto_de(ip):
@@ -304,6 +304,10 @@ def live_publico():
             cerca = min(km_entre((p["lat"], p["lon"]), ruta[0]), km_entre((p["lat"], p["lon"]), ruta[-1]))
             if cerca * 1000 < ocultar:
                 p["lat"] = p["lon"] = None
+                if not d.get("finished_at"):          # ni el km: con la ruta a la vista, «va por el km 0,3» es el sitio exacto
+                    p["dist_km"] = None
+                    if tz:
+                        p["km_ruta"] = p["dist_km"] = round(herramienta("directos").km_tapado(tz[0], tz[1], d["ruta_km"][0], ocultar) * tz[2], 2)
         except Exception:
             p["lat"] = p["lon"] = None        # sin poder comprobarlo, mejor no publicarla
     return p
@@ -1075,7 +1079,9 @@ def apuntar_acceso(ok, ip, agente):
         lista = leer_json(ACCESOS)
         lista = lista if isinstance(lista, list) else []
         try:
-            escribir_json(ACCESOS, (lista + [{"t": int(time.time()), "ok": bool(ok), "ip": ip, "nav": navegador_de(agente)}])[-30:])
+            lista.append({"t": int(time.time()), "ok": bool(ok), "ip": ip, "nav": navegador_de(agente)})
+            # 15 de cada: treinta intentos malos seguidos tapaban el acceso bueno que vino detrás (el que hay que ver)
+            escribir_json(ACCESOS, sorted((x for b in (True, False) for x in [y for y in lista if y.get("ok") is b][-15:]), key=lambda x: x["t"]))
         except OSError:
             pass
 
@@ -1584,7 +1590,8 @@ def puntos_traccar(query, cuerpo):
         if isinstance(j, dict):
             ident = j.get("device_id") or j.get("id")
             locs = j.get("location") or j.get("locations") or []
-            for loc in (locs if isinstance(locs, list) else [locs]):
+            # la app manda de 300 en 300; sin tope, un solo envío anónimo de 2 MB de «{}» tenía la Pi 18 s ocupada
+            for loc in (locs if isinstance(locs, list) else [locs])[:5000]:
                 if not isinstance(loc, dict):
                     continue
                 for k in ("coords", "battery", "extras"):
@@ -1707,9 +1714,9 @@ def espejos_del_dueno():
             return salida
         dm = herramienta("directos")
         for id_ in dm._ids(ROOT):
-            c = dm.carrera(ROOT, id_)
-            if c and c.get("fecha") == c0["fecha"] and c.get("hora_salida") == c0["hora_salida"]:
-                salida += [co["ident"] for co in c["corredores"] if co.get("usuario") == "dueno"]
+            r = dm.resumen(ROOT, id_)
+            if r and (r["fecha"], r["hora_salida"]) == (c0["fecha"], c0["hora_salida"]):
+                salida += r["dueno"]
     except Exception as exc:
         print(f"[espejo] {exc!r}", flush=True)
     return salida
@@ -1724,8 +1731,8 @@ def directo_espejo():
             return None
         dm = herramienta("directos")
         for id_ in dm._ids(ROOT):
-            c = dm.carrera(ROOT, id_)
-            if c and c.get("fecha") == c0["fecha"] and c.get("hora_salida") == c0["hora_salida"]                     and any(co.get("usuario") == "dueno" for co in c["corredores"]):
+            r = dm.resumen(ROOT, id_)
+            if r and r["dueno"] and (r["fecha"], r["hora_salida"]) == (c0["fecha"], c0["hora_salida"]):
                 return id_
     except Exception as exc:
         print(f"[espejo] {exc!r}", flush=True)
@@ -2179,10 +2186,17 @@ PROXIES_CONFIANZA = {p.strip() for p in os.environ.get("SIGUEME_PROXIES", "").sp
 MAX_CONEXIONES = 400       # conexiones atendidas a la vez; la oleada de una carrera (medida con carga.py) es de unas decenas
 
 
+MAX_SEGUNDOS = 300         # lo que puede durar una petición entera (subir un FIT de 40 MB con mala cobertura cabe)
+MAX_POST_IP = 25           # envíos a la vez desde una misma dirección (los corredores de una operadora pueden compartirla)
+_posts = {}
+_posts_lock = threading.Lock()
+
+
 class _Servidor(http.server.ThreadingHTTPServer):
     """Con tope de hilos: sin él, miles de conexiones abiertas a la vez (cada una con su hilo y sus
     20 s de espera) podían agotar la memoria de la Pi. Pasado el tope se cierra la conexión sin leerla."""
     _plazas = threading.BoundedSemaphore(MAX_CONEXIONES)
+    _vivas = {}                    # conexión → cuándo empezó
 
     def process_request(self, request, client_address):
         if not self._plazas.acquire(blocking=False):
@@ -2191,13 +2205,29 @@ class _Servidor(http.server.ThreadingHTTPServer):
         super().process_request(request, client_address)
 
     def process_request_thread(self, request, client_address):
+        self._vivas[request] = time.monotonic()
         try:
             super().process_request_thread(request, client_address)
         finally:
+            self._vivas.pop(request, None)
             self._plazas.release()
 
+    def handle_error(self, request, client_address):
+        # quien se va a media petición (o al que se le corta por lento) no es un fallo: sin esto, 30 líneas de registro cada vez
+        if not isinstance(sys.exc_info()[1], (ConnectionError, TimeoutError)):
+            super().handle_error(request, client_address)
 
-ESTILOS_WEB = '<link rel="stylesheet" href="/cartel.css?v=44"><link rel="stylesheet" href="/menu.css?v=2">'
+    def service_actions(self):
+        # los 20 s de espera son por lectura: mandando un byte de vez en cuando se quedaba una plaza para siempre
+        for s, t in list(self._vivas.items()):
+            if time.monotonic() - t > MAX_SEGUNDOS:
+                try:
+                    s.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+
+
+ESTILOS_WEB = '<link rel="stylesheet" href="/cartel.css?v=44"><link rel="stylesheet" href="/menu.css?v=3">'
 
 
 def cabecera_web(actual=""):
@@ -2229,7 +2259,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                   f'<div class="bajo"><p>{texto} <small>(error {code})</small></p></div></div>'
                   '<main><section class="oscuro"><div class="hero-botones" style="margin-top:18px"><a class="boton-hero" href="/inicio">Ir al inicio</a>'
                   '<a class="boton-hero claro" href="/carreras/">Ver las carreras</a></div></section></main>'
-                  '<script src="/marca-usuario.js?v=18" defer></script></body></html>').encode()
+                  '<script src="/marca-usuario.js?v=19" defer></script></body></html>').encode()
         self.send_response(code, titulo)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(cuerpo)))
@@ -2304,7 +2334,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             n, t0 = gps_fallos.get(ip, (0, 0))
             if time.time() - t0 > 60:
                 n, t0 = 0, time.time()
-            if n >= 30:                     # 30 identificadores malos en un minuto: a esperar
+            if n >= 120:                    # muchos identificadores malos en un minuto: a esperar, sin mirar más
                 self._send_json(429, {"error": "demasiados intentos"})
                 return
         try:
@@ -2313,6 +2343,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             print(f"[gps] petición ilegible: {exc!r}", flush=True)
             self._send_json(400, {"error": "petición no válida"})
             return
+        # recién encendida (vuelve la luz) y aún sin hora buena: esos puntos se apuntarían todos a la misma. Que el móvil los guarde
+        if puntos and hora_dudosa() and max(p["t0"] for p in puntos) > time.time() + 120:
+            return self._send_json(503, {"error": "el servidor aún no tiene la hora: reintenta"})
+        # desde 30 malos se frena, pero solo a los malos: dos móviles de una carrera borrada dejaban sin mandar a los de su misma red
+        malo = (429, {"error": "demasiados intentos"}) if n >= 30 else (403, {"error": "identificador incorrecto"})
         if str(ident or "").startswith("dir-"):        # un corredor de una carrera en directo (v1.54): su carrera
             try:
                 for p in puntos:
@@ -2336,9 +2371,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     if len(gps_fallos) > 2000:
                         gps_fallos.clear()
                     gps_fallos[ip] = (n + 1, t0)
-                self._send_json(403, {"error": "identificador incorrecto"})
+                self._send_json(*malo)
                 return
-            self._send_json(200, {"ok": True, "puntos": len(puntos)})
+            # la app lo dice en pantalla: retirado desde la web, seguía poniendo «Enviando ✓» y gastando batería
+            self._send_json(200, dict({"ok": True, "puntos": len(puntos)}, **({"estado": hecho} if hecho in ("retirado", "en_meta") else {})))
             return
         clave = clave_gps()
         if not clave or not ident or not compare_digest(str(ident).encode(), clave.encode()):
@@ -2353,7 +2389,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if puntos and ident and time.time() - rechazo["t"] > 60:
                 rechazo["t"] = time.time()
                 merge_live({"gps_rechazado_at": datetime.now(timezone.utc).isoformat()})
-            self._send_json(403, {"error": "identificador incorrecto"})
+            self._send_json(*malo)
             return
         if puntos:
             copia = [dict(p) for p in puntos]                       # recibir_gps recorta la lista: se copia antes
@@ -2394,6 +2430,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self._redirigir("/mis-rutas.html", 301)       # el espacio del invitado se llama /mis-rutas.html
         if crudo == "/app.html":
             return self._pagina("app.html")
+        if re.fullmatch(r"/(inicio|rutas|pulseras|privacidad|d/[0-9a-f]{10}|r/[0-9a-f]{12})/", crudo):      # la barra que se cuela al copiar un enlace
+            q = urlparse(self.path).query
+            return self._redirigir(crudo[:-1] + ("?" + q if q else ""), 301)
         if crudo in ("/inicio.html", "/pulseras.html", "/ruta.html", "/privacidad.html"):   # plantillas: tal cual, saldría {{SITIO}}
             return self._redirigir({"/inicio.html": "/inicio", "/pulseras.html": "/pulseras", "/ruta.html": "/rutas",
                                      "/privacidad.html": "/privacidad"}[crudo], 301)
@@ -2612,8 +2651,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return (c.get("fecha"), c.get("hora_salida")) in archivadas and any(x.get("usuario") == "dueno" for x in c.get("corredores", []))
         todas_dir = [p for p in (dm.publico(ROOT, i) for i in dm._ids(ROOT) if not repetida(i)) if p]
         terminadas = [p for p in todas_dir if p["estado"] == "terminada"]
+        espejo = directo_espejo() if en_marcha else None          # la misma carrera: ya sale en el aviso de arriba
         en_marcha += "".join(f'<a class="aviso" href="/d/{esc(p["id"])}">En directo: {esc(p["nombre"])}<small>Sigue la carrera</small></a>'
-                             for p in todas_dir if p["estado"] == "en_directo")
+                             for p in todas_dir if p["estado"] == "en_directo" and p["id"] != espejo)
         for p in sorted(terminadas, key=lambda x: -x["salida_ts"]):
             f = str(p.get("fecha") or "")
             fecha = (f"{int(f[8:10])} {'ene feb mar abr may jun jul ago sep oct nov dic'.split()[int(f[5:7]) - 1]} {f[:4]}"
@@ -2649,7 +2689,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 f'<div class="bajo"><p>{bajo}</p></div></div>'
                 f'<main>{en_marcha}<section class="oscuro" aria-label="Todas las carreras">'
                 f'{"".join(filas) or "<p class=vacio>Todavía no hay carreras archivadas.</p>"}</section></main>'
-                f'<footer class="pie"></footer><script src="/marca-usuario.js?v=18" defer></script></body></html>').encode("utf-8")
+                f'<footer class="pie"></footer><script src="/marca-usuario.js?v=19" defer></script></body></html>').encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(html)))
@@ -2982,7 +3022,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if ADMIN_USER and usuario == ADMIN_USER.lower():
                 self._entrar_dueno(ADMIN_USER, d.get("codigo", ""), d.get("codigo2"), d.get("recordar"), ip)
                 return
-            if not inv.comprobar(ROOT, usuario, d.get("codigo", "")):
+            try:
+                bien = inv.comprobar(ROOT, usuario, d.get("codigo", ""))
+            except inv.Ocupado:
+                return self._send_json(503, {"error": "hay mucha gente entrando: prueba en un minuto"})
+            if not bien:
                 fallo_de(ip)
                 print(f"[invitado] acceso incorrecto desde {self.ip_cliente()}", flush=True)
                 self._send_json(403, {"error": "Usuario o código incorrecto, o el acceso ha caducado"})
@@ -3164,9 +3208,19 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     hecho = dm.borrar(ROOT, str(d.get("id") or ""), usuario)
                     self._send_json(200 if hecho else 404, {"ok": True} if hecho else {"error": "esa carrera no existe"})
                     return
-                hasta = (inv.activo(ROOT, usuario) or {}).get("caduca") if usuario != inv.DUENO else None
-                if hasta and str(dm.fecha_creible(d.get("fecha"))) > hasta:
-                    raise ValueError(f"tu acceso acaba el {hasta[8:]}/{hasta[5:7]}/{hasta[:4]} y entonces se borra lo tuyo: pide que te lo alarguen para esa fecha")
+                if d.get("accion") == "mover":
+                    with datos_lock:
+                        es_la_principal = usuario == inv.DUENO and str(d.get("id") or "") == directo_espejo()
+                        if es_la_principal and self._en_carrera():
+                            raise ValueError("la carrera está en marcha: termínala antes de cambiar la hora")
+                        self._acceso_llega(inv, dm, usuario, d.get("fecha"))
+                        hecho = dm.mover(ROOT, str(d.get("id") or ""), d.get("fecha"), d.get("hora"), usuario)
+                        if hecho and es_la_principal:      # es la misma carrera: la del panel, a la vez
+                            c = dm.carrera(ROOT, d["id"])
+                            escribir_json("carrera.json", dict(carrera(), fecha=c["fecha"], hora_salida=c["hora_salida"]))
+                    self._send_json(200 if hecho else 404, {"ok": True} if hecho else {"error": "esa carrera no existe"})
+                    return
+                self._acceso_llega(inv, dm, usuario, d.get("fecha"))
                 r = inv._leer_ruta(ROOT, usuario, str(d.get("ruta") or ""))
                 # la compartida de la carrera principal dura lo mismo que ella (la portada lleva a una y a otra)
                 c0 = carrera()
@@ -3180,6 +3234,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self._send_json(400, {"error": str(e)})
             return
         self._send_json(404, {"error": "not found"})
+
+    @staticmethod
+    def _acceso_llega(inv, dm, usuario, fecha):
+        hasta = (inv.activo(ROOT, usuario) or {}).get("caduca") if usuario != inv.DUENO else None
+        if hasta and str(dm.fecha_creible(fecha)) > hasta:
+            raise ValueError(f"tu acceso acaba el {hasta[8:]}/{hasta[5:7]}/{hasta[:4]} y entonces se borra lo tuyo: pide que te lo alarguen para esa fecha")
 
     def _invitado_subir(self, usuario, inv):
         try:
@@ -3234,8 +3294,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     seg = None
                 recien = dict({k: c.get(k) for k in ("nombre", "lugar", "fecha", "distancia_km", "desnivel_m")}, tiempo_s=seg,
                               traza=traza_puntos(None, fichero=os.path.join(ROOT, "route.geojson")))
-            self._send_json(200, {"carreras": lista, "proxima": proxima, "recien": recien, "directos": herramienta("directos").lista(ROOT),
-                                  "en_marcha": corriendo_ahora(live)}, cache=cache)
+            directos, en_marcha = herramienta("directos").lista(ROOT), corriendo_ahora(live)
+            espejo = directo_espejo() if proxima or en_marcha else None
+            if espejo:                       # la misma carrera, abierta a invitados: salía dos veces en la portada
+                directos = [d for d in directos if d["id"] != espejo]
+                if proxima:
+                    proxima["directo"] = espejo
+            self._send_json(200, {"carreras": lista, "proxima": proxima, "recien": recien, "directos": directos,
+                                  "en_marcha": en_marcha}, cache=cache)
             return
         id_ = (parse_qs(urlparse(self.path).query).get("id") or [""])[0]
         if ruta == "/api/ruta-publica":
@@ -3472,8 +3538,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if error:
                 self._send_json(400, {"error": error})
                 return
-            antes = carrera()
+            antes, espejo = carrera(), directo_espejo()
             escribir_json("carrera.json", c)
+            if espejo and (c.get("fecha"), c.get("hora_salida")) != (antes.get("fecha"), antes.get("hora_salida")):
+                try:                         # la misma carrera, abierta a invitados: se quedaba con la hora vieja y ya no iban juntas
+                    herramienta("directos").mover(ROOT, espejo, c.get("fecha"), c.get("hora_salida"))
+                except ValueError as e:
+                    print(f"[espejo] sigue con su hora: {e}", flush=True)
             reescalada = bool(c.get("distancia_km")) and reescalar_ruta(float(c["distancia_km"]))
             # el D+ oficial escala el "quedan +X m" de los avisos (y la distancia, sus km)
             plan = generar_plan() if reescalada or c.get("desnivel_m") != antes.get("desnivel_m") else plan_avisos()
@@ -3642,11 +3713,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self._send_json(400, {"error": "invalid json"})
         if self.path in ("/api/push/mio", "/api/push/mio/baja", "/api/push/mio/prueba"):
             return self._push_mio(sub)
-        # altas sin cuenta: como mucho 10 por IP antes de 15 min de espera. Sin esto, 500 altas
+        # altas sin cuenta: como mucho 40 por IP (la red de una operadora o el wifi de la carrera se comparten) antes de 15 min de espera. Sin esto, 500 altas
         # inventadas echaban de la lista a todos los suscriptores de verdad.
         if not self.path.endswith("/baja"):
             ip = "pushalta:" + self.ip_cliente()
-            if segundos_de_castigo(ip) > 5:
+            if segundos_de_castigo(ip, 40) > 5:
                 return self._send_json(429, {"error": "demasiadas altas desde aquí: espera unos minutos"})
             fallo_de(ip)
         if self.path in ("/api/push/directo", "/api/push/directo/baja"):        # seguir una carrera en directo (v1.70)
@@ -3693,17 +3764,31 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         return self._send_json(200 if si else 400, {"ok": si})
 
     def do_POST(self):
+        ip = _clave_ip(self.ip_cliente())
+        with _posts_lock:
+            lleno = _posts.get(ip, 0) >= MAX_POST_IP and not ipaddress.ip_address(ip).is_private
+            if not lleno:
+                _posts[ip] = _posts.get(ip, 0) + 1
+        if lleno:                               # antes de leer nada: así una sola dirección no ocupa todas las plazas
+            self.close_connection = True
+            return self._send_json(503, {"error": "demasiados envíos a la vez: reintenta"})
         try:
             self._post()
         except UnicodeEncodeError:              # medio emoji suelto en un texto no se puede ni cifrar ni guardar
             self._send_json(400, {"error": "hay un carácter que no vale"})
+        finally:
+            with _posts_lock:
+                _posts[ip] -= 1
+                if not _posts[ip]:
+                    del _posts[ip]
 
     def _post(self):
         # la Pi de respaldo no recibe datos de carrera: la réplica desde la titular los borraría a los 20 s y el
         # móvil creería que llegaron. Con 503 el móvil o Traccar los guardan y reintentan (la titular los coge).
         # y tampoco borrados, altas ni retiradas: dirían «hecho» y volverían a aparecer
         if (self.path.startswith("/api/gps") or self.path == "/api/plan" or (self.path.startswith("/api/invitado/")
-                and not self.path.startswith(("/api/invitado/login", "/api/invitado/logout")))) and not soy_titular():
+                and not self.path.startswith(("/api/invitado/login", "/api/invitado/logout")))
+                or self.path in ("/api/live", "/api/avatar") or self.path.startswith(("/api/gpx", "/api/fit"))) and not soy_titular():
             self._send_json(503, {"error": "esta Pi no es la titular: reintenta"})
             return
         if self.path.startswith("/api/gps"):
@@ -3932,7 +4017,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             parar_simulacion()
             stop_previous_poller()
             oficial = salida_oficial()
-            current = merge_live({
+            with gps_lock:          # con un lote del GPS a medio apuntar, la posición de antes volvía después de borrarla
+              current = merge_live({
                 "no_arrancar": marca_salida(carrera()) if oficial and datetime.now(timezone.utc) >= oficial else None,
                 "status_label": "Sin iniciar", "livetrack_url": None,
                 "extract_status": None, "started_at": None, "elapsed": None,
@@ -3966,7 +4052,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 return
             parar_simulacion()
             stop_previous_poller()
-            current = merge_live({
+            with gps_lock:
+              llegada = self.hora_de_llegada(data, read_live()) or llegada      # el lote que se estaba apuntando ya puede traer la llegada
+              current = merge_live({
                 "status_label": "Finalizada", "livetrack_url": None, "extract_status": None,
                 # si el GPS ya marcó la llegada se respeta; si no (móvil muerto
                 # en los últimos km), vale la hora del último dato recibido
@@ -4062,6 +4150,15 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 # IP flotante (keepalived) de la instalación con dos Pis, desde la configuración
 # del servicio. Sin ella, una sola máquina: siempre es la que sirve.
 VIP = os.environ.get("SIGUEME_VIP", "")
+
+
+def hora_dudosa():
+    """¿La Pi acaba de arrancar y aún no ha puesto su reloj en hora por Internet? (no tiene pila: arranca con la hora del apagón)"""
+    try:
+        with open("/proc/uptime", encoding="ascii") as f:
+            return bool(VIP) and float(f.read().split()[0]) < 1800 and not os.path.exists("/run/systemd/timesync/synchronized")
+    except (OSError, ValueError):
+        return False
 
 
 _titular = {"t": 0.0, "v": True}

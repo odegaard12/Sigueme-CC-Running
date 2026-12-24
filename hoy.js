@@ -18,7 +18,14 @@ function toast(txt, error) {
   const t = $('toast'); t.textContent = txt; t.className = error ? 'err' : ''; t.hidden = false;
   clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, 4500);
 }
-const fuera = () => { try { localStorage.removeItem(K); } catch (e) { /* da igual */ } };      // sesión caducada: lo último del panel no se queda a la vista
+// sesión caducada: lo último del panel no se queda a la vista, y lo que estaba a medio escribir se guarda para cuando vuelva a entrar
+const fuera = () => {
+  try {
+    localStorage.removeItem(K);
+    if (sinGuardar()) sessionStorage.setItem('hoy.borrador', JSON.stringify({ b: BORRADOR, a: avitTocado ? AVIT : null }));
+  } catch (e) { /* da igual */ }
+  olvidar();
+};
 async function api(cuerpo) {
   const r = await fetch('/api/live', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo),
     signal: AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined }).catch(() => { throw new Error('Sin conexión. Prueba otra vez.'); });
@@ -245,11 +252,15 @@ async function cargarCarrera() {
       fetch('/api/invitado/directos', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : {}).catch(() => ({})),
       fetch('/api/carreras').then(r => r.ok ? r.json() : {}).catch(() => ({}))]);
     CFG = cfg; DIRS = (dir && dir.directos) || []; ARCH = (arch && arch.carreras) || [];
-  } catch (e) { s.innerHTML = '<div class="aviso"><b>No se pudo cargar</b>' + esc(e.message) + '</div>'; return; }
+  } catch (e) {
+    if ($('c-guardar')) { toast(e.message, true); return; }      // con la ficha abierta no se borra lo que hay en pantalla
+    s.innerHTML = '<div class="aviso"><b>No se pudo cargar</b>' + esc(e.message) + '<br><button class="btn t" type="button" id="c-otra" style="margin-top:10px">Reintentar</button></div>';
+    $('c-otra').onclick = () => cargarCarrera(); return;
+  }
   if (!avitTocado) AVIT = (CFG.avituallamientos || []).map(a => ({ ...a }));
   if (vistaCarrera === 'detalle') pintarCarrera(); else pintarListaCarreras();
 }
-const deMia = (d, invitar) => d.creador ? `<span class="acc-fila">${invitar && d.invitacion ? `<button class="enlace" type="button" data-invitar="${esc(d.id)}">Invitar</button>` : ''}<button class="enlace" type="button" data-borrar="${esc(d.id)}">Borrar</button></span>` : '';
+const deMia = (d, invitar) => d.creador ? `<span class="acc-fila">${invitar && d.invitacion ? `<button class="enlace" type="button" data-invitar="${esc(d.id)}">Invitar</button>` : ''}${invitar && d.movible ? `<button class="enlace" type="button" data-mover="${esc(d.id)}">Cambiar hora</button>` : ''}<button class="enlace" type="button" data-borrar="${esc(d.id)}">Borrar</button></span>` : '';
 function pintarListaCarreras() {
   const c = CFG.carrera || {}, P = CFG.preparacion || {};
   const prox = [];
@@ -265,6 +276,19 @@ function pintarListaCarreras() {
     <div class="caja"><h2>Próximas</h2>${prox.length ? prox.join('') : '<p class="sub">Ninguna. Para una nueva: abre una ruta en «Mis rutas» y ponle día y hora.</p>'}</div>
     <div class="caja"><h2>Terminadas</h2>${term.length ? term.map(a => `<div class="fila"><span class="km">${a.tiempo_s ? hm(a.tiempo_s) : ''}</span><div><b>${esc(a.nombre || a.slug)}</b><br><small>${esc([diaCorto(a.fecha), a.distancia_km ? km(a.distancia_km) + ' km' : '', a.dir ? a.corredores.join(', ') : ''].filter(Boolean).join(' · '))}</small>${a.dir ? deMia(a, false) : ''}</div><a class="btn t" href="${a.dir ? '/d/' + encodeURIComponent(a.id) : '/' + encodeURIComponent(a.slug) + '/'}">Ver</a></div>`).join('') : '<p class="sub">Ninguna todavía.</p>'}</div>`;
   $('sec-carrera').querySelectorAll('[data-invitar]').forEach(b => { b.onclick = () => { const d = DIRS.find(x => x.id === b.dataset.invitar); window.compartirEnlace(d.nombre + ' · apúntate', location.origin + '/d/' + d.id + '#unirse=' + d.invitacion, b, 'Invitación copiada'); }; });
+  // cambiar el día o la hora: los enlaces mandados y los apuntados siguen valiendo
+  $('sec-carrera').querySelectorAll('[data-mover]').forEach(b => { b.onclick = () => {
+    const d = DIRS.find(x => x.id === b.dataset.mover), fila = b.closest('.acc-fila'), ya = fila.nextElementSibling;
+    if (ya) { ya.remove(); return; }
+    fila.insertAdjacentHTML('afterend', `<div class="cuando"><input type="date" aria-label="Día" value="${esc(d.fecha)}"><input type="time" aria-label="Hora de salida" value="${esc(d.hora_salida)}"><button class="btn t" type="button">Guardar</button></div>`);
+    const [dia, hora, g] = fila.nextElementSibling.children;
+    g.onclick = () => ocupado(g, async () => {
+      const r = await fetch('/api/invitado/directo', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accion: 'mover', id: d.id, fecha: dia.value, hora: hora.value }) });
+      if (r.status === 403) { fuera(); location.replace('/mis-rutas.html?volver=hoy'); return; }
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'No se pudo cambiar. Prueba otra vez.');
+      toast('Cambiada. Los enlaces que mandaste siguen valiendo.'); await cargarCarrera();
+    });
+  }; });
   $('sec-carrera').querySelectorAll('[data-borrar]').forEach(b => { b.onclick = () => ocupado(b, async () => {
     const d = DIRS.find(x => x.id === b.dataset.borrar);
     if (!confirm('¿Borrar «' + d.nombre + '» del ' + fechaEs(d.fecha) + '? Se borra para todos los apuntados y no se puede deshacer.')) return;
@@ -355,6 +379,7 @@ async function subir(url, tipo, cuerpo) {
 }
 function masOpciones() {
   const pide = (texto, b, cuerpo, hecho) => ocupado(b, async () => { if (!confirm(texto)) return; await api(cuerpo); toast(hecho); await cargarCarrera(); cargar(); });
+  const guardado = () => { if (sinGuardar()) toast('Pulsa antes «Guardar»: hay cambios sin guardar', true); return !sinGuardar(); };      // se archivaba con los datos de antes
   $('c-foto-b').onclick = () => $('c-foto').click();
   // la foto se recorta cuadrada y se reduce a 256 px en el navegador: al servidor llega un PNG pequeño, sin los datos de la cámara
   $('c-foto').onchange = () => {
@@ -379,9 +404,9 @@ function masOpciones() {
     ocupado(e.currentTarget, async () => { await api({ action: 'stop', hora_llegada: L.finished_at && h.trim() === propuesta ? '' : h.trim() }); toast('Carrera terminada'); await cargarCarrera(); cargar(); });
   };
   $('c-cero').onclick = e => pide('¿Dejar TODO a cero?\n\nSe borran la hora de inicio y los datos del directo.', e.currentTarget, { action: 'reset' }, 'Puesta a cero');
-  $('c-archivar').onclick = e => pide('¿Archivar la carrera en «Carreras»?\n\nHace falta haber subido antes el resultado.', e.currentTarget, { action: 'archivar' }, 'Archivada en «Carreras»');
+  $('c-archivar').onclick = e => guardado() && pide('¿Archivar la carrera en «Carreras»?\n\nHace falta haber subido antes el resultado.', e.currentTarget, { action: 'archivar' }, 'Archivada en «Carreras»');
   $('c-rotar').onclick = e => pide('¿Identificador nuevo?\n\nTendrás que volver a escanear el código en el móvil.', e.currentTarget, { action: 'rotar_gps' }, 'Identificador nuevo: vuelve a conectar el móvil');
-  $('c-avisos').onclick = e => pide('¿Rehacer los avisos a partir de la ruta?', e.currentTarget, { action: 'generar_avisos' }, 'Avisos rehechos');
+  $('c-avisos').onclick = e => guardado() && pide('¿Rehacer los avisos a partir de la ruta?', e.currentTarget, { action: 'generar_avisos' }, 'Avisos rehechos');
   $('c-fit-b').onclick = () => $('c-fit').click();
   $('c-fit').onchange = () => {
     const f = $('c-fit').files[0]; if (!f) return;
@@ -409,12 +434,13 @@ function pintarAvit() {
 }
 $('gpx').addEventListener('change', async () => {
   const f = $('gpx').files[0]; if (!f) return;
-  if (f.size > 20e6) { toast('El GPX tiene que pesar menos de 20 MB', true); return; }
+  if (f.size > 20e6) { $('gpx').value = ''; toast('El GPX tiene que pesar menos de 20 MB', true); return; }
   await ocupado($('c-gpx'), async () => {
     const d = await subir('/api/gpx', 'application/gpx+xml', f);
     toast('Ruta lista: ' + km(d.resumen.distancia_km) + ' km · +' + miles(d.resumen.desnivel_m) + ' m');
     if (d.avituallamientos_fuera) alert('Se han quitado ' + d.avituallamientos_fuera + ' avituallamientos que quedaban más allá de la meta de esta ruta.' + (d.avituallamientos ? ' Revisa los demás.' : ''));
     else if (d.avituallamientos) toast('Ruta lista. Revisa los avituallamientos: eran de la ruta anterior');
+    if (avitTocado) AVIT = AVIT.filter(a => a.km <= d.resumen.distancia_km);      // los que quitó el servidor no pueden volver al guardar
     delete BORRADOR['c-dist']; delete BORRADOR['c-desn'];        // las cifras buenas son las del GPX nuevo
     RUTA = null; cargarRuta(); await cargarCarrera(); cargar();
   });
@@ -523,16 +549,20 @@ $('seg-cerrar').onclick = e => ocupado(e.currentTarget, async () => {
 });
 
 // ---------- datos (cada 8 s; sin red, lo último guardado) ----------
-let temporizador = 0;
+let temporizador = 0, turnoCarga = 0;
 async function cargar() {
   clearTimeout(temporizador);
+  if (document.hidden && ultimo) { temporizador = setTimeout(cargar, 30000); return; }      // nadie la mira: al volver a ella se pide al momento
+  const yo = ++turnoCarga;      // «Terminar» o «Guardar» piden otra a la vez: la contestación vieja no puede pisar a la nueva
   try {
     const r = await fetch('/api/live', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'gps_info' }), signal: AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined });
     if (r.status === 403) { fuera(); location.replace('/mis-rutas.html?volver=hoy'); return; }
     if (!r.ok) throw new Error(r.status);
-    ultimo = await r.json(); ultimo.guardado = Date.now(); sinRed = false;
+    const d = await r.json(); if (yo !== turnoCarga) return;
+    ultimo = d; ultimo.guardado = Date.now(); sinRed = false;
     try { localStorage.setItem(K, JSON.stringify({ ...ultimo, gps_id: undefined }));       /* el identificador del móvil es secreto: no se deja escrito */ } catch (e) { /* sin almacenamiento: se enseña igual */ }
   } catch (e) {
+    if (yo !== turnoCarga) return;
     sinRed = true;
     if (!ultimo) { try { ultimo = JSON.parse(localStorage.getItem(K)); } catch (x) { /* nada guardado */ } }
   }
@@ -541,7 +571,15 @@ async function cargar() {
   else if (!ultimo && enHoy) ponerHoy('<div class="aviso"><b>Sin conexión</b>Aún no hay nada guardado en este móvil. Vuelve a abrir esta página con red.</div>');
   temporizador = setTimeout(cargar, sinRed ? 15000 : 8000);
 }
+// al volver la red o desbloquear el móvil, lo de ahora sin esperar al turno
+addEventListener('online', () => cargar());
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !(ultimo && Date.now() - ultimo.guardado < 5000)) cargar(); });
 function cargarRuta() { fetch('/route.geojson?_=' + Date.now()).then(r => r.json()).then(g => { RUTA = g.features[0].geometry.coordinates; if (ultimo && !$('sec-hoy').hidden) pintarHoy(ultimo); }).catch(() => {}); }
 $('salir').addEventListener('click', () => { if (sinGuardar() && !confirm('Hay cambios sin guardar. ¿Salir?')) return; window.cerrarSesion('/api/logout').then(() => { olvidar(); location.replace('/'); }, e => toast(e.message, true)); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+// lo que estaba a medio escribir cuando caducó la sesión
+try {
+  const g = JSON.parse(sessionStorage.getItem('hoy.borrador')); sessionStorage.removeItem('hoy.borrador');
+  if (g) { BORRADOR = g.b; if (g.a) { AVIT = g.a; avitTocado = true; } vistaCarrera = 'detalle'; location.hash = 'carrera'; toast('Sesión renovada. Lo que habías escrito sigue aquí: pulsa «Guardar».'); }
+} catch (e) { /* nada a medias */ }
 cargarRuta(); ver(); cargar();
