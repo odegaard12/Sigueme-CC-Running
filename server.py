@@ -2227,7 +2227,7 @@ class _Servidor(http.server.ThreadingHTTPServer):
                     pass
 
 
-ESTILOS_WEB = '<link rel="stylesheet" href="/cartel.css?v=44"><link rel="stylesheet" href="/menu.css?v=3">'
+ESTILOS_WEB = '<link rel="stylesheet" href="/cartel.css?v=45"><link rel="stylesheet" href="/menu.css?v=4">'
 
 
 def cabecera_web(actual=""):

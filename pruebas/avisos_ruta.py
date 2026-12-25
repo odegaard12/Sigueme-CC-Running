@@ -97,6 +97,14 @@ dm._escribir(dm._f(raiz7, c7['id'], yo7['cid']), {'salida_real': T0 - 3600})
 dm.seguir(raiz7, aw, c7['id'], SUB); n = len(enviados)
 ok(dm.avisar_seguidores(raiz7, aw, T0) == 0 and len(enviados) == n, 'quien se apunta tarde no recibe la salida de hace una hora')
 
+# ---- v2.12: cambia el día o la hora de la carrera
+raiz9 = tempfile.mkdtemp(prefix='avruta9-'); AHORA = time.time(); MAS = lambda d: time.strftime('%Y-%m-%d', time.localtime(AHORA + d * 86400))
+c9, _ = dm.crear(raiz9, 'u1', 'Noa', {'nombre': 'Trail W', 'coords': coords[:50], 'perfil': []}, MAS(3), '10:00', lambda *a: {})
+dm.seguir(raiz9, aw, c9['id'], SUB); dm.mover(raiz9, c9['id'], MAS(4), '09:15', 'u1')
+a, m, d = MAS(4).split('-')
+ok(dm.avisar_seguidores(raiz9, aw, AHORA) == 1 and enviados[-1][1] == f'Cambia la salida: {d}/{m}/{a} a las 09:15', 'quien sigue la carrera se entera de la hora nueva')
+ok(dm.avisar_seguidores(raiz9, aw, AHORA + 20) == 0, 'y una sola vez')
+
 # ---- v1.71: una fecha sin ceros se normaliza, y un alta durante el envío no se pierde
 raiz8 = tempfile.mkdtemp(prefix='avruta8-')
 c8, yo8 = dm.crear(raiz8, 'u1', 'Eva', {'nombre': 'Trail Z', 'coords': coords[:50], 'perfil': []}, '2026-1-5', '09:05', lambda *a: {})

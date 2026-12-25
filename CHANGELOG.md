@@ -4,6 +4,19 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.12.0
+
+**En el móvil**
+
+- Con letra grande y una carrera en directo, la cabecera del panel ya no se sale de la pantalla ni la ensancha.
+- En la página de una ruta, «Avituallamientos» ya no pisa a «Subidas» en móviles estrechos.
+- En una tableta, «Entrar» ya no se sale en la página de una carrera terminada mientras hay otra en directo.
+- Las casillas de «Hoy», la tabla de relojes y los botones largos caben con la letra grande.
+
+**Cambiar el día o la hora**
+
+- Quien tiene activados los avisos de una carrera recibe «Cambia la salida» con el día y la hora nuevos.
+
 ## v2.11.0 · 24 dic 2026
 
 **La app Android**

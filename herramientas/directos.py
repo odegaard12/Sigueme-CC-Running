@@ -1067,6 +1067,12 @@ def avisar_seguidores(raiz, av, ahora=None):
             est.pop(id_, None)
             cerradas.add(id_)
             continue
+        cambio = c.get("cambiada")                # le han cambiado el día o la hora
+        if cambio and cambio not in est.setdefault(id_, {}).setdefault("hora", []):
+            est[id_]["hora"] = [cambio]
+            if ahora - datetime.fromisoformat(cambio).timestamp() <= 600 and subs.get(id_):
+                a, m, d = c["fecha"].split("-")
+                envios.append((id_, {"title": c["nombre"], "body": f"Cambia la salida: {d}/{m}/{a} a las {c['hora_salida']}", "tag": f"dir-{id_}-hora", "url": f"/d/{id_}"}))
         for co in c["corredores"]:
             st = estado(raiz, id_, co["cid"])
             hechos = est.setdefault(id_, {}).setdefault(co["cid"], [])

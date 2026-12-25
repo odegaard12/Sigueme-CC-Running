@@ -84,7 +84,7 @@ if 'pantalla' in sys.argv:
         if fotos: g.screenshot(path=str(fotos / 'hora-panel.png'))
         g.click('.cuando button'); g.wait_for_selector('#toast:has-text("Cambiada")'); g.wait_for_selector('.cuando', state='detached')
         ok(dm.carrera(R, cd['id'])['hora_salida'] == '08:45' and json.loads((W / 'carrera.json').read_text(encoding='utf-8'))['hora_salida'] == '08:45', 'y desde el panel del dueño')
-        ok(g.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'sin salirse de la pantalla')
+        ok(g.evaluate('document.documentElement.scrollWidth <= screen.width'), 'sin salirse de la pantalla')
         b.close()
 print('\n' + ('TODO BIEN' if not malos else f'FALLOS: {len(malos)}'))
 sys.exit(1 if malos else 0)

@@ -84,17 +84,17 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(-
   .cab{display:flex;padding:8px 16px;gap:12px}.cab nav{display:none}.cab .der{margin-left:auto}.cab .der .salir{display:inline-flex}
   .botones .btn{flex:1 1 auto;padding:0 14px}
   .marco{display:block;padding:16px 16px 100px}.lado{display:none}
-  .dos,.campos,.campos3{grid-template-columns:1fr}.cifras{grid-template-columns:1fr 1fr}
+  .dos,.campos,.campos3{grid-template-columns:1fr}.cifras{grid-template-columns:repeat(2,minmax(0,1fr))}.cifras div{padding:12px}.cifras b{font-size:min(2rem,9.5vw);line-height:1.15}
   .falta{flex-wrap:wrap}.falta .btn{width:100%}
   .fila{flex-wrap:wrap}.fila>div{flex:1 1 170px}.fila .btn.t{flex:1 1 auto}#c-avit .fila>div{flex-basis:80px}#inv-lista .fila{gap:8px}#inv-lista .fila>div{flex-basis:100%}#inv-lista .btn{padding:0 10px}#toast{bottom:92px}
-  .cab #chip{display:none}
+  .cab #chip{display:none}.cab .der:has(.en-directo) .salir{display:none}.btn{white-space:normal;text-align:center}
   .nuevo{grid-template-columns:1fr 1fr}.nuevo .btn,.nuevo[style]>div{grid-column:1/-1}
   .tabs{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:10;background:#0b0e0d;border-top:1px solid var(--linea);padding:6px 8px calc(12px + env(safe-area-inset-bottom))}
   .tabs a{flex:1;text-align:center;color:var(--suave);text-decoration:none;font-size:.78rem;font-weight:700;padding:8px 2px}.tabs a svg{display:block;margin:0 auto 3px}.tabs a.on{color:var(--acento)}
   .pie{flex-direction:column-reverse;align-items:stretch}.pie.pend{flex-direction:row;align-items:center;bottom:calc(84px + env(safe-area-inset-bottom))}
 }
 @media (max-width:374px){.cab{gap:8px;padding:8px 12px}.cab .logo,.salir{font-size:.8rem}.cab .der{gap:8px}.salir{padding:0 12px}}
-</style><link rel="stylesheet" href="/menu.css?v=3"></head><body>
+</style><link rel="stylesheet" href="/menu.css?v=4"></head><body>
 <header class="cab">
   <a class="logo" href="/inicio">Sígueme CC</a>
   <nav aria-label="Web"><a href="/inicio">Inicio</a><a href="/carreras/">Carreras</a><a href="/rutas">Rutas y relojes</a></nav>

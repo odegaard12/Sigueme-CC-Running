@@ -21,6 +21,7 @@ ejemplo del repo y un GPX inventado. No tocan nada fuera de esa carpeta.
 | `sesion_y_varios.py` | El panel sin red o con la sesión caducada a medio escribir, y el directo con siete corredores (Playwright). |
 | `sin_cobertura.py` | La web sin red: páginas ya vistas, copia sin versiones viejas y vuelta sola (Playwright). |
 | `cambiar_hora.py` | Cambiar el día y la hora de una carrera compartida. Con `pantalla`, también los botones. |
+| `pantalla_estrecha.py` | Sobre la demo generada: a 320 px y con letra grande nada se sale ni se pisa. Admite otro ancho. |
 | `aguante.py` | Que nadie pueda parar la web ni dejar a otros sin enviar: envíos enormes o a medias, IP compartidas, muchas carreras guardadas, la Pi sin hora. |
 
 ```bash
