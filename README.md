@@ -10,8 +10,17 @@
   al terminar, el resultado con la repetición de la carrera.
 </p>
 
+<h3 align="center">▶ <a href="https://odegaard12.github.io/Sigueme-CC-Running/">Probar la demo</a></h3>
+
 <p align="center">
-  <img alt="versión" src="https://img.shields.io/badge/versión-v2.11.0-1f8a4c">
+  Se abre en el navegador, sin instalar nada, con carreras y personas inventadas:<br>
+  <a href="https://odegaard12.github.io/Sigueme-CC-Running/demo/inicio/">lo que ve quien te sigue</a> ·
+  <a href="https://odegaard12.github.io/Sigueme-CC-Running/demo/hoy.html">tu panel</a> ·
+  <a href="https://odegaard12.github.io/Sigueme-CC-Running/demo/rutas/">rutas y relojes</a>
+</p>
+
+<p align="center">
+  <img alt="versión" src="https://img.shields.io/github/v/release/odegaard12/Sigueme-CC-Running?label=versión&color=1f8a4c">
   <img alt="Python" src="https://img.shields.io/badge/servidor-Python%203%20·%20stdlib-3776ab">
   <img alt="MapLibre" src="https://img.shields.io/badge/mapa-MapLibre%204.7-396cb2">
   <img alt="Zepp OS" src="https://img.shields.io/badge/reloj-Zepp%20OS%203-ff6a00">

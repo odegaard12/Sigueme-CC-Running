@@ -7,6 +7,7 @@ import socket
 import sys
 import threading
 import time
+import traceback
 import http.client
 import urllib.request
 import zlib
@@ -1698,12 +1699,11 @@ def arranque_por_gps(live, puntos):
     if not any(p["lat"] is not None and p.get("origen") != "app" for p in puntos):
         return live
     try:
-        zona = zona_carrera()
-        salida = datetime.fromisoformat(f"{c['fecha']}T{c['hora_salida']}").replace(tzinfo=zona)
+        salida = datetime.fromisoformat(f"{c['fecha']}T{c['hora_salida']}").replace(tzinfo=zona_carrera()).astimezone(timezone.utc)
         limite = timedelta(hours=float(c.get("limite_h") or 12))
     except (KeyError, ValueError, TypeError):
         return live
-    if not salida - timedelta(hours=1) <= datetime.now(zona) <= salida + limite:
+    if not salida - timedelta(hours=1) <= datetime.now(timezone.utc) <= salida + limite:
         return live
     print(f"[gps] llega el GPS el día de la carrera: en marcha (salida a las {c['hora_salida']})", flush=True)
     return Handler._empezar(Handler, c["hora_salida"], origen="gps")
@@ -2846,7 +2846,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         14:51, el tiempo final habría salido de cuando se cortó el directo."""
         escrita = str(data.get("hora_llegada") or "").strip()
         if escrita and self.hora_a_iso(escrita):
-            llegada, ahora = datetime.fromisoformat(self.hora_a_iso(escrita)), datetime.now(timezone.utc)
+            # en hora local: en UTC, restar un día la noche del cambio de hora movía la llegada una hora
+            llegada, ahora = datetime.fromisoformat(self.hora_a_iso(escrita)).astimezone(zona_carrera()), datetime.now(timezone.utc)
             try:      # la primera vez que fue esa hora desde la salida (escrita al día siguiente caía en el día equivocado)
                 salio = datetime.fromisoformat(actual["started_at"])
                 while llegada - timedelta(days=1) > salio:
@@ -2861,7 +2862,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             except (KeyError, TypeError, ValueError):
                 if llegada > ahora + timedelta(minutes=5):
                     llegada -= timedelta(days=1)          # escrita pasada la medianoche
-            return llegada.isoformat() if llegada <= ahora + timedelta(minutes=5) else None
+            return llegada.astimezone(timezone.utc).isoformat() if llegada <= ahora + timedelta(minutes=5) else None
         if actual.get("finished_at"):
             return actual["finished_at"]
         ultimo = actual.get("data_at")
@@ -3767,7 +3768,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self._send_json(200 if r == "ok" else (429 if r == "espera" else 400), {"ok": r == "ok", "error": msgs.get(r)})
         with datos_lock:
             if self.path.endswith("/baja"):
-                ar.baja(ROOT, av, ident, d.get("endpoint"))
+                ar.baja(ROOT, av, ident, str(d.get("endpoint") or ""))
                 return self._send_json(200, {"ok": True})
             si = ar.alta(ROOT, av, ident, d.get("sub"))
         return self._send_json(200 if si else 400, {"ok": si})
@@ -3785,6 +3786,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self._post()
         except UnicodeEncodeError:              # medio emoji suelto en un texto no se puede ni cifrar ni guardar
             self._send_json(400, {"error": "hay un carácter que no vale"})
+        except (ConnectionError, TimeoutError):
+            raise
+        except Exception:                       # un fallo nuestro: se cortaba sin contestar y el móvil decía «Sin conexión»
+            traceback.print_exc()
+            self.close_connection = True
+            self._send_json(500, {"error": "la web ha fallado: prueba otra vez"})
         finally:
             with _posts_lock:
                 _posts[ip] -= 1
@@ -4070,6 +4077,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 "finished_at": llegada,
             })
             self._send_json(200, {"ok": True, "live": current})
+            return
+
+        if accion:                              # contestaba «hecho» a una orden que no conoce
+            self._send_json(400, {"error": "la web no conoce esa orden: recarga la página"})
             return
 
         # los campos de número se fuerzan a número: si en "Avanzado" se cuela

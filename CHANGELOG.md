@@ -4,6 +4,23 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.15.0
+
+**El servidor contesta siempre**
+
+- Si algo falla por dentro, la web lo dice. Antes cortaba la conexión y el móvil enseñaba «Sin conexión», aunque la hubiera.
+- Quitar los avisos de subidas con un dato estropeado ya no corta la conexión.
+- El panel avisa si pide algo que el servidor no conoce, por ejemplo con una página antigua abierta. Antes contestaba «hecho» sin hacer nada.
+
+**La noche del cambio de hora**
+
+- Una carrera del sábado cerrada el domingo, escribiendo a mano la hora de llegada, salía con una hora de más o de menos.
+- El límite de una carrera que pasa esa noche dura lo que dice, no una hora más o menos.
+
+**El proyecto en GitHub**
+
+- La demostración se abre desde la primera pantalla del README, y la insignia enseña siempre la última versión publicada.
+
 ## v2.14.0
 
 **Carreras de más de un día**

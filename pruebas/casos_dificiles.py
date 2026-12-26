@@ -189,5 +189,24 @@ llego = hace(28).astimezone(s.zona_carrera()).strftime('%H:%M')
 h = (datetime.fromisoformat(H.hora_de_llegada(H, {'hora_llegada': llego}, s.read_live())) - salio).total_seconds() / 3600
 ok(1.9 < h < 2.1, f'y en una corta con el móvil encendido hasta el día siguiente, siguen siendo 2 h ({h:.1f} h)')
 
+# ---------------------------------------------------------------- la noche del cambio de hora (31/10/2027: a las 3 son las 2)
+class Reloj(datetime):
+    fijo = None
+    @classmethod
+    def now(cls, tz=None): return cls.fijo.astimezone(tz)
+s.datetime, de_verdad = Reloj, s.datetime
+Reloj.fijo = Reloj(2027, 10, 31, 17, 0, tzinfo=timezone.utc)
+h = (datetime.fromisoformat(H.hora_de_llegada(H, {'hora_llegada': '14:00'}, {'started_at': '2027-10-30T08:00:00+00:00', 'data_at': '2027-10-30T12:00:00+00:00'}))
+     - datetime(2027, 10, 30, 8, tzinfo=timezone.utc)).total_seconds() / 3600
+ok(h == 4, f'salida el sábado a las 10:00, cerrada el domingo del cambio de hora con llegada a las 14:00: 4 h ({h:g} h)')
+c0 = s.carrera(); carrera_v, empezar_v = s.carrera, H._empezar
+s.carrera = lambda: {**c0, 'fecha': '2027-10-30', 'hora_salida': '22:00', 'limite_h': 6}
+H._empezar = lambda *a, **k: 'en marcha'
+punto = [{'lat': 40.6, 'lon': -4.2, 'origen': 'traccar'}]
+for hora, va in ((1, True), (2, False)):      # sale a las 20:00 UTC con 6 h de límite: acaba a las 02:00 UTC
+    Reloj.fijo = Reloj(2027, 10, 31, hora, 30, tzinfo=timezone.utc)
+    ok((s.arranque_por_gps({}, punto) == 'en marcha') == va, f'y el límite de esa noche son 6 h de verdad (a las {hora}:30 UTC, {"dentro" if va else "fuera"})')
+s.datetime, s.carrera, H._empezar = de_verdad, carrera_v, empezar_v
+
 print('\n' + ('TODO BIEN' if not malos else f'FALLOS: {len(malos)}\n- ' + '\n- '.join(malos)))
 sys.exit(1 if malos else 0)
