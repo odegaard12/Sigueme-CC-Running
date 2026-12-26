@@ -18,10 +18,11 @@ def ok(x, que, mas=''):
 def averia(r):
     if MODO == 'error': r.fulfill(status=500, content_type='text/plain', body='boom')
     elif MODO == 'wifi': r.fulfill(status=200, content_type='text/html', body='<html><body>Acepta las condiciones de la wifi</body></html>')
-def espera(g, texto, s):
-    fin = time.time() + s; x = texto.lower()
-    while time.time() < fin and x not in g.inner_text('body').lower(): g.wait_for_timeout(300)
-    return x in g.inner_text('body').lower()
+def espera(g, texto, s, sin=None):      # «sin»: y que ya no lo diga (el panel enseña lo guardado mientras falla)
+    fin = time.time() + s
+    def esta(): t = g.inner_text('body').lower(); return texto.lower() in t and not (sin and sin.lower() in t)
+    while time.time() < fin and not esta(): g.wait_for_timeout(300)
+    return esta()
 with sync_playwright() as p:
     b = p.chromium.launch(); ctx = []
     for us, co in (('maximilianohermenegi', clave), ('prueba', 'clave')):
@@ -43,6 +44,6 @@ with sync_playwright() as p:
         if FOTOS: g.screenshot(path=str(FOTOS / f'f-{MODO}-{n}.png'))
     for x in ctx: x.unroute_all(behavior='ignoreErrors')
     for n, g, f, mal, bien in hojas:
-        g.bring_to_front(); ok(espera(g, bien, 34) and not espera(g, mal, 0), f'{n}: se arregla sola', g.inner_text('body')[:300])
+        g.bring_to_front(); ok(espera(g, bien, 34, mal), f'{n}: se arregla sola', g.inner_text('body')[:300])
     b.close()
 print('\n' + ('TODO BIEN' if not malos else f'FALLOS: {malos}')); sys.exit(1 if malos else 0)

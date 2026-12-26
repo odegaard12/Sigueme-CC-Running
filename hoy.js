@@ -97,7 +97,7 @@ function pintarHoy(d) {
   const tPos = Math.max(L.gps_t || 0, tIgps), haceGps = tPos ? ahora / 1000 - tPos : null;
   const sin = vivo && (haceGps === null || haceGps > 180);
   const rkm = P.ruta_km || P.distancia_km || 0;
-  const dia = P.fecha ? new Date(P.fecha + 'T12:00:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }) : '';
+  const dia = P.fecha ? new Date(P.fecha + 'T12:00:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', ...otroAno(P.fecha) }) : '';
   const cab = `<p class="eb">${esc([dia, P.hora_salida].filter(Boolean).join(' · '))}</p><h1>${esc(P.nombre || 'Sin nombre')}</h1>`;
   const red = sinRed ? `<div class="aviso" role="status" style="margin-top:12px"><b>Sin conexión</b>Te enseño lo último guardado (${hhmm(d.guardado || ahora)}). Se actualiza solo al volver la red.</div>` : '';
   const t0 = L.started_at ? Date.parse(L.started_at) : 0, seg = t0 ? ((fin ? Date.parse(L.finished_at) : ahora) - t0) / 1000 : 0;
@@ -243,7 +243,9 @@ const avisarSinGuardar = () => { const p = $('c-pie'); if (p) { p.classList.togg
 $('sec-carrera').addEventListener('input', e => { if (/^c-/.test(e.target.id) && e.target.type !== 'file') BORRADOR[e.target.id] = e.target.value; avisarSinGuardar(); });
 window.addEventListener('beforeunload', e => { if (sinGuardar()) e.preventDefault(); });
 const hm = s => { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return (h ? h + 'h ' + String(m).padStart(2, '0') : m) + 'm'; };
-const diaCorto = iso => iso ? new Date(String(iso).slice(0, 10) + 'T12:00:00').toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' }) : '';
+// el año, solo si no es este: «vie, 22 oct» podía ser el que viene
+function otroAno(iso) { return String(iso).slice(0, 4) === String(new Date().getFullYear()) ? {} : { year: 'numeric' }; }
+const diaCorto = iso => iso ? new Date(String(iso).slice(0, 10) + 'T12:00:00').toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', ...otroAno(iso) }) : '';
 async function cargarCarrera() {
   const s = $('sec-carrera');
   if (!CFG) s.innerHTML = '<p class="sub">Cargando…</p>';

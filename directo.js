@@ -157,19 +157,42 @@ function verEnMapa(cid) {
 
 const ABANICO = [[0, 0], [28, 0], [-28, 0], [0, -28], [0, 28], [28, -28], [-28, -28], [28, 28], [-28, 28]];
 const DISPERSION = { 2: [[-19, 0], [19, 0]], 3: [[-20, 9], [20, 9], [0, -18]] };
+// Fichas que se pisarían: se reparten a lo largo del camino, sin adelantarse nunca unas a otras. Separadas hacia los lados,
+// el segundo parecía ir primero. Entran los km de cada uno y salen los km donde pintarlo; con muchos juntos, más apretadas.
+function enFila(kms, hueco, total) {
+  const filas = [], ancho = c => Math.min((c.ids.length - 1) * hueco * Math.min(1, 6 / c.ids.length), total);
+  const sitia = c => { const m = c.ids.reduce((s, i) => s + kms[i], 0) / c.ids.length; c.ini = Math.max(0, Math.min(total - ancho(c), m - ancho(c) / 2)); return c; };
+  kms.map((_, i) => i).sort((a, b) => kms[a] - kms[b]).forEach(i => {
+    let c = sitia({ ids: [i] });
+    while (filas.length && filas[filas.length - 1].ini + ancho(filas[filas.length - 1]) + hueco > c.ini) c = sitia({ ids: filas.pop().ids.concat(c.ids) });
+    filas.push(c);
+  });
+  const sal = [];
+  filas.forEach(c => c.ids.forEach((i, n) => { sal[i] = c.ids.length < 2 ? kms[i] : c.ini + ancho(c) * n / (c.ids.length - 1); }));
+  return sal;
+}
 function desolapar() {
   if (!mapa || !datos) return;
-  const gs = datos.corredores.filter(g => marcas[g.cid]);
-  const pant = {}; gs.forEach(g => { pant[g.cid] = mapa.project(marcas[g.cid].getLngLat()); marcas[g.cid].setOffset([0, 0]); });
-  const hechos = new Set();
-  gs.forEach(g => {
+  const gs = datos.corredores.filter(g => marcas[g.cid]), pant = {}, sep = {};
+  gs.forEach(g => { pant[g.cid] = mapa.project(marcas[g.cid].getLngLat()); sep[g.cid] = [0, 0]; });
+  // los que van por el camino, en fila
+  const corren = gs.filter(g => marcas[g.cid]._km != null), kms = corren.map(g => marcas[g.cid]._km), total = datos.distancia_km;
+  if (corren.length > 1 && total) {
+    const k = Math.max(0.05, Math.min(total - 0.05, kms[0])), a = mapa.project(posEnKm(k - 0.05)), b = mapa.project(posEnKm(k + 0.05)), pxKm = Math.hypot(b.x - a.x, b.y - a.y) / 0.1;
+    if (pxKm > 0) enFila(kms, 28 / pxKm, total).forEach((q, i) => {
+      if (q === kms[i]) return;
+      const cid = corren[i].cid, s = mapa.project(posEnKm(q)); sep[cid] = [s.x - pant[cid].x, s.y - pant[cid].y]; pant[cid] = s;
+    });
+  }
+  // los demás (en la salida, en meta o fuera de la ruta) no tienen orden que guardar: en abanico
+  const otros = gs.filter(g => marcas[g.cid]._km == null), hechos = new Set();
+  otros.forEach(g => {
     if (hechos.has(g.cid)) return;
-    const grupo = gs.filter(h => !hechos.has(h.cid) && Math.hypot(pant[h.cid].x - pant[g.cid].x, pant[h.cid].y - pant[g.cid].y) < 34);
+    const grupo = otros.filter(h => !hechos.has(h.cid) && Math.hypot(pant[h.cid].x - pant[g.cid].x, pant[h.cid].y - pant[g.cid].y) < 34);
     grupo.forEach(h => hechos.add(h.cid));
-    if (grupo.length < 2) return;
-    const fig = DISPERSION[grupo.length] || ABANICO;
-    grupo.forEach((h, i) => marcas[h.cid].setOffset(fig[i % fig.length]));      // la lista viene ordenada: el primero, el primero del abanico
+    if (grupo.length > 1) grupo.forEach((h, i) => { const fig = DISPERSION[grupo.length] || ABANICO; sep[h.cid] = fig[i % fig.length]; });
   });
+  gs.forEach(g => marcas[g.cid].setOffset(sep[g.cid]));
 }
 // deslizar una marca hasta su sitio nuevo: entre dos datos (cada 10 s) la marca saltaba; ahora va suave
 const QUIETO = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -282,7 +305,7 @@ function arrancarMapa(d) {
   // ⚠️ 'style.load' y no 'load' ni isStyleLoaded(): esos esperan a las fotos del satélite, y con mala cobertura el mapa
   // se quedaba sin el recorrido (en una carrera terminada, para siempre: ya no se refresca)
   mapa.on('style.load', () => { estiloListo = true; ponerRuta(datos); pintarMarcas(); });
-  mapa.on('zoomend', desolapar);
+  mapa.on('zoomend', desolapar); mapa.on('rotateend', desolapar); mapa.on('pitchend', desolapar);
   // Safari: si el mapa termina de pintarse fuera de la pantalla, al bajar hasta él sale en negro (lo del 1/11)
   if ('IntersectionObserver' in window) new IntersectionObserver(es => { if (es.some(x => x.isIntersecting)) mapa.triggerRepaint(); }).observe($('mapa'));
 }
@@ -325,7 +348,8 @@ async function cargar() {
     if (r.status === 404) {
       $('linea').textContent = 'Esta carrera ya no existe.';
       const av = $('btn-avisos'); if (av) av.hidden = true;
-      $('estado').hidden = $('tarjeta-corr').hidden = $('sec-clas').hidden = $('compartir').hidden = $('mapa').hidden = $('sec-unirse').hidden = true;
+      $('estado').hidden = $('tarjeta-corr').hidden = $('sec-clas').hidden = $('compartir').hidden = $('mapa').hidden = $('sec-unirse').hidden = $('sec-movil').hidden = $('sec-aviso').hidden = true;
+      $('no-existe').hidden = false; const gpx = $('gpx-pie'); if (gpx) gpx.hidden = true;
       turno = setTimeout(cargar, 60000); return;
     }
     if (!r.ok) throw new Error('HTTP ' + r.status);          // un corte de un momento del servidor: se reintenta
@@ -442,7 +466,7 @@ fetch('/api/invitado/yo', { credentials: 'same-origin' }).then(r => r.ok ? r.jso
 })();
 
 // el GPX de la ruta, para llevarla al reloj
-{ const pie = document.querySelector('.pie small'); if (pie) { const g = document.createElement('a'); g.href = '/d/' + ID + '/ruta.gpx'; g.setAttribute('download', ''); g.textContent = 'Bajar el GPX de la ruta'; pie.append(' · ', g); } }   // abajo: a quien sigue no le hace falta arriba
+{ const pie = document.querySelector('.pie small'); if (pie) { const g = document.createElement('a'), s = document.createElement('span'); s.id = 'gpx-pie'; g.href = '/d/' + ID + '/ruta.gpx'; g.setAttribute('download', ''); g.textContent = 'Bajar el GPX de la ruta'; s.append(' · ', g); pie.append(s); } }   // abajo: a quien sigue no le hace falta arriba
 
 $('compartir').addEventListener('click', async () => {
   window.compartirEnlace(document.title, location.origin + '/d/' + ID, $('compartir'));

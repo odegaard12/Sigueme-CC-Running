@@ -49,16 +49,29 @@ pide('/api/live', {'action': 'empezar', 'hora_salida': h}, gal)
 
 if __name__ == '__main__':
     malos = 0
-    def mira(g, u, nombre):
+    def mira(g, u, nombre, pulsa=None):
         global malos
         fallos.clear(); g.goto('about:blank'); g.goto(U + u, wait_until='domcontentloaded', timeout=30000); g.wait_for_timeout(1800)
+        if pulsa: g.click(pulsa); g.wait_for_timeout(700)
         m = g.evaluate(MIDE) + [f'error de la página: {x}' for x in fallos if 'webgl' not in x.lower()]; malos += len(m)
         print('MAL' if m else 'OK ', nombre, *('\n     ' + x for x in m), flush=True)
+        if nombre == 'mis-rutas': x = 'mis rutas' in g.inner_text('h1:visible').lower(); malos += not x; print('OK ' if x else 'MAL', 'abre Mis rutas')
+        if nombre == 'panel-carrera': otro = (ahora + timedelta(days=300)).year; x = otro == ahora.year or str(otro) in g.inner_text('body'); malos += not x; print('OK ' if x else 'MAL', 'una carrera de otro año lleva el año')
         if nombre == 'directo':
             t = g.inner_text('body'); x = 'aún no ha llegado ninguna señal' in t and 'Antes de salir' not in t; malos += not x; print('OK ' if x else 'MAL', 'pasada la hora y sin señal, lo dice')
         if nombre == 'varios':
             dia = 'dom lun mar mié jue vie sáb'.split()[int((ahora + timedelta(days=1)).strftime('%w'))]
             x = f'({dia})' in g.inner_text('body'); malos += not x; print('OK ' if x else 'MAL', 'si llega mañana, lo dice')
+            # fichas que se pisan en el mapa: en fila por el camino y en su orden (juntas, dos grupos que chocan, en la salida, en la meta, 30 a la vez y sueltas)
+            casos = [[3.29, 3.09, 2.9, 2.64, 2.4], [5, 4.9, 3.6, 3.5], [0, 0.01, 0.02], [20, 19.99], [10 + i / 100 for i in range(30)], [2, 9]]
+            r = g.evaluate('c => c.map(k => enFila(k, 1, 20))', casos); x = r[5] == [2, 9]
+            for k, q in zip(casos, r):
+                f = [b for _, b in sorted(zip(k, q))]; x = x and f[0] >= 0 and f[-1] <= 20 and all(b - a >= (0.99 if len(k) < 7 else 0.19) for a, b in zip(f, f[1:]))
+            malos += not x; print('OK ' if x else 'MAL', 'las fichas juntas en el mapa guardan el orden de la carrera', '' if x else r)
+            g.route('**/api/directo?*', lambda q: q.fulfill(status=404, body='{}')); g.evaluate('cargar()'); g.wait_for_selector('#no-existe', timeout=8000)
+            t = g.inner_text('body').lower(); x = 'ya no existe' in t and 'ver las carreras' in t and 'gpx' not in t and 'sale en el mapa' not in t; malos += not x
+            print('OK ' if x else 'MAL', 'carrera borrada: lo dice y da salida'); g.unroute('**/api/directo?*')
+            if FOTOS: g.screenshot(path=str(FOTOS / f'z{ANCHO}-borrada.png'))
         if FOTOS: g.screenshot(path=str(FOTOS / f'z{ANCHO}-{nombre}.png'), full_page=u.split('#')[0] not in ('/',))
     fallos = []
     with sync_playwright() as p:
@@ -70,7 +83,7 @@ if __name__ == '__main__':
             g.goto(U + '/mis-rutas.html', wait_until='domcontentloaded'); g.fill('#usuario', usuario); g.fill('#codigo', codigo); g.press('#codigo', 'Enter')
         g = nueva()
         for u, n in (('/inicio', 'portada'), ('/', 'directo'), ('/carreras/', 'carreras'), ('/rutas', 'rutas'), (f'/r/{ids[1]}', 'ruta'), (f"/d/{c['id']}", 'varios'), (f"/d/{c2['id']}#unirse={c2['invitacion']}", 'invitacion')): mira(g, u, n)
-        g = nueva(); entrar(g, 'maximilianohermenegi', clave); g.wait_for_selector('.dir-item'); mira(g, '/mis-rutas.html', 'mis-carreras'); mira(g, '/mis-rutas.html#rutas', 'mis-rutas')
+        g = nueva(); entrar(g, 'maximilianohermenegi', clave); g.wait_for_selector('.dir-item'); mira(g, '/mis-rutas.html', 'mis-carreras'); mira(g, '/mis-rutas.html', 'mis-rutas', '#pest-panel [data-p=rutas]')
         g = nueva(); entrar(g, 'prueba', 'clave'); g.wait_for_url('**/hoy.html*')
         for s in ('hoy', 'carrera', 'rutas', 'cuenta'): mira(g, f'/hoy.html#{s}', f'panel-{s}')
         b.close()

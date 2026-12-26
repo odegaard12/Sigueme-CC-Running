@@ -4,6 +4,15 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.16.0
+
+**El directo se entiende mejor**
+
+- Cuando varios corredores van juntos en el mapa, sus fichas guardan el orden de la carrera. Antes el segundo podía parecer el primero.
+- Si una carrera se ha borrado, la página lo dice y lleva a las demás. Antes seguía ofreciendo bajar el GPX.
+- Las carreras de otro año llevan el año en la fecha.
+- En móviles muy estrechos, un avituallamiento con el nombre muy largo ya no ensancha la página.
+
 ## v2.15.0
 
 **El servidor contesta siempre**

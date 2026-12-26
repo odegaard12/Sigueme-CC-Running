@@ -40,7 +40,7 @@ const kmMinimosMeta = () => CARRERA.km_minimos_meta || 0.8 * (totalRouteKm || 10
 function diaCarrera() {
   if (!CARRERA.fecha) return '';
   const d = new Date(CARRERA.fecha + 'T12:00:00');
-  return isNaN(d) ? '' : d.toLocaleDateString('es-ES', { weekday: 'long', day: '2-digit', month: '2-digit' }).replace(',', '');
+  return isNaN(d) ? '' : d.toLocaleDateString('es-ES', { weekday: 'long', day: '2-digit', month: '2-digit', ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) }).replace(',', '');
 }
 function pintarCarrera() {
   const c = CARRERA, corredor = c.corredor || {};

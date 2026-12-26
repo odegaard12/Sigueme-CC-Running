@@ -152,6 +152,7 @@ a { color: inherit; }
 .lista-avit-cd, .pasos { list-style: none; margin: 0; padding: 4px 16px; background: var(--sup); border-radius: var(--r2); }
 .lista-avit-cd li, .pasos li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--linea); }
 .lista-avit-cd li:first-child, .pasos li:first-child { border-top: 0; }
+.lista-avit-cd li > span:first-child, .pasos li > span:first-child { min-width: 0; overflow-wrap: anywhere; } .lista-avit-cd li > span:last-child { flex: none; }
 .lista-avit-cd small, .pasos small { color: var(--suave); font-size: 0.8rem; }
 .lista-avit-cd .hecho { color: var(--acento); font-weight: 700; }
 .resultado h3 { display: none; }
