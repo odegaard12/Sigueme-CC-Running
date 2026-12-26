@@ -23,7 +23,7 @@ if (EMBEBIDO) {
 
 function ver(vista) {
   const yaEstaba = !$('vista-' + vista).hidden;
-  for (const v of ['login', 'lista', 'ruta']) $('vista-' + v).hidden = v !== vista;
+  for (const v of ['espera', 'login', 'lista', 'ruta']) $('vista-' + v).hidden = v !== vista;
   if (vista === 'login') { const g = $('btn-guia'); if (g) g.hidden = true; }
   if (!yaEstaba) window.scrollTo(0, 0);      // al guardar no se salta arriba: el «Guardado» quedaba fuera de la vista
 }
@@ -33,8 +33,7 @@ async function api(ruta, opciones = {}) {
   let res;
   try { res = await fetch(base + ruta, Object.assign({ credentials: 'same-origin', signal: AbortSignal.timeout ? AbortSignal.timeout(60000) : undefined }, opciones)); }
   catch (e) { throw new Error('Sin conexión. Prueba otra vez.'); }
-  let datos = null;
-  try { datos = await res.json(); } catch (e) { /* GPX u otra cosa */ }
+  const datos = await window.leer(res);
   if (res.status === 403 && ruta !== '/login') { if (!$('vista-ruta').hidden) aMedias = sucio ? acceso.usuario : ''; ver('login'); aviso('msg-login', 'La sesión ha caducado: entra otra vez.', 'err'); throw new Error('sesion'); }
   if (!res.ok) throw Object.assign(new Error((datos && datos.error) || 'No se pudo completar. Prueba otra vez.'), { dosPasos: !!(datos && datos.dos_pasos) });
   return datos;
@@ -133,7 +132,7 @@ async function cargarDirectos(abierta) {
     const item = el('div', 'dir-item');
     if (c.id === abierta) item.append(el('p', 'listo-cab', '✓ Tu carrera está lista'));
     const fin = c.estado === 'terminada';          // ya pasó: sin invitar, ni configurar el móvil, ni retirarse
-    item.append(el('b', '', c.nombre), el('span', 'sub', (fin ? 'Terminada · ' : c.estado === 'en_directo' ? 'En directo ahora · ' : '') + fecha(c.fecha) + ' · salida ' + c.hora_salida + ' · ' + c.corredores.join(', ')));
+    item.append(el('b', '', c.nombre), el('span', 'sub', (fin ? 'Terminada · ' : c.estado === 'en_directo' ? 'En directo ahora · ' : '') + fecha(c.fecha) + ' · salida ' + c.hora_salida + ' · ' + window.nombres(c.corredores)));
     const ver = el('a', 'btn', fin ? 'Ver la carrera' : 'Ver el directo'); ver.href = '/d/' + c.id;
     let conectado = true;                          // el botón grande es lo que toca: conectar el móvil o, ya conectado, ver el directo
     if (c.ident && !fin && !c.retirado && window.lineaMovil) {
@@ -254,7 +253,7 @@ async function cargarAbiertas() {
   let nombreGuardado = ''; try { nombreGuardado = localStorage.getItem('nombre_carrera') || ''; } catch (e) { /* da igual */ }
   for (const c of d.abiertas) {
     const item = el('div', 'dir-item');
-    item.append(el('b', '', c.nombre), el('span', 'sub', fecha(c.fecha) + ' · salida ' + c.hora_salida + (c.corredores.length ? ' · ' + c.corredores.join(', ') : '')));
+    item.append(el('b', '', c.nombre), el('span', 'sub', fecha(c.fecha) + ' · salida ' + c.hora_salida + (c.corredores.length ? ' · ' + window.nombres(c.corredores) : '')));
     const nom = el('input'); nom.type = 'text'; nom.maxLength = 30; nom.placeholder = 'Tu nombre en el mapa'; nom.value = nombreGuardado; nom.setAttribute('aria-label', 'Tu nombre en el mapa');
     const ap = el('button', 'btn principal', 'Apuntarme'); ap.type = 'button';
     const msg = el('div', 'msg');
@@ -431,9 +430,20 @@ $('borrar').addEventListener('click', async () => {
 
 // si ya hay sesión (cookie), se entra directo
 const entrarAviso = () => { ver('login'); if (new URLSearchParams(location.search).get('volver') !== null) aviso('msg-login', 'Entra con tu usuario y tu clave para abrir tu panel.', 'ok'); };
-// (mientras se pregunta no se enseña nada: antes asomaba «Entrar» a quien ya estaba dentro; si tarda, sale igual)
-const esperaYo = setTimeout(entrarAviso, 4000);
-api('/yo').then(d => { clearTimeout(esperaYo); return d.sesion ? lista() : entrarAviso(); }).catch(e => { clearTimeout(esperaYo); entrarAviso(); if (e.message !== 'sesion') aviso('msg-login', e.message, 'err'); });
+// Si no se sabe si hay sesión (sin red, servidor caído) se dice y se reintenta: pedía usuario y código a quien ya estaba dentro
+let otraVez = 0;
+function arrancar() {
+  clearTimeout(otraVez); $('espera-boton').hidden = true; $('espera-txt').textContent = 'Cargando tus carreras…';
+  const lento = setTimeout(() => ver('espera'), 1500);
+  return api('/yo', AbortSignal.timeout ? { signal: AbortSignal.timeout(15000) } : {}).then(d => d.sesion ? lista() : entrarAviso()).catch(e => {
+    if (e.message === 'sesion') return;
+    ver('espera'); $('espera-txt').textContent = 'No se han podido cargar tus carreras. Se vuelve a intentar solo.'; $('espera-boton').hidden = false;
+    otraVez = setTimeout(arrancar, 15000);
+  }).finally(() => clearTimeout(lento));
+}
+$('espera-boton').addEventListener('click', arrancar);
+addEventListener('online', () => { if (!$('vista-espera').hidden) arrancar(); });
+arrancar();
 
 // (el enlace de arriba a la derecha —«Entrar», el nombre o «Mi panel»— lo pone marca-usuario.js, igual que en el resto de la web)
 

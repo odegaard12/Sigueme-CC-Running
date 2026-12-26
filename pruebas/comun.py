@@ -47,3 +47,24 @@ def puerto_libre():
     p = s.getsockname()[1]
     s.close()
     return p
+
+
+# lo que se sale de la pantalla o de su hueco (contra screen.width: innerWidth crece con lo que se sale)
+MIDE = r"""() => { const W = screen.width, m = new Set();
+  const nombre = e => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '.' + String(e.className).split(' ')[0]) + ' «' + (e.innerText || '').slice(0, 26).replace(/\s+/g, ' ') + '»';
+  const fuera = 'svg,canvas,.maplibregl-map,.leaflet-container,[hidden],.tira';
+  for (const e of document.querySelectorAll('body *')) {
+    const r = e.getBoundingClientRect(), c = getComputedStyle(e);
+    if (!r.width || !r.height || c.visibility === 'hidden' || c.opacity === '0' || e.closest(fuera)) continue;
+    let rueda = false; for (let p = e; p && p !== document.body; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowX)) rueda = true;
+    if (rueda) continue;
+    if (r.right > W + 1 || r.left < -1) m.add('se sale ' + nombre(e) + ' hasta ' + Math.round(r.right));
+    if (c.display === 'inline') continue;
+    for (const t of e.childNodes) {
+      if (t.nodeType !== 3 || !t.data.trim()) continue;
+      const g = document.createRange(); g.selectNodeContents(t); const q = g.getBoundingClientRect();
+      if (q.right > r.right + 2 && c.textOverflow !== 'ellipsis') m.add('texto fuera de su hueco ' + nombre(e));
+    }
+    for (const s of e.children) if (getComputedStyle(s).display === 'inline' && s.innerText && s.getBoundingClientRect().right > r.right + 2 && c.textOverflow !== 'ellipsis') m.add('texto fuera de su hueco ' + nombre(s));
+  }
+  return [...m].slice(0, 8); }"""

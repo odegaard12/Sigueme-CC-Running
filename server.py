@@ -2227,7 +2227,7 @@ class _Servidor(http.server.ThreadingHTTPServer):
                     pass
 
 
-ESTILOS_WEB = '<link rel="stylesheet" href="/cartel.css?v=45"><link rel="stylesheet" href="/menu.css?v=4">'
+ESTILOS_WEB = '<link rel="stylesheet" href="/cartel.css?v=46"><link rel="stylesheet" href="/menu.css?v=4">'
 
 
 def cabecera_web(actual=""):
@@ -2259,7 +2259,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                   f'<div class="bajo"><p>{texto} <small>(error {code})</small></p></div></div>'
                   '<main><section class="oscuro"><div class="hero-botones" style="margin-top:18px"><a class="boton-hero" href="/inicio">Ir al inicio</a>'
                   '<a class="boton-hero claro" href="/carreras/">Ver las carreras</a></div></section></main>'
-                  '<script src="/marca-usuario.js?v=19" defer></script></body></html>').encode()
+                  '<script src="/marca-usuario.js?v=20" defer></script></body></html>').encode()
         self.send_response(code, titulo)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(cuerpo)))
@@ -2689,7 +2689,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 f'<div class="bajo"><p>{bajo}</p></div></div>'
                 f'<main>{en_marcha}<section class="oscuro" aria-label="Todas las carreras">'
                 f'{"".join(filas) or "<p class=vacio>Todavía no hay carreras archivadas.</p>"}</section></main>'
-                f'<footer class="pie"></footer><script src="/marca-usuario.js?v=19" defer></script></body></html>').encode("utf-8")
+                f'<footer class="pie"></footer><script src="/marca-usuario.js?v=20" defer></script></body></html>').encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(html)))

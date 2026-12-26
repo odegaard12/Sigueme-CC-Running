@@ -126,9 +126,10 @@ function pintar(r) {
   $('como').hidden = false;
 }
 
-fetch('/api/ruta-publica?id=' + encodeURIComponent(id)).then(r => { if (!r.ok && r.status !== 404) throw new Error('HTTP ' + r.status); return r.ok ? r.json() : null; }).then(r => {
+const cargarRuta = () => fetch('/api/ruta-publica?id=' + encodeURIComponent(id), { signal: AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined }).then(r => { if (!r.ok && r.status !== 404) throw new Error('HTTP ' + r.status); return r.ok ? r.json() : null; }).then(r => {
   if (!r) { $('titulo').textContent = 'Ruta no disponible'; $('error').hidden = false; return; }
-  pintar(r);
-}).finally(() => document.querySelectorAll('.esperando').forEach(e => e.classList.remove('esperando'))).catch(() => { addEventListener('online', () => location.reload(), { once: true }); $('titulo').textContent = 'Sin conexión'; $('error').querySelector('.vacio').textContent = 'No se ha podido cargar la ruta. Prueba otra vez cuando tengas red.'; $('error').hidden = false; });
+  $('error').hidden = true; pintar(r);
+}).finally(() => document.querySelectorAll('.esperando').forEach(e => e.classList.remove('esperando'))).catch(() => { setTimeout(cargarRuta, 15000); $('titulo').textContent = 'Sin conexión'; $('error').querySelector('.vacio').textContent = 'No se ha podido cargar la ruta. Se vuelve a intentar solo.'; $('error').hidden = false; });
+cargarRuta();
 
 // (el enlace de acceso de la cabecera lo pone marca-usuario.js)

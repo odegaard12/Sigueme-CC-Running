@@ -30,7 +30,7 @@ async function api(cuerpo) {
   const r = await fetch('/api/live', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo),
     signal: AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined }).catch(() => { throw new Error('Sin conexión. Prueba otra vez.'); });
   if (r.status === 403) { fuera(); location.replace('/mis-rutas.html?volver=hoy'); throw new Error('Tu sesión ha caducado'); }
-  const d = await r.json().catch(() => ({}));
+  const d = await window.leer(r);
   if (!r.ok) throw new Error(d.error || 'No se pudo. Prueba otra vez.');
   return d;
 }
@@ -112,7 +112,7 @@ function pintarHoy(d) {
     ch = sin ? chip('Sin señal', 'mal') : '';
     // el ritmo y la llegada, hasta su última posición (como en la web pública): contando hasta ahora, sin señal se iban retrasando solos
     const segPos = tPos ? Math.min(seg, tPos - t0 / 1000) : seg;
-    const eta = kmHecho >= 1 && rkm > kmHecho && segPos > 0 ? hhmm(Math.max(ahora, t0 + segPos / kmHecho * rkm * 1000)) : '—';
+    const eta = kmHecho >= 1 && rkm > kmHecho && segPos > 0 ? window.horaPrevista(Math.max(ahora, t0 + segPos / kmHecho * rkm * 1000), ahora) : '—';
     h = cab + red + `<div class="cifras"><div><small>Kilómetros</small><b>${km(kmHecho)} <small>${rkm ? 'de ' + km(rkm) : ''}</small></b></div><div><small>${seg < 0 ? 'Sale a las' : 'Tiempo'}</small><b>${seg < 0 ? hhmm(t0) : hms(seg)}</b></div><div><small>Ritmo</small><b>${P.bici ? (segPos > 0 && kmHecho >= 0.3 ? km(kmHecho / segPos * 3600) : '—') + ' <small>km/h' : ritmo(segPos, kmHecho) + ' <small>/km'}</small></b></div><div><small>Llegada prevista</small><b>${eta}</b></div></div>
       <div class="dos">${mapa(L, sin)}<div>` +
       (sin ? `<div class="aviso"><b>Sin señal ${haceGps === null ? 'todavía' : 'desde hace ' + hace(haceGps)}</b>${soloIgps ? 'iGPSPORT no manda nada nuevo' + (L.igpsport_aviso ? ' (' + esc(String(L.igpsport_aviso).replace(/^\d+: /, '')) + ')' : '') + '. Mira que la ruta esté empezada y su app abierta, con cobertura.' : 'El móvil guarda los puntos y los manda solo al volver la red.'}</div>`
@@ -274,7 +274,7 @@ function pintarListaCarreras() {
   const term = ARCH.concat(dirFin.map(d => ({ ...d, dir: true }))).sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
   $('sec-carrera').innerHTML = `<div class="tit"><h1>Mis carreras</h1><button class="btn p" type="button" id="c-nueva">+ Nueva carrera</button></div>
     <div class="caja"><h2>Próximas</h2>${prox.length ? prox.join('') : '<p class="sub">Ninguna. Para una nueva: abre una ruta en «Mis rutas» y ponle día y hora.</p>'}</div>
-    <div class="caja"><h2>Terminadas</h2>${term.length ? term.map(a => `<div class="fila"><span class="km">${a.tiempo_s ? hm(a.tiempo_s) : ''}</span><div><b>${esc(a.nombre || a.slug)}</b><br><small>${esc([diaCorto(a.fecha), a.distancia_km ? km(a.distancia_km) + ' km' : '', a.dir ? a.corredores.join(', ') : ''].filter(Boolean).join(' · '))}</small>${a.dir ? deMia(a, false) : ''}</div><a class="btn t" href="${a.dir ? '/d/' + encodeURIComponent(a.id) : '/' + encodeURIComponent(a.slug) + '/'}">Ver</a></div>`).join('') : '<p class="sub">Ninguna todavía.</p>'}</div>`;
+    <div class="caja"><h2>Terminadas</h2>${term.length ? term.map(a => `<div class="fila"><span class="km">${a.tiempo_s ? hm(a.tiempo_s) : ''}</span><div><b>${esc(a.nombre || a.slug)}</b><br><small>${esc([diaCorto(a.fecha), a.distancia_km ? km(a.distancia_km) + ' km' : '', a.dir ? window.nombres(a.corredores) : ''].filter(Boolean).join(' · '))}</small>${a.dir ? deMia(a, false) : ''}</div><a class="btn t" href="${a.dir ? '/d/' + encodeURIComponent(a.id) : '/' + encodeURIComponent(a.slug) + '/'}">Ver</a></div>`).join('') : '<p class="sub">Ninguna todavía.</p>'}</div>`;
   $('sec-carrera').querySelectorAll('[data-invitar]').forEach(b => { b.onclick = () => { const d = DIRS.find(x => x.id === b.dataset.invitar); window.compartirEnlace(d.nombre + ' · apúntate', location.origin + '/d/' + d.id + '#unirse=' + d.invitacion, b, 'Invitación copiada'); }; });
   // cambiar el día o la hora: los enlaces mandados y los apuntados siguen valiendo
   $('sec-carrera').querySelectorAll('[data-mover]').forEach(b => { b.onclick = () => {
@@ -285,7 +285,7 @@ function pintarListaCarreras() {
     g.onclick = () => ocupado(g, async () => {
       const r = await fetch('/api/invitado/directo', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accion: 'mover', id: d.id, fecha: dia.value, hora: hora.value }) });
       if (r.status === 403) { fuera(); location.replace('/mis-rutas.html?volver=hoy'); return; }
-      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'No se pudo cambiar. Prueba otra vez.');
+      if (!r.ok) throw new Error((await window.leer(r)).error || 'No se pudo cambiar. Prueba otra vez.');
       toast('Cambiada. Los enlaces que mandaste siguen valiendo.'); await cargarCarrera();
     });
   }; });
@@ -373,7 +373,7 @@ function pintarCarrera() {
 async function subir(url, tipo, cuerpo) {
   const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': tipo }, body: cuerpo }).catch(() => { throw new Error('Sin conexión. Prueba otra vez.'); });
   if (r.status === 403) { fuera(); location.replace('/mis-rutas.html?volver=hoy'); throw new Error('Tu sesión ha caducado'); }
-  const d = await r.json().catch(() => ({}));
+  const d = await window.leer(r);
   if (!r.ok) throw new Error(d.error || 'No se pudo subir');
   return d;
 }

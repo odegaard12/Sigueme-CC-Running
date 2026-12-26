@@ -660,7 +660,7 @@ precargado('carrera.json', () => jsonConReintento('carrera.json'))
 
 // la ruta y el perfil son imprescindibles: si fallan (404/5xx, sin red) se reintentan solos, cada vez más espaciados
 function jsonConReintento(url, intento = 0) {
-  return fetch(url).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+  return fetchConTiempo(url, 30000).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
     .catch(() => new Promise(ok => setTimeout(ok, Math.min(30000, 2000 * 2 ** intento))).then(() => jsonConReintento(url, intento + 1)));
 }
 
@@ -1105,7 +1105,7 @@ function previsiones(km, datoIso) {
   if (!(v > 0.5 && v < 80)) return null;
   const est = Math.min(totalRouteKm, km + v * Math.max(0, ahoraServidor() - t) / 3600000);
   // nunca una hora ya pasada: sin cobertura cerca del final marcaba «Meta ~11:21» a las 11:30
-  const hora = k => fmtTime(new Date(Math.max(ahoraServidor(), t + (k - km) / v * 3600000)).toISOString());
+  const hora = k => window.horaPrevista(Math.max(ahoraServidor(), t + (k - km) / v * 3600000), ahoraServidor(), CARRERA.zona_horaria || undefined);
   const prox = aidStations.find(a => a.km > est + 0.1 && a.km < totalRouteKm - 0.2);
   return { est, prox, horaProx: prox && hora(prox.km), horaMeta: hora(totalRouteKm), hora };
 }
@@ -1605,6 +1605,8 @@ function pollLive() {
       enMeta = esMeta(data, doneKm);
       sinLlegada = !enMeta && yaSalio && !!data.started_at && data.en_marcha === false;
       haArrancado = enMeta || yaArrancado(data, doneKm);
+      // pasada la hora y sin un solo dato: seguía diciendo «Antes de salir · Sale a las 9:30» toda la mañana
+      const mudo = !haArrancado && !!lastStartedAt && !data.data_at && data.lat == null && ahoraServidor() - new Date(lastStartedAt) > 300000;
 
       // qué se enseña en cada momento: antes de salir, nada; en meta,
       // desaparece lo instantáneo (velocidad ahora, pulso, pendiente) y se
@@ -1689,6 +1691,9 @@ function pollLive() {
         } else if (!haArrancado && !lastStartedAt && CARRERA.fecha && CARRERA.fecha < new Date().toLocaleDateString('sv-SE', { timeZone: CARRERA.zona_horaria })) {
           ponerTexto('estado-carrera', 'Esta carrera fue el ' + CARRERA.fecha.split('-').reverse().join('/') + ' y no tiene seguimiento guardado');
           estado.classList.add('previo');
+        } else if (mudo) {
+          ponerTexto('estado-carrera', 'Salida a las ' + hora + ' · aún no ha llegado ninguna señal de su móvil');
+          estado.classList.add('previo');
         } else if (!haArrancado) {
           ponerTexto('estado-carrera', 'Sale a las ' + hora + (diaCarrera() ? ' · ' + diaCarrera() : '') + ' · esta página se actualiza sola');
           estado.classList.add('previo');
@@ -1717,6 +1722,7 @@ function pollLive() {
           const hoy = new Date().toLocaleDateString('sv-SE', { timeZone: CARRERA.zona_horaria });
           pildora(CARRERA.fecha && CARRERA.fecha >= hoy ? 'Antes de salir' : '', 'previo');
         }
+        else if (mudo) pildora('Sin señal', 'sin');
         else if (!haArrancado) pildora(data.lat != null ? 'En la salida' : 'Antes de salir', 'previo');
         else if (hueco > 240000) pildora('Sin cobertura', 'sin');
         else { pildora('En directo', 'vivo'); autoSeguirDirecto(); }

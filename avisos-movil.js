@@ -65,7 +65,7 @@ window.avisosMovil = function (cont, ident) {
     pb.disabled = true;
     try {
       const r = await post('/api/push/mio/prueba', { ident });
-      const d = await r.json().catch(() => ({}));
+      const d = await window.leer(r);
       dec(r.ok ? 'Enviado: debe llegarte ahora al iPhone. Mira si también suena en la pulsera; si no, en la app de la pulsera (Mi Fitness, Zepp, Huawei Health…) deja pasar las notificaciones de «Sígueme CC» y vuelve a probar.'
         : (d.error ? 'No se pudo: ' + d.error + '.' : 'No se pudo enviar el aviso de prueba.'));
     } catch (e) { dec('No se pudo enviar el aviso de prueba. Comprueba la conexión.'); }

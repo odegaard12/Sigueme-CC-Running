@@ -81,7 +81,7 @@ async function json(url) { try { const r = await Promise.race([fetch(url), new P
   } else if (enVivoDir) {                       // una carrera con varios corredores, ahora mismo: lo primero
     heroDir = enVivoDir;
     estado = sinSalir(enVivoDir) ? 'A punto de salir' : 'En directo'; nombre = enVivoDir.nombre;
-    partes = [enVivoDir.corredores.map(x => x.nombre).filter(Boolean).slice(0, 4).join(', ')];
+    partes = [enVivoDir.corredores.map(x => x.nombre).filter(Boolean)].map(window.nombres);
     cifras = [[enVivoDir.distancia_km ? km(enVivoDir.distancia_km) : '', 'KM'], [String(enVivoDir.corredores.length), enVivoDir.corredores.length === 1 ? 'CORREDOR' : 'CORREDORES']];
     puntos = enVivoDir.traza; texto = 'Ver en directo ▶'; href = '/d/' + enVivoDir.id;
     pill.classList.add('vivo');
@@ -175,7 +175,7 @@ async function json(url) { try { const r = await Promise.race([fetch(url), new P
     if (tit) tit.textContent = copia ? 'Carreras' : vivas === dirs.length ? 'En directo ahora' : vivas ? 'En directo y próximas' : dirs.length === 1 ? 'Próxima carrera' : 'Próximas carreras';
     dirs.slice(0, 6).forEach((c, i) => {
       const mejor = c.corredores.filter(x => x.tiempo_s).sort((a, b) => a.tiempo_s - b.tiempo_s)[0];
-      const f = fila('/d/' + c.id, c.nombre, [copia || c.estado === 'en_directo' ? '' : ESTADO[c.estado], fecha(c.fecha) + ' · ' + c.hora_salida, c.corredores.map(x => x.nombre + (x.tiempo_s ? ' ' + tiempo(x.tiempo_s) : '')).filter(Boolean).join(', ')].filter(Boolean).join(' · '),
+      const f = fila('/d/' + c.id, c.nombre, [copia || c.estado === 'en_directo' ? '' : ESTADO[c.estado], fecha(c.fecha) + ' · ' + c.hora_salida, window.nombres(c.corredores.map(x => x.nombre + (x.tiempo_s ? ' ' + tiempo(x.tiempo_s) : '')).filter(Boolean))].filter(Boolean).join(' · '),
         c.traza, [c.distancia_km ? km(c.distancia_km) : '–', 'KM'], mejor ? [tiempo(mejor.tiempo_s), 'MEJOR'] : [String(c.corredores.length), c.corredores.length === 1 ? 'CORREDOR' : 'CORREDORES'], i);
       if (c.estado === 'en_directo' && !copia) {           // la misma pastilla «● En directo» que en la página de la carrera
         const pl = document.createElement('span'); pl.className = 'pill-hero vivo'; pl.textContent = sinSalir(c) ? 'A punto de salir' : 'En directo';

@@ -47,7 +47,7 @@ function prevista(g) {
   const t = hastaUltimo(g);
   if (acabada() || g.situacion !== 'corriendo' || !(g.km >= 1) || !(t > 0) || !(datos && datos.distancia_km > g.km)) return '';
   const eta = (g.salida || ahora() / 1000 - g.tiempo_s) + t / g.km * datos.distancia_km;
-  return 'llega hacia las ' + hora(Math.max(ahora(), eta * 1000));      // nunca una hora ya pasada (sin señal cerca del final)
+  return 'llega hacia las ' + window.horaPrevista(Math.max(ahora(), eta * 1000), ahora());      // nunca una hora ya pasada (sin señal cerca del final)
 }
 function ritmo(g) { const t = g.situacion === 'en_meta' ? g.tiempo_s : hastaUltimo(g); if (!(t > 0 && g.km >= 0.3)) return ''; const sp = Math.round(t / g.km); return Math.floor(sp / 60) + ':' + String(sp % 60).padStart(2, '0') + '\u00a0min/km'; }
 // un color por corredor (por orden de apuntarse), para distinguirlos en el mapa, en la tira y en la lista; el trazado es lima
@@ -61,7 +61,7 @@ function distanciaAlPrimero(g, d, pu) {
   const dif = (l.situacion === 'en_meta' ? d.distancia_km : l.km) - g.km;
   return dif >= 0.1 ? 'a\u00a0' + km(dif) + '\u00a0km del primero' : 'junto al primero';
 }
-function iniciales(n) { return n.split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0]).join('').toUpperCase() || '·'; }
+function iniciales(n) { return n.split(/\s+/).filter(Boolean).slice(0, 2).map(x => [...x][0]).join('').toUpperCase() || '·'; }
 
 function pintar(d) {
   datos = d;
@@ -362,7 +362,7 @@ function enseñarMovil(ident) {
     $('retirarme').disabled = true;
     try {
       const r = await fetch(retirado ? '/api/invitado/volver' : '/api/invitado/retirarme', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ident }) });
-      const d = await r.json().catch(() => ({}));
+      const d = await window.leer(r);
       if (!r.ok) throw new Error(d.error || 'No se pudo. Prueba otra vez.');
       retirado = puedoVolver = !retirado;
       pintaRet();
@@ -376,7 +376,7 @@ function enseñarMovil(ident) {
     $('borrarme').disabled = true;
     try {
       const r = await fetch('/api/invitado/borrarme', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ident }) });
-      if (!r.ok) throw new Error('No se pudo. Prueba otra vez.');
+      await window.leer(r); if (!r.ok) throw new Error('No se pudo. Prueba otra vez.');
       borrado = true; olvidar(); $('movil').textContent = $('foto-mia').textContent = ''; $('retirarme').hidden = $('borrarme').hidden = true;
       $('r-msg').textContent = 'Tus datos de esta carrera se han borrado.'; cargar();
     } catch (e) { $('r-msg').textContent = falloDe(e); }
@@ -470,7 +470,7 @@ function alta() {
     try {
       const r = await fetch('/api/invitado/unirse', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: ID, token, nombre }) });
-      const d = await r.json().catch(() => ({}));
+      const d = await window.leer(r);
       if (!r.ok) throw new Error(d.error || 'No se pudo apuntar. Prueba otra vez.');
       // las dos marcas a la vez: si la segunda dependía de otra petición y fallaba, en la siguiente visita se perdía su identificador
       try { localStorage.setItem(clave, d.ident); localStorage.setItem(clave + '.anonimo', '1'); } catch (e) { /* sin almacenamiento: se enseña igual */ }

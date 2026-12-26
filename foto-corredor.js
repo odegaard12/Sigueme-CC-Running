@@ -15,7 +15,7 @@ window.fotoCorredor = function (cont, ident, alCambiar) {
     try {
       const r = await fetch('/api/invitado/foto', { method: 'POST', credentials: 'same-origin',
         headers: Object.assign({ 'X-Ident': ident, 'Content-Type': 'image/png' }, quitando ? { 'X-Quitar': '1' } : {}), body: cuerpo });
-      const d = await r.json().catch(() => ({}));
+      const d = await window.leer(r);
       if (!r.ok) throw new Error(d.error || 'No se pudo guardar la foto.');
       di(quitando ? 'Foto quitada.' : 'Foto guardada: ya sale en la carrera.');
       quitar.hidden = quitando;

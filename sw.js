@@ -85,7 +85,7 @@ async function datos(r, u) {
   } catch (err) { red.catch(() => {}); return g; }
 }
 
-// ficheros con versión (app.js?v=114), la librería del mapa, las fuentes y las imágenes: de la caché y se renuevan detrás
+// ficheros con versión (app.js?v=115), la librería del mapa, las fuentes y las imágenes: de la caché y se renuevan detrás
 async function viejoYNuevo(r) {
   const c = await caches.open(DATOS), g = await c.match(r);
   const red = fetch(r).then(async resp => {

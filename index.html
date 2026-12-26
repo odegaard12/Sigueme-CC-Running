@@ -22,11 +22,13 @@
   // Va antes de las hojas de estilo: detrás, el navegador no lo ejecuta
   // hasta que llegan (medido: 300 ms de espera).
   window.__datos = {};
+  // con tope: si el servidor no contesta, sin él la página se quedaba callada para siempre (el directo espera a saber si hay resultado)
+  var tope = function (ms) { return window.AbortSignal && AbortSignal.timeout ? { signal: AbortSignal.timeout(ms) } : {}; };
   ['carrera.json', 'route.geojson', 'elevation.json', 'aid_stations.json', 'resultado.json'].forEach(function (u) {
-    window.__datos[u] = fetch(u + '?_=' + Date.now()).then(function (r) { return r.ok ? r.json() : null; })
+    window.__datos[u] = fetch(u + '?_=' + Date.now(), tope(u === 'resultado.json' ? 10000 : 30000)).then(function (r) { return r.ok ? r.json() : null; })
       .catch(function () { return null; });
   });
-  window.__datos['live.json'] = fetch('live.json?_=' + Math.floor(Date.now() / 3000)).catch(function () { return null; });
+  window.__datos['live.json'] = fetch('live.json?_=' + Math.floor(Date.now() / 3000), tope(10000)).catch(function () { return null; });
 </script>
 <script>
   // la librería del mapa, aparte y sin bloquear; con los avisos puestos ANTES de
@@ -194,7 +196,7 @@
 
 
 
-<script src="/marca-usuario.js?v=19" defer></script>
-<script src="app.js?v=114"></script>
+<script src="/marca-usuario.js?v=20"></script>
+<script src="app.js?v=115"></script>
 </body>
 </html>

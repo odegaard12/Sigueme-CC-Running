@@ -13,11 +13,15 @@ window.limpiarCuenta = function () {
     localStorage.removeItem('nombre_carrera'); localStorage.removeItem('hoy.ultimo');
   } catch (e) { /* sin almacenamiento */ }
 };
+// Leer lo que contesta la web. Si no es nuestro (la página de entrada de una wifi, un aviso del túnel) es un fallo: se daba por
+// bueno y decía «Guardado» sin haber guardado nada
+window.leer = r => r.json().catch(() => { if (r.ok) throw new Error('No se pudo: la web no contesta bien. Prueba otra vez.'); return {}; });
 // La cookie solo la puede quitar el servidor: sin red no se finge que se ha salido (en un móvil prestado, el siguiente entraba)
 window.cerrarSesion = async function (url) {
   let r = null;
   try { r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); } catch (e) { /* sin red */ }
   if (!r || (!r.ok && r.status !== 403)) throw new Error('Sin conexión: la sesión sigue abierta. Prueba otra vez con red.');
+  if (r.ok) await window.leer(r);
   window.limpiarCuenta();
 };
 // Compartir: el menú del móvil; si no hay, se copia; y si tampoco se puede, se enseña para copiarlo a mano
@@ -29,6 +33,13 @@ window.compartirEnlace = async function (titulo, url, b, hecho) {
     const antes = b.dataset.antes || b.textContent; b.dataset.antes = antes;      // con dos toques seguidos se quedaba en «Enlace copiado»
     b.textContent = hecho || 'Enlace copiado'; setTimeout(() => { b.textContent = antes; delete b.dataset.antes; }, 2500);
   } catch (e) { prompt('Copia este enlace:', url); }
+};
+// Los nombres de una carrera de varios: con treinta apuntados era un muro de texto
+window.nombres = l => l.length > 5 ? l.slice(0, 4).join(', ') + ' y ' + (l.length - 4) + ' más' : l.join(', ');
+// Hora a la que se espera a alguien; si es otro día lo dice: en un ultra, «13:59» parecía dentro de un rato y era mañana
+window.horaPrevista = (t, ahora, zona = 'Europe/Madrid') => {
+  const con = (ms, o) => new Date(ms).toLocaleString('es-ES', { ...o, timeZone: zona }), dia = { year: 'numeric', month: 'numeric', day: 'numeric' };
+  return con(t, { hour: '2-digit', minute: '2-digit' }) + (con(t, dia) === con(ahora, dia) ? '' : ' (' + con(t, { weekday: 'short' }).replace('.', '') + ')');
 };
 // ¿Este navegador sigue pudiendo recibir avisos? (se quita el permiso en los ajustes y el botón seguía diciendo «activados»)
 window.avisosVivos = async function () {

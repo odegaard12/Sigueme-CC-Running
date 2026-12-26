@@ -137,6 +137,7 @@ a.fila:hover, a.fila:focus-visible { background: var(--sup2); }
 .tira .av img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .tira .cara.sel .av { box-shadow: 0 0 0 3px var(--acento); }
 .tira .cara b { max-width: 86px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .85rem; }
+.tira:not(.solo) .cara { max-width: 124px; }      /* un aviso largo («sin señal…») estiraba a uno y echaba a los demás de la pantalla */
 .tira .cara small { color: var(--suave); font-size: .78rem; }
 .tira .cara.retirado { opacity: .5; }
 .corredor-dir.con-foto { background-size: cover; background-position: center; color: transparent; }
@@ -293,9 +294,9 @@ details.como p { max-width: 64ch; }
 .tarjeta-corr { margin: 14px 0 0; padding: 0 var(--m); }
 .tarjeta-corr h2 { margin: 0 0 8px; font: 400 1.3rem/1 var(--display); text-transform: uppercase; }
 .tarjeta-corr .tira { max-width: none; margin: 0; padding: 14px 16px; background: var(--sup); border-radius: var(--r2); }
-.tira.solo .cara { display: grid; grid-template-columns: auto 1fr; column-gap: 16px; align-items: center; text-align: left; }
+.tira.solo .cara { display: grid; grid-template-columns: auto minmax(0, 1fr); min-width: 0; column-gap: 16px; align-items: center; text-align: left; }
 .tira.solo .cara .av { grid-row: 1 / 3; }
-.tira.solo .cara b { max-width: none; font-size: 1.2rem; white-space: normal; }
+.tira.solo .cara { flex: 1; } .tira.solo .cara b { max-width: none; font-size: 1.2rem; white-space: normal; overflow-wrap: anywhere; }
 .tira.solo .cara small { font-size: .95rem; }
 
 /* ordenador: el título de la carrera a la izquierda y, a su altura y a la derecha, la ficha de corredor(es) */

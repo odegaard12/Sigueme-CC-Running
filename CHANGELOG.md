@@ -4,6 +4,27 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.13.0
+
+**Carreras con mucha gente**
+
+- La portada y «Mis carreras» enseñan cuatro nombres y «y 26 más». Con treinta apuntados era un muro de texto.
+- Un aviso largo («sin señal desde…») ya no echa de la pantalla a los demás corredores.
+- Un nombre que empieza por un emoji sale bien en el mapa. Salía un símbolo roto.
+- Un nombre muy largo ya no se corta en la ficha del corredor ni ensancha el panel.
+
+**El directo dice lo que pasa**
+
+- Pasada la hora de salida y sin ninguna señal del móvil, la página dice «Sin señal». Seguía en «Antes de salir» toda la mañana.
+- Si la llegada prevista es otro día, lo dice: «13:59 (sáb)». En una carrera larga parecía que llegaba en un rato.
+
+**Cuando la web falla a medias**
+
+- «Mis carreras» ya no pide usuario y código a quien tenía la sesión abierta: dice que no ha podido cargar y lo vuelve a intentar.
+- Si llega una respuesta que no es de la web, el panel lo dice. Antes la daba por buena, como si hubiera guardado.
+- Si el servidor se queda callado, el directo avisa a los 10 segundos. Antes no decía nada.
+- Las páginas de rutas se recargan solas cuando vuelve el servidor. Antes solo lo hacían si el móvil perdía la red.
+
 ## v2.12.0
 
 **En el móvil**

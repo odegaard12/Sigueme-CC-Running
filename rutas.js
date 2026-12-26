@@ -69,8 +69,10 @@ async function json(url) { try { const r = await Promise.race([fetch(url), new P
   $('sin-rutas').hidden = rs.length > 0;
   if (rutas === null) {
     $('sin-rutas').hidden = false;
-    $('sin-rutas').textContent = 'No se han podido cargar las rutas. Se vuelve a intentar al volver la red.';
+    $('sin-rutas').textContent = 'No se han podido cargar las rutas. Se vuelve a intentar solo.';
     addEventListener('online', () => location.reload(), { once: true });
+    // si lo que falló fue el servidor, el móvil nunca perdió la red y «online» no salta
+    setInterval(() => { if (!document.hidden) json('/api/rutas-publicas').then(d => { if (d) location.reload(); }); }, 20000);
   }
   document.querySelectorAll('.esperando').forEach(e => e.classList.remove('esperando'));
 })();
