@@ -280,6 +280,7 @@ details.como p { max-width: 64ch; }
 .pie-priv { color: inherit; display: inline-flex; align-items: center; min-height: 44px; }
 .pie { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 24px; padding: 32px var(--m) calc(32px + env(safe-area-inset-bottom));
   color: var(--suave); font-size: 0.85rem; }
+.pie small { font-size: .82rem; }
 .pie span { color: var(--texto); font-weight: 700; }
 
 /* ---------- movimiento ---------- */

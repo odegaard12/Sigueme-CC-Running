@@ -730,6 +730,11 @@ def salida_oficial():
         return None
 
 
+def sigue_su_dia(oficial):
+    """De 6 h antes de la salida hasta 20 h después o lo que dure su límite: a las 22 h de un ultra seguía siendo la misma carrera."""
+    return oficial is not None and timedelta(hours=-6) <= datetime.now(timezone.utc) - oficial < timedelta(hours=max(20.0, float(carrera().get("limite_h") or 0)))
+
+
 def corriendo_ahora(live):
     """¿Está corriendo de verdad? Con la salida ya dada (el GPS la pone en marcha hasta 1 h antes, con la hora oficial), sin
     meta y dentro del límite: una carrera que se quedó sin cerrar no puede anunciarse «en directo» para siempre."""
@@ -2227,7 +2232,7 @@ class _Servidor(http.server.ThreadingHTTPServer):
                     pass
 
 
-ESTILOS_WEB = '<link rel="stylesheet" href="/cartel.css?v=46"><link rel="stylesheet" href="/menu.css?v=4">'
+ESTILOS_WEB = '<link rel="stylesheet" href="/cartel.css?v=47"><link rel="stylesheet" href="/menu.css?v=4">'
 
 
 def cabecera_web(actual=""):
@@ -2829,8 +2834,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         """El instante de salida a esa hora. Cerca de la medianoche manda el día de la carrera: EMPEZAR a las 23:45 para salir a las
         00:00 es del día siguiente, y pegar el enlace a las 00:30 de una que salió a las 22:00, del anterior."""
         inicio, oficial = Handler.hora_a_iso(hora) if hora else None, salida_oficial()
-        if inicio and oficial and hora == carrera().get("hora_salida") \
-                and timedelta(hours=-6) <= datetime.now(timezone.utc) - oficial < timedelta(hours=20):
+        if inicio and oficial and hora == carrera().get("hora_salida") and sigue_su_dia(oficial):
             return oficial.astimezone(timezone.utc).isoformat()
         return inicio
 
@@ -2848,6 +2852,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 while llegada - timedelta(days=1) > salio:
                     llegada -= timedelta(days=1)
                 if llegada <= salio:
+                    llegada += timedelta(days=1)
+                # en una de más de un día esa hora pasa dos veces o más: la más cercana a su última señal (30 h salían como 6)
+                pista = datetime.fromisoformat(actual.get("finished_at") or actual.get("data_at") or llegada.isoformat())
+                tope = min(ahora + timedelta(minutes=5), salio + timedelta(hours=float(carrera().get("limite_h") or 12)))
+                while llegada + timedelta(days=1) <= tope and abs(llegada + timedelta(days=1) - pista) < abs(llegada - pista):
                     llegada += timedelta(days=1)
             except (KeyError, TypeError, ValueError):
                 if llegada > ahora + timedelta(minutes=5):
@@ -3637,13 +3646,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             empezada = datetime.fromisoformat(live["started_at"]) if live.get("started_at") else None
         except ValueError:
             empezada = None
-        reciente = empezada is not None and datetime.now(timezone.utc) - empezada < timedelta(hours=20)
+        reciente = empezada is not None and (corriendo_ahora(live) or datetime.now(timezone.utc) - empezada < timedelta(hours=20))
         if reciente and not live.get("finished_at"):
             return "ya_estaba", "La carrera ya estaba en marcha en la web"
         if reciente:
             return "terminada", "La carrera de hoy ya está terminada en la web"
         oficial = salida_oficial()
-        cerca = oficial is not None and timedelta(hours=-6) <= datetime.now(timezone.utc) - oficial < timedelta(hours=20)
+        cerca = sigue_su_dia(oficial)
         if c.get("fecha") and c["fecha"] != hoy and not cerca:
             return "otro_dia", f"La carrera es el {c['fecha']}: hoy es solo una prueba (la web no cambia)"
         desde = None

@@ -33,7 +33,7 @@ function guardado() { try { return localStorage.getItem(clave); } catch (e) { re
 function alerta(g) {
   if (acabada() || (g.situacion !== 'corriendo' && g.situacion !== 'en_la_salida')) return '';
   const a = [];
-  if (!deCopia && g.visto && ahora() / 1000 - g.visto > 180) a.push('sin señal desde las ' + hora(g.visto * 1000));
+  if (!deCopia && g.visto && ahora() / 1000 - g.visto > 180) a.push('sin señal desde las ' + window.horaPrevista(g.visto * 1000, ahora()));
   if (g.lejos) a.push('lejos del recorrido: su sitio no se enseña');
   if (g.bateria != null && g.bateria < 20) a.push('batería baja (' + g.bateria + '\u00a0%)');
   return a.join(' · ');

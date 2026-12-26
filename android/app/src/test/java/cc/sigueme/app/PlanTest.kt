@@ -90,6 +90,9 @@ class PlanTest {
         assertEquals(false, p.yaPaso(diez + 12 * 3600_000L))          // el mismo día, corriendo
         assertEquals(true, p.yaPaso(diez + 2 * 86400_000L))           // dos días después: ese plan ya no vale
         assertEquals(false, Plan("""{"ruta": []}""").yaPaso(diez))    // sin fecha no se sabe
+        val u = Plan("""{"carrera": {"fecha": "2027-05-16", "hora_salida": "10:00", "limite_h": 40, "zona_horaria": "Europe/Madrid"}, "ruta": []}""")
+        assertEquals(false, u.yaPaso(diez + 30 * 3600_000L))          // un ultra de 40 h, a las 30: sigue corriendo
+        assertEquals(true, u.yaPaso(diez + 41 * 3600_000L))
     }
 
     @Test fun formatoParaLaPulsera() {

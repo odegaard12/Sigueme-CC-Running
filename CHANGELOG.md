@@ -4,6 +4,19 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.14.0
+
+**Carreras de más de un día**
+
+- La hora de llegada escrita a mano cuenta el día que toca. En una de 30 horas podía salir un tiempo de 6.
+- Si el móvil se apaga y vuelves a pulsar EMPEZAR pasadas 20 horas, la carrera sigue siendo la misma. Antes decía que era una prueba.
+- La app de Android ya no trata como «pasada» una carrera de más de 24 horas que sigue en marcha.
+- «Sin señal desde las 13:26» dice también el día si fue ayer.
+
+**Más fácil de leer y de usar con lector de pantalla**
+
+- La letra del pie de página es algo más grande y el botón de la ficha del corredor tiene nombre.
+
 ## v2.13.0
 
 **Carreras con mucha gente**

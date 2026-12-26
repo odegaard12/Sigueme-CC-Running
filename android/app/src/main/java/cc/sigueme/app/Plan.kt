@@ -66,7 +66,10 @@ class Plan(json: String) {
     fun antesDeSalir(ahora: Long): Boolean = salida != null && ahora < salida && salida - ahora < 12 * 3600_000L
 
     /** ¿Es el plan de una carrera de otro día, ya corrida? La app decía «Ya puedes salir» con la del mes pasado. */
-    fun yaPaso(ahora: Long): Boolean = salida != null && ahora > salida + 24 * 3600_000L
+    fun yaPaso(ahora: Long): Boolean = salida != null && ahora > salida + dura
+
+    /** Un día, o lo que dure el límite: a las 25 h de un ultra decía que esa carrera ya había pasado. */
+    private val dura: Long get() = (maxOf(24.0, limiteH) * 3600_000L).toLong()
 
     /** Cuándo se para solo aunque no se llegue a meta (retirada, se olvidó pulsar PARAR): el límite de la carrera y 2 h más,
      *  desde la salida oficial o desde EMPEZAR, lo que sea más tarde. Es cuando la web deja también de contar. */
@@ -112,7 +115,7 @@ class Plan(json: String) {
      *  Otro día (una prueba, empezando en cualquier punto) cuenta desde que se pulsó EMPEZAR y, tras varias lecturas
      *  sin encajar, sin tope. */
     fun kmPosible(ultimo: Double, ahora: Long, kmT: Long, empezarT: Long, sinEncajar: Int): Double {
-        val hoy = salida != null && ahora - salida in 0..24 * 3600_000L
+        val hoy = salida != null && ahora - salida in 0..dura
         if (!hoy && sinEncajar >= 6) return Double.MAX_VALUE
         val desde = maxOf(kmT, if (hoy) salida!! else empezarT)
         return ultimo + 0.35 + 60.0 * maxOf(0L, ahora - desde) / 3600_000.0

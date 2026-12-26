@@ -768,7 +768,7 @@ def cerrar_llegadas(raiz, ahora=None):
     ahora = ahora or time.time()
     for id_ in _ids(raiz):
         r = resumen(raiz, id_)
-        c = carrera(raiz, id_) if r and 0 <= ahora - r["salida_ts"] <= 80 * 3600 else None
+        c = carrera(raiz, id_) if r and 0 <= ahora - r["salida_ts"] <= 202 * 3600 else None
         if not c or not 0 <= ahora - salida(c).timestamp() <= ((c.get("limite_h") or 6) + 2) * 3600:
             continue
         for co in c["corredores"]:

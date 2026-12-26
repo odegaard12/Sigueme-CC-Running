@@ -174,5 +174,20 @@ ok(abs(ana(c, time.time() + 3000)['tiempo_s'] - ana(c)['tiempo_s']) < 2, 'el tie
 dm.volver(str(W), id_)
 ok(dm.publico(str(W), c['id'])['estado'] == 'en_directo' and ana(c)['situacion'] == 'corriendo', 'y al volver sigue en directo')
 
+# ---------------------------------------------------------------- más de un día: la misma hora pasa dos veces
+H = s.Handler; hace = lambda h: datetime.now(timezone.utc) - timedelta(hours=h)
+t0 = principal(circulo(20), 34 * 60, limite_h=40); salio = datetime.fromtimestamp(t0, timezone.utc)
+s.write_live({'started_at': salio.isoformat(), 'data_at': hace(4).isoformat()})
+llego = hace(4).astimezone(s.zona_carrera()).strftime('%H:%M')
+h = (datetime.fromisoformat(H.hora_de_llegada(H, {'hora_llegada': llego}, s.read_live())) - salio).total_seconds() / 3600
+ok(29.9 < h < 30.1, f'llegada escrita a mano en una de 30 h: 30 h, no 6 ({h:.1f} h)')
+ok(H._empezar_desde_app(H)[0] == 'ya_estaba', 'EMPEZAR otra vez a las 34 h (se apagó el móvil): la carrera ya estaba en marcha')
+ok(H._salida_iso(s.carrera()['hora_salida']) == salio.isoformat(), 'y su salida no se va al día siguiente')
+t0 = principal(circulo(20), 30 * 60); salio = datetime.fromtimestamp(t0, timezone.utc)
+s.write_live({'started_at': salio.isoformat(), 'data_at': hace(1).isoformat()})      # móvil encendido hasta el día siguiente
+llego = hace(28).astimezone(s.zona_carrera()).strftime('%H:%M')
+h = (datetime.fromisoformat(H.hora_de_llegada(H, {'hora_llegada': llego}, s.read_live())) - salio).total_seconds() / 3600
+ok(1.9 < h < 2.1, f'y en una corta con el móvil encendido hasta el día siguiente, siguen siendo 2 h ({h:.1f} h)')
+
 print('\n' + ('TODO BIEN' if not malos else f'FALLOS: {len(malos)}\n- ' + '\n- '.join(malos)))
 sys.exit(1 if malos else 0)
