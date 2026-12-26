@@ -121,6 +121,50 @@ window.marcaUsuario();
   else window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); poner('Ponla en tu móvil para seguir la carrera con un toque.', () => { e.prompt(); cerrar(); }); });
 })();
 
+// El recorrido dibujado mientras llega el mapa, en el mismo sitio y con el mismo trazo que tendrá en él (Mercator, norte arriba):
+// el satélite aparece debajo y la línea no se mueve. «coords» en [lon, lat]; arriba y abajo, lo que tapan los botones y el perfil.
+window.croquisMapa = function (caja, coords, o) {
+  o = Object.assign({ margen: 40, arriba: 0, abajo: 0 }, o);
+  const mer = la => Math.log(Math.tan(Math.PI / 4 + la * Math.PI / 360)) * 180 / Math.PI, xs = coords.map(p => p[0]), ys = coords.map(p => mer(p[1]));
+  const x0 = Math.min(...xs), y1 = Math.max(...ys), W = Math.max(...xs) - x0 || 1e-6, H = y1 - Math.min(...ys) || 1e-6;
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('class', 'croquis'); svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML = '<path class="borde"/><path pathLength="1"/>'; caja.prepend(svg);
+  let w = 0, h = 0, k = 1;
+  const c = { svg, punto: p => [w / 2 + (p[0] - x0 - W / 2) * k, (o.arriba + h - o.abajo) / 2 + (y1 - mer(p[1]) - H / 2) * k], alCambiar: null };
+  const dibuja = () => {
+    w = caja.clientWidth; h = caja.clientHeight; if (!w || !h) return;
+    k = Math.max(1e-6, Math.min((w - 2 * o.margen) / W, (h - o.arriba - o.abajo - 2 * o.margen) / H));
+    const d = 'M' + coords.map(p => c.punto(p).map(v => v.toFixed(1))).join('L'); svg.querySelectorAll('path').forEach(p => p.setAttribute('d', d));
+    if (c.alCambiar) c.alCambiar();
+  };
+  dibuja(); if (window.ResizeObserver) new ResizeObserver(dibuja).observe(caja);
+  return c;
+};
+// lo mismo, como tapa de un mapa: se va al tener las fotos (o a los 8 s, o en cuanto lo mueven). Sin mapa, se queda de plano fijo.
+window.tapaMapa = function (cont, coords) {
+  const el = document.createElement('div'); el.className = 'tapa-mapa'; cont.prepend(el); window.croquisMapa(el, coords);
+  const txt = document.createElement('span'); txt.textContent = 'Cargando el mapa…'; el.append(txt);
+  const fuera = () => { el.classList.add('fuera'); setTimeout(() => el.remove(), 700); };
+  return {
+    mapa(m) { m.once('idle', fuera); m.once('zoomstart', fuera); m.once('dragstart', fuera); setTimeout(fuera, 8000);
+      m.on('load', () => { const t = setInterval(() => { if (!el.isConnected || m.areTilesLoaded()) { clearInterval(t); fuera(); } }, 250); }); },
+    sinMapa() { txt.textContent = 'Sin mapa: solo el recorrido'; el.classList.add('quieta'); }
+  };
+};
+
+// el relieve sube o baja poco a poco, a la vez que se inclina la cámara (de golpe, el mapa pegaba un salto). «vale» a false lo corta.
+window.moverRelieve = function (m, fuente, de, a, ms, fin, vale) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) ms = 0;
+  const t0 = performance.now(), pon = v => m.setTerrain(v ? { source: fuente, exaggeration: v } : null);
+  const paso = ahora => {
+    if (vale && !vale()) return;
+    const t = ms ? Math.max(0, Math.min(1, (ahora - t0) / ms)) : 1;
+    pon(t < 1 ? Math.max(.01, de + (a - de) * (1 - Math.pow(1 - t, 3))) : a);
+    if (t < 1) requestAnimationFrame(paso); else if (fin) fin();
+  };
+  if (ms) { pon(Math.max(.01, de)); requestAnimationFrame(paso); } else paso(t0);
+};
+
 // «Privacidad» en el pie de todas las páginas (menos dentro del panel)
 (function () {
   if (window.parent !== window || location.pathname === '/privacidad' || location.pathname === '/hoy.html') return;

@@ -59,12 +59,13 @@ function dibujarPerfil(r) {
   const t = svgEl('text', { x: W - R, y: H - 10, 'text-anchor': 'end' }); t.textContent = km(total) + ' km'; svg.append(t);
 }
 
+let mapa = null;
 function dibujarMapa(r) {
-  const cont = $('mapa');
+  const cont = $('mapa'), tapa = window.tapaMapa(cont, r.coords);
   const arrancarMapa = () => {
-    if (!window.maplibregl) { cont.hidden = true; return; }
+    if (!window.maplibregl) { tapa.sinMapa(); return; }
     const acum = acumulados(r.coords, r.distancia_km);
-    const map = new maplibregl.Map({
+    const map = mapa = new maplibregl.Map({
       container: cont, interactive: true, attributionControl: { compact: true }, cooperativeGestures: true,
       locale: { 'CooperativeGesturesHandler.WindowsHelpText': 'Usa Ctrl + rueda para hacer zoom', 'CooperativeGesturesHandler.MacHelpText': 'Usa ⌘ + rueda para hacer zoom',
         'CooperativeGesturesHandler.MobileHelpText': 'Mueve el mapa con dos dedos', 'NavigationControl.ZoomIn': 'Acercar', 'NavigationControl.ZoomOut': 'Alejar', 'Map.Title': 'Mapa' },
@@ -73,6 +74,7 @@ function dibujarMapa(r) {
         layers: [{ id: 'sat', type: 'raster', source: 'sat' }] },
       bounds: [[r.bbox[0], r.bbox[1]], [r.bbox[2], r.bbox[3]]], fitBoundsOptions: { padding: 40 }
     });
+    tapa.mapa(map);
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
     map.on('style.load', () => {      // ('load' espera a las fotos del mapa: con mala cobertura la ruta no salía)
       map.addSource('ruta', { type: 'geojson', data: { type: 'Feature', geometry: { type: 'LineString', coordinates: r.coords } } });
@@ -96,9 +98,9 @@ function dibujarMapa(r) {
       despejar(); map.on('zoomend', despejar);
     });
   };
-  const arrancar = () => { try { arrancarMapa(); } catch (e) { cont.hidden = true; } };
+  const arrancar = () => { try { arrancarMapa(); } catch (e) { tapa.sinMapa(); } };
   if (window.maplibregl) { arrancar(); return; }
-  const s = document.createElement('script'); s.src = '/lib/maplibre-gl-4.7.1.js'; s.async = true; s.onload = arrancar; s.onerror = () => { cont.hidden = true; };
+  const s = document.createElement('script'); s.src = '/lib/maplibre-gl-4.7.1.js'; s.async = true; s.onload = arrancar; s.onerror = () => tapa.sinMapa();
   document.head.append(s);
 }
 

@@ -28,8 +28,8 @@ import android.view.Window
 import android.view.animation.DecelerateInterpolator
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import org.json.JSONObject
@@ -37,14 +37,12 @@ import java.io.File
 import java.util.Locale
 import kotlin.concurrent.thread
 
-/** Una sola pantalla, sin librerías: arriba, el SIGUIENTE PASO (la app te lleva de la
- *  mano hasta «Todo listo»); debajo, el estado de la carrera, el botón de empezar/parar
- *  y las comprobaciones. Los mensajes llevan el mismo diseño que la pantalla. */
+/** Sin librerías. Arriba, el recorrido; debajo, el SIGUIENTE PASO (la app te lleva de la mano hasta «Todo listo») o, en
+ *  marcha, el km y lo que viene. El botón de empezar o parar está siempre abajo, encima del menú. Los mensajes llevan el mismo diseño que la pantalla. */
 class MainActivity : Activity() {
     // los colores de la web
     private val fondoC = Color.rgb(12, 15, 14)
     private val tarjetaC = Color.rgb(21, 27, 23)
-    private val bordeC = Color.rgb(38, 48, 44)
     private val textoC = Color.rgb(244, 247, 230)
     private val apagadoC = Color.rgb(181, 192, 106)
     private val verdeC = Color.rgb(217, 242, 74)
@@ -56,6 +54,9 @@ class MainActivity : Activity() {
     private val campoC = Color.rgb(17, 22, 20)
     private val anton: Typeface by lazy { try { Typeface.createFromAsset(assets, "fonts/Anton-Regular.ttf") } catch (e: Exception) { Typeface.DEFAULT_BOLD } }
 
+    /** Una línea de datos: qué es, encima; el texto a la izquierda y la cifra a la derecha. */
+    private class Dato(val vista: View, val texto: TextView, val cifra: TextView)
+    private class Pestana(val vista: View, val icono: ImageView, val texto: TextView)
     private class Boton(val texto: String, val accion: () -> Unit)
     private class Paso(val ok: Boolean, val fila: String, val titulo: String, val texto: String, val boton: String, val accion: () -> Unit)
 
@@ -106,15 +107,17 @@ class MainActivity : Activity() {
     private lateinit var guiaTexto: TextView
     private lateinit var guiaBoton: TextView
     private lateinit var guiaOtro: TextView
+    private lateinit var estadoTxt: TextView
+    private lateinit var recorrido: RecorridoView
     private lateinit var estadoCard: View
+    private lateinit var abajo: View
+    private lateinit var siguienteFila: Dato
+    private lateinit var ultimoFila: Dato
     private lateinit var secundarios: View
     private lateinit var comprobaciones: View
     private lateinit var ayuda: View
-    private lateinit var pastilla: TextView
     private lateinit var kmTxt: TextView
     private lateinit var deTxt: TextView
-    private lateinit var barra: ProgressBar
-    private lateinit var avisoTxt: TextView
     private lateinit var redTxt: TextView
     private lateinit var botonGrande: TextView
     private lateinit var lista: LinearLayout
@@ -122,8 +125,9 @@ class MainActivity : Activity() {
     private var dialogoAbierto: Dialog? = null
     private lateinit var vistaCarrera: ScrollView
     private lateinit var pantallaRutas: RutasPantalla
-    private lateinit var tabRutas: TextView
-    private lateinit var tabCarrera: TextView
+    private lateinit var tabRutas: Pestana
+    private lateinit var tabCarrera: Pestana
+    private var conBoton = false
     private var ultimoIntentoPlan = 0L
 
     private fun Int.px() = (this * resources.displayMetrics.density).toInt()
@@ -132,71 +136,60 @@ class MainActivity : Activity() {
         super.onCreate(b)
         Seguimiento.canales(this)
         window.statusBarColor = fondoC
-        window.navigationBarColor = fondoC
-        val caja = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(20.px(), 12.px(), 20.px(), 32.px()) }
+        window.navigationBarColor = tarjetaC
+        val caja = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(20.px(), 20.px(), 20.px(), 24.px()) }
 
-        // cabecera
-        val cab = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = fondo(verdeC, 6); setPadding(16.px(), 6.px(), 16.px(), 10.px()) }
-        cab.addView(texto(38f, fondoC).apply { text = "SÍGUEME CC"; typeface = anton; includeFontPadding = false; setPadding(0, 4.px(), 0, 4.px()) })
-        carreraTxt = texto(15f, fondoC).apply { typeface = Typeface.DEFAULT_BOLD }
-        cab.addView(carreraTxt)
+        // de quién es la pantalla: la carrera y, a la derecha, cuándo sale o cómo va el envío
+        caja.clipToPadding = false                      // el recorrido llega a los bordes
+        val cab = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        carreraTxt = texto(17f, textoC).apply { typeface = Typeface.DEFAULT_BOLD }
+        estadoTxt = texto(14f, apagadoC).apply { gravity = Gravity.END; setPadding(12.px(), 0, 0, 0) }
+        cab.addView(carreraTxt, LinearLayout.LayoutParams(0, -2, 1f)); cab.addView(estadoTxt)
         caja.addView(cab)
 
+        recorrido = RecorridoView(this).apply { contentDescription = "Dibujo del recorrido" }
+        caja.addView(recorrido, LinearLayout.LayoutParams(-1, 250.px()).apply { leftMargin = -20.px(); rightMargin = -20.px(); topMargin = 4.px() })
+
         // el siguiente paso: la app te lleva de la mano
-        guiaCard = tarjeta().apply { background = fondo(guiaC, 18) }
+        guiaCard = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         guiaPaso = texto(14f, verdeC).apply { typeface = Typeface.DEFAULT_BOLD }
-        guiaTitulo = texto(26f, textoC).apply { typeface = anton; isAllCaps = true; setPadding(0, 4.px(), 0, 6.px()) }
+        guiaTitulo = texto(34f, textoC).apply { typeface = anton; includeFontPadding = false; setPadding(0, 6.px(), 0, 8.px()) }
         guiaTexto = texto(16f, Color.rgb(205, 212, 207)).apply { setLineSpacing(0f, 1.15f) }
         guiaBoton = boton("", true, 56) {}
         guiaCard.addView(guiaPaso); guiaCard.addView(guiaTitulo); guiaCard.addView(guiaTexto)
         guiaCard.addView(guiaBoton, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 16.px() })
         guiaOtro = texto(16f, verdeC).apply { typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; minimumHeight = 48.px(); pulsable(this) }
         guiaCard.addView(guiaOtro, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 6.px() })
-        caja.addView(guiaCard)
+        caja.addView(guiaCard, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 8.px() })
 
-        // tarjeta de estado
-        val estado = tarjeta()
+        // en marcha: el km, lo que viene y el último aviso
+        val estado = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         estadoCard = estado
-        pastilla = TextView(this).apply {
-            textSize = 14f; typeface = Typeface.DEFAULT_BOLD
-            setPadding(10.px(), 4.px(), 10.px(), 4.px())
-        }
-        estado.addView(pastilla, LinearLayout.LayoutParams(-2, -2))
-        kmTxt = texto(68f, textoC).apply { typeface = anton; letterSpacing = 0f; includeFontPadding = false; setPadding(0, 6.px(), 0, 2.px()) }
-        estado.addView(kmTxt)
-        deTxt = texto(14f, apagadoC)
-        estado.addView(deTxt)
-        barra = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            max = 1000
-            progressTintList = ColorStateList.valueOf(verdeC)
-            progressBackgroundTintList = ColorStateList.valueOf(bordeC)
-        }
-        estado.addView(barra, LinearLayout.LayoutParams(-1, 10.px()).apply { topMargin = 12.px(); bottomMargin = 12.px() })
-        avisoTxt = texto(16f, textoC)
-        estado.addView(avisoTxt)
-        redTxt = texto(17f, textoC).apply { setPadding(14.px(), 12.px(), 14.px(), 12.px()); setTypeface(null, android.graphics.Typeface.BOLD) }
-        estado.addView(redTxt, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 10.px() })
+        val kms = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        kmTxt = texto(84f, textoC).apply { typeface = anton; includeFontPadding = false }
+        deTxt = texto(17f, apagadoC).apply { setPadding(12.px(), 0, 0, 0) }
+        kms.addView(kmTxt); kms.addView(deTxt, LinearLayout.LayoutParams(0, -2, 1f))
+        estado.addView(kms)
+        siguienteFila = filaDato("Siguiente"); ultimoFila = filaDato("Último aviso")
+        estado.addView(siguienteFila.vista); estado.addView(ultimoFila.vista)
         caja.addView(estado)
 
-        // botón grande
-        botonGrande = boton("", false, 64) { carrera() }
-        botonGrande.textSize = 25f
-        caja.addView(botonGrande, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 14.px() })
+        // si la web no recibe la posición, se ve bien; si todo va, una línea y ya
+        redTxt = texto(16f, textoC).apply { setTypeface(null, Typeface.BOLD) }
+        caja.addView(redTxt, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 10.px() })
 
-        // acciones secundarias
-        val fila = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        fila.addView(boton("Probar aviso", false, 52) { probarAviso() }, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = 6.px() })
-        fila.addView(boton("Actualizar plan", false, 52) { bajarPlan() }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = 6.px() })
-        caja.addView(fila, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 12.px() })
-        secundarios = fila
-
-        // todas las comprobaciones
-        val prep = tarjeta()
-        prep.addView(texto(26f, textoC).apply { text = "Comprobaciones"; typeface = anton; isAllCaps = true; setPadding(0, 0, 0, 4.px()) })
+        // las comprobaciones, y lo que se hace pocas veces
         lista = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        prep.addView(lista)
-        caja.addView(prep)
-        comprobaciones = prep
+        comprobaciones = lista
+        caja.addView(lista, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 14.px() })
+        val fila = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        for ((t, accion) in listOf<Pair<String, () -> Unit>>("Probar aviso" to { probarAviso() }, "Actualizar plan" to { bajarPlan() }))
+            fila.addView(texto(16f, verdeC).apply {
+                text = t; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER_VERTICAL; minimumHeight = 48.px()
+                setOnClickListener { accion() }; pulsable(this)
+            }, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = 28.px() })
+        caja.addView(fila, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 6.px() })
+        secundarios = fila
 
         // cómo funciona, en tres líneas
         val como = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(4.px(), 20.px(), 4.px(), 0) }
@@ -226,15 +219,18 @@ class MainActivity : Activity() {
         vistaCarrera = ScrollView(this).apply { setBackgroundColor(fondoC); addView(caja) }
         pantallaRutas = RutasPantalla(this, prefs, { elegirPestana("carrera") },
             { titulo, texto, botones -> mostrar(titulo, texto, *botones.map { Boton(it.first, it.second) }.toTypedArray()) })
-        tabRutas = boton("Rutas", false, 44) { elegirPestana("rutas") }
-        tabCarrera = boton("Carrera", false, 44) { elegirPestana("carrera") }
-        val pestanas = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setBackgroundColor(fondoC); setPadding(16.px(), 28.px(), 16.px(), 4.px()) }
-        pestanas.addView(tabRutas, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = 6.px() })
-        pestanas.addView(tabCarrera, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = 6.px() })
+        // el botón de empezar o parar, siempre a mano
+        botonGrande = boton("", false, 62) { carrera() }
+        botonGrande.textSize = 24f
+        abajo = FrameLayout(this).apply { setPadding(20.px(), 10.px(), 20.px(), 12.px()); addView(botonGrande, FrameLayout.LayoutParams(-1, -2)) }
+        tabCarrera = pestana("Carrera", R.drawable.ic_carrera) { elegirPestana("carrera") }
+        tabRutas = pestana("Rutas", R.drawable.ic_rutas) { elegirPestana("rutas") }
+        val pestanas = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setBackgroundColor(tarjetaC) }
+        for (t in listOf(tabCarrera, tabRutas)) pestanas.addView(t.vista, LinearLayout.LayoutParams(0, -2, 1f))
         val contenido = FrameLayout(this).apply { addView(vistaCarrera); addView(pantallaRutas.vista) }
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setBackgroundColor(fondoC)
-            addView(pestanas); addView(contenido, LinearLayout.LayoutParams(-1, 0, 1f))
+            addView(contenido, LinearLayout.LayoutParams(-1, 0, 1f)); addView(abajo); addView(pestanas)
         })
         // con el seguimiento en marcha, siempre la carrera; si no, la última pestaña; la primera vez, la carrera
         // (la guía de preparación) salvo quien solo tiene servidor y ninguna carrera: para él, las rutas
@@ -284,16 +280,23 @@ class MainActivity : Activity() {
     private fun elegirPestana(t: String) {
         pestanaActual = t
         prefs.edit().putString("pestana", t).apply()
-        vistaCarrera.visibility = if (t == "carrera") View.VISIBLE else View.GONE
-        pantallaRutas.vista.visibility = if (t == "rutas") View.VISIBLE else View.GONE
-        for ((v, nombre) in listOf(tabRutas to "rutas", tabCarrera to "carrera")) {
-            val activa = t == nombre
-            v.setTextColor(if (activa) fondoC else textoC)
-            v.background = fondo(if (activa) verdeC else tarjetaC, 16)
-            v.isSelected = activa                       // para quien usa la app con lector de pantalla
+        for ((v, nombre) in listOf<Pair<View, String>>(vistaCarrera to "carrera", pantallaRutas.vista to "rutas")) {
+            val entra = t == nombre && v.visibility != View.VISIBLE
+            v.visibility = if (t == nombre) View.VISIBLE else View.GONE
+            if (entra) { v.alpha = 0f; v.animate().alpha(1f).setDuration(180).start() }
         }
+        for ((p, nombre) in listOf(tabRutas to "rutas", tabCarrera to "carrera")) {
+            val activa = t == nombre
+            p.texto.setTextColor(if (activa) verdeC else apagadoC)
+            p.texto.typeface = if (activa) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+            p.icono.imageTintList = ColorStateList.valueOf(if (activa) verdeC else apagadoC)
+            p.vista.isSelected = activa                 // para quien usa la app con lector de pantalla
+        }
+        ponerBoton()
         if (t == "rutas") pantallaRutas.mostrar()
     }
+
+    private fun ponerBoton() { abajo.visibility = if (conBoton && pestanaActual == "carrera") View.VISIBLE else View.GONE }
 
     // «atrás» dentro de una ruta vuelve a la lista de rutas, no cierra la app
     override fun onBackPressed() {
@@ -317,10 +320,23 @@ class MainActivity : Activity() {
     }
     private fun texto(tam: Float, color: Int) = TextView(this).apply { textSize = tam; setTextColor(color) }
     private fun fijar(v: TextView, t: String) { if (v.text.toString() != t) v.text = t }
-    private fun tarjeta() = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL; background = fondo(tarjetaC, 18)
-        setPadding(18.px(), 16.px(), 18.px(), 18.px())
-        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = 12.px() }
+    private fun filaDato(titulo: String): Dato {
+        val txt = texto(17f, textoC).apply { typeface = Typeface.DEFAULT_BOLD }
+        val cifra = texto(23f, textoC).apply { typeface = anton; maxLines = 1; setPadding(12.px(), 0, 0, 0) }
+        val izq = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(texto(14f, apagadoC).apply { text = titulo }); addView(txt) }
+        return Dato(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.BOTTOM; setPadding(0, 9.px(), 0, 9.px())
+            addView(izq, LinearLayout.LayoutParams(0, -2, 1f)); addView(cifra)
+        }, txt, cifra)
+    }
+    private fun pestana(nombre: String, icono: Int, accion: () -> Unit): Pestana {
+        val i = ImageView(this).apply { setImageResource(icono) }
+        val t = texto(13f, apagadoC).apply { text = nombre; setPadding(0, 3.px(), 0, 0) }
+        return Pestana(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; minimumHeight = 62.px(); setPadding(0, 8.px(), 0, 8.px())
+            addView(i, LinearLayout.LayoutParams(24.px(), 24.px())); addView(t, LinearLayout.LayoutParams(-2, -2))
+            isClickable = true; setOnClickListener { accion() }; pulsable(this)
+        }, i, t)
     }
 
     /** Se encoge un poco al pulsarlo: se nota que ha respondido. */
@@ -479,10 +495,12 @@ class MainActivity : Activity() {
         val activo = Seguimiento.corriendo
         val pasos = pasos(plan, url)
         val siguiente = pasos.firstOrNull { !it.ok }
-        fijar(carreraTxt, plan?.nombre ?: "Sin carrera todavía")
+        fijar(carreraTxt, plan?.nombre ?: "Sígueme CC")
         // sin conectar ni plan, solo el paso que toca: el km a cero y «Empezar» no servían de nada
         val nueva = !activo && url == null && plan == null
-        for (v in listOf(estadoCard, botonGrande, secundarios, comprobaciones)) v.visibility = if (nueva) View.GONE else View.VISIBLE
+        for (v in listOf(secundarios, comprobaciones)) v.visibility = if (nueva) View.GONE else View.VISIBLE
+        conBoton = !nueva; ponerBoton()
+        estadoCard.visibility = if (activo) View.VISIBLE else View.GONE
         ayuda.visibility = if (activo) View.GONE else View.VISIBLE
 
         // la guía: el siguiente paso, o «Todo listo»; no se enseña mientras se sigue la carrera
@@ -500,16 +518,16 @@ class MainActivity : Activity() {
         } else {
             fijar(guiaPaso, "Todo listo")
             fijar(guiaTitulo, "Ya puedes salir")
-            fijar(guiaTexto, "Media hora antes de la salida, pulsa «Empezar seguimiento» (una hora como mucho). Hasta la hora oficial, la web dice «En la salida».")
+            val n = plan?.avituallamientos?.size ?: 0
+            fijar(guiaTexto, listOfNotNull(plan?.let { String.format(Locale("es", "ES"), "%.1f km", it.distancia) }, plan?.desnivel?.takeIf { it > 0 }?.let { "$it m D+" },
+                if (n > 0) "$n " + (if (n == 1) "avituallamiento" else "avituallamientos") else null).joinToString(" · ") + "\nPulsa el botón media hora antes de la salida.")
             guiaBoton.visibility = View.GONE; guiaOtro.visibility = View.GONE
         }
 
         val meta = if (activo) prefs.getLong("meta_t", 0) else 0L
-        fijar(pastilla, if (meta > 0) "En meta" else if (activo) "Siguiendo" else "Parado")
-        pastilla.setTextColor(if (activo) fondoC else apagadoC)
-        pastilla.background = fondo(if (activo) verdeC else bordeC, 20)
-
         val km = if (activo) prefs.getFloat("km", 0f).toDouble() else 0.0
+        recorrido.visibility = if ((plan?.lat?.size ?: 0) > 1) View.VISIBLE else View.GONE
+        recorrido.poner(plan, km, activo)
         fijar(kmTxt, String.format(Locale("es", "ES"), "%.1f", km))
         fijar(deTxt, when {
             plan == null -> "km"
@@ -518,42 +536,52 @@ class MainActivity : Activity() {
             // el estado solo si dice algo que no sea el km (fuera de la ruta, sin GPS)
             activo -> String.format(Locale("es", "ES"), "de %.1f km", plan.distancia) + (prefs.getString("estado_km", null)
                 ?.takeUnless { it.startsWith("Km ") }?.let { " · $it" } ?: if (prefs.contains("estado_km")) "" else " · buscando GPS…")
-            else -> String.format(Locale("es", "ES"), "de %.1f km", plan.distancia) + (plan.salida?.takeIf { it > System.currentTimeMillis() }
-                ?.let { " · sale el " + java.text.SimpleDateFormat("EEE d MMM, HH:mm", Locale("es", "ES")).format(it) } ?: "")
+            else -> ""
         })
-        barra.setProgress(if (plan != null && plan.distancia > 0) (km / plan.distancia * 1000).toInt() else 0, true)
+        if (activo) {
+            val sig = plan?.siguiente(km)
+            siguienteFila.vista.visibility = if (sig != null && meta == 0L) View.VISIBLE else View.GONE
+            if (sig != null) { fijar(siguienteFila.texto, sig.first); fijar(siguienteFila.cifra, Plan.suelto(Plan.kmTxt(sig.second))) }
+            val ultimo = prefs.getString("ultimo_aviso", null)
+            fijar(ultimoFila.texto, ultimo?.let { Plan.notificacion(it).let { (t, c) -> t + (if (c.isEmpty()) "" else " · " + c.replace('\n', ' ')) } } ?: "Esperando el primero…")
+            fijar(ultimoFila.cifra, if (ultimo != null && prefs.contains("aviso_km")) "km " + String.format(Locale("es", "ES"), "%.1f", prefs.getFloat("aviso_km", 0f)) else "")
+        }
 
-        val ultimo = prefs.getString("ultimo_aviso", null)
-        fijar(avisoTxt, when {
-            activo && ultimo != null -> Plan.notificacion(ultimo).let { (t, c) -> "Último aviso: $t" + (if (c.isEmpty()) "" else " · " + c.replace('\n', ' ')) }
-            activo -> "Esperando el primer aviso…"
-            plan != null -> "${plan.avisos.size} avisos guardados en el móvil"
-            else -> "Sin avisos"
-        })
         val cola = Seguimiento.pendientes(this)
         val enviado = prefs.getLong("enviado_t", 0)
         val min = (System.currentTimeMillis() - enviado) / 60000
-        val hace = if (enviado == 0L) null else if (min < 1) "ahora mismo" else "la última, hace $min min"
+        val ultima = if (enviado == 0L || min < 1) "" else "Última posición, hace $min min"
         // cuadro grande: de un vistazo, si la web te está viendo o si el móvil está guardando los puntos sin red
         val (cabecera, colorTexto, colorFondo) = when {
             cola > 0 && url == null -> Triple("Falta conectar la web · $cola puntos guardados", fondoC, ambarC)
             cola > 0 && Seguimiento.bloqueado(this) -> Triple("La web no acepta las posiciones · $cola guardadas", fondoC, ambarC)
             !activo && cola > 0 -> Triple("Quedan $cola posiciones por mandar · salen solas con la app abierta y cobertura", fondoC, ambarC)
             activo && prefs.getBoolean("retirado", false) -> Triple("Retirado en la web · tu posición no se enseña. Si ya no corres, para el seguimiento", fondoC, ambarC)
-            activo && enviado < prefs.getLong("empezar_t", 0) && !Seguimiento.sinEnviar(this) -> Triple("Conectando…", verdeC, guiaC)
+            activo && enviado < prefs.getLong("empezar_t", 0) && !Seguimiento.sinEnviar(this) -> Triple("", apagadoC, fondoC)
             cola > 0 && Seguimiento.sinEnviar(this) && Seguimiento.servidorCaido -> Triple("La web no responde · $cola puntos guardados · se reintenta solo", fondoC, ambarC)
             cola > 0 && Seguimiento.sinEnviar(this) -> Triple("Sin red · $cola puntos guardados · se mandan solos al volver la red", fondoC, ambarC)
             // nada en la cola y nada enviado en 90 s: el GPS no da posiciones (decía «Enviando ✓» sin mandar nada)
             activo && Seguimiento.sinEnviar(this) -> Triple("Sin señal GPS · no se está mandando tu posición", fondoC, ambarC)
-            activo -> Triple("Enviando ✓" + (hace?.let { " · $it" } ?: ""), verdeC, guiaC)
-            else -> Triple("", textoC, tarjetaC)
+            activo -> Triple(ultima, apagadoC, fondoC)
+            else -> Triple("", textoC, fondoC)
         }
+        val mal = colorFondo == ambarC
         redTxt.setTextColor(colorTexto); redTxt.background = fondo(colorFondo, 12)
-        fijar(redTxt, cabecera + when {
+        if (mal) redTxt.setPadding(14.px(), 12.px(), 14.px(), 12.px()) else redTxt.setPadding(0, 0, 0, 0)
+        fijar(estadoTxt, when {
+            meta > 0 -> "En meta"
+            activo && prefs.getBoolean("retirado", false) -> "Retirado"
+            activo && mal -> "Sin enviar"
+            activo -> if (enviado < prefs.getLong("empezar_t", 0)) "Conectando…" else "Enviando"
+            else -> plan?.salida?.takeIf { it > System.currentTimeMillis() }?.let { java.text.SimpleDateFormat("EEE d MMM, HH:mm", Locale("es", "ES")).format(it) } ?: ""
+        })
+        estadoTxt.setTextColor(if (!activo) apagadoC else if (mal) ambarC else verdeC)
+        estadoTxt.typeface = if (activo) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+        fijar(redTxt, (cabecera + when {
             !activo -> ""
             prefs.getBoolean("empezar_pendiente", false) -> "\nLa web se pondrá en marcha en cuanto haya cobertura"
             else -> prefs.getString("web_estado", null)?.takeIf { it.isNotBlank() }?.let { "\n" + it.replaceFirstChar { c -> c.uppercase() } } ?: ""
-        })
+        }).trim())
 
         redTxt.visibility = if (redTxt.text.isNullOrBlank()) View.GONE else View.VISIBLE
         // verde solo cuando todo está listo (o ya se sigue): mientras faltan pasos, el verde es el de la guía
@@ -563,14 +591,23 @@ class MainActivity : Activity() {
         // parar, relleno en rojo apagado; empezar, el verde de la web
         botonGrande.background = if (activo) fondo(rojoFondoC, 18) else fondo(if (listo) verdeC else tarjetaC, 18)
 
-        // las comprobaciones solo se reconstruyen si cambian (y así no parpadean cada 2 s)
-        val firma = pasos.joinToString("|") { "${it.ok}:${it.fila}" }
+        // en marcha, solo lo que falla; con todo listo, tres líneas; si falta algo, la lista entera
+        val filas = when {
+            activo -> pasos.filter { !it.ok }
+            !listo -> pasos
+            else -> listOf(lineaOk("GPS y permisos") { ajustesApp() },
+                lineaOk("Web conectada · plan guardado " + hace(File(filesDir, "plan.json").lastModified())) { bajarPlan() },
+                if (prefs.getBoolean("sin_pulsera", false)) pasos.last() else lineaOk("Avisos en la pulsera", pasos.last().accion))
+        }
+        // solo se reconstruyen si cambian (y así no parpadean cada 2 s)
+        val firma = filas.joinToString("|") { "${it.ok}:${it.fila}" }
         if (firma != firmaLista) {
             firmaLista = firma
             lista.removeAllViews()
-            pasos.forEach { lista.addView(filaLista(it.ok, it.fila, it.accion)) }
+            filas.forEach { lista.addView(filaLista(it.ok, it.fila, it.accion)) }
         }
     }
+    private fun lineaOk(txt: String, accion: () -> Unit) = Paso(true, txt, "", "", "", accion)
 
     /** El permiso puede estar dado y la ubicación apagada en los ajustes rápidos: el seguimiento arrancaba y no salía ni un punto. */
     private fun gpsEncendido() = (getSystemService(LOCATION_SERVICE) as LocationManager).isProviderEnabled(LocationManager.GPS_PROVIDER)
@@ -627,7 +664,7 @@ class MainActivity : Activity() {
             if (!callado) dialogo("Falta conectar la app", "Escanea antes el código QR del panel («Conectar el móvil») o escribe la dirección a mano.")
             return
         }
-        if (!callado) { verResultado = true; fijar(avisoTxt, "Bajando el plan…") }
+        if (!callado) { verResultado = true; fijar(estadoTxt, "Bajando el plan…") }
         if (bajando) return
         bajando = true
         thread {

@@ -142,6 +142,17 @@ class PlanTest {
         assertEquals(14 * h, Plan("""{"carrera": {"limite_h": null}, "ruta": []}""").finMaximo(0))
     }
 
+    @Test fun loSiguiente() {
+        val p = Plan("""{"carrera": {"distancia_km": 10}, "ruta": [[-4.0, 40.0], [-4.0, 40.1]],
+          "avituallamientos": [{"name": "", "km": 8.0}, {"name": "Fuente", "km": 3.0}, {"name": "Lejos", "km": 99}],
+          "subidas": [{"inicio": 5.0, "fin": 6.2, "desnivel_m": 84, "largo_km": 1.2}], "restante": [[0, 84], [6.2, 0]]}""")
+        assertEquals(2, p.avituallamientos.size); assertEquals(84, p.desnivel)
+        assertEquals("Fuente", p.siguiente(0.0).first); assertEquals(3.0, p.siguiente(0.0).second, 1e-9)
+        assertEquals("Subida de 1,2 km", p.siguiente(3.0).first)
+        assertEquals("Avituallamiento", p.siguiente(5.5).first)
+        assertEquals("Meta" to 0.0, p.siguiente(10.4))
+    }
+
     @Test fun textos() {
         assertEquals("250m", Plan.kmTxt(0.26))
         assertEquals("2,3km", Plan.kmTxt(2.34))

@@ -4,6 +4,22 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.17.0
+
+**El mapa entra sin saltos**
+
+- Mientras carga, el recorrido se dibuja solo, justo donde quedará en el mapa. Las fotos del satélite aparecen debajo y la línea no se mueve. En las carreras de varios y en las rutas antes solo había un cuadro vacío.
+- El mapa de la carrera sale plano y se inclina a la vez que crece el relieve. Si va alguien en directo, la cámara se va con él cuando ya se ve algo.
+- Al cambiar entre 2D y 3D en una carrera de varios, el relieve sube y baja poco a poco.
+- Si el móvil no puede con el mapa, queda el recorrido dibujado. Antes desaparecía el recuadro.
+
+**La app, rehecha por fuera**
+
+- La pantalla de la carrera enseña tu recorrido en grande: lo que llevas en azul, los avituallamientos y dónde estás.
+- En marcha se ve el kilómetro, lo siguiente que viene y a cuánto está, y el último aviso.
+- El botón de empezar o parar está siempre abajo, a mano. El menú también pasa abajo, como en la web.
+- Con todo listo, las comprobaciones son tres líneas. En marcha solo sale lo que falla.
+
 ## v2.16.0
 
 **El directo se entiende mejor**

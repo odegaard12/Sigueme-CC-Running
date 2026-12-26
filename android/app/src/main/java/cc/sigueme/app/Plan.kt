@@ -23,6 +23,8 @@ class Plan(json: String) {
     val km: DoubleArray            // km de cada punto, escalado a la distancia oficial
     val avisos: List<Aviso>
     val subidas: List<Subida>
+    /** (km, nombre) de cada avituallamiento, en orden. */
+    val avituallamientos: List<Pair<Double, String>>
     private val restante: List<Pair<Double, Int>>
     private val limiteH: Double
 
@@ -56,6 +58,9 @@ class Plan(json: String) {
             val o = s!!.getJSONObject(it)
             Subida(o.getDouble("inicio"), o.getDouble("fin"), o.getInt("desnivel_m"), o.getDouble("largo_km"))
         }
+        val av = j.optJSONArray("avituallamientos")
+        avituallamientos = (0 until (av?.length() ?: 0)).mapNotNull { av!!.optJSONObject(it) }
+            .map { it.optDouble("km") to it.optString("name", "").trim() }.filter { it.first in 0.0..distancia }.sortedBy { it.first }
         val re = j.optJSONArray("restante")
         restante = (0 until (re?.length() ?: 0)).map { re!!.getJSONArray(it).let { p -> p.getDouble(0) to p.getInt(1) } }
     }
@@ -138,6 +143,15 @@ class Plan(json: String) {
         return a.id to texto
     }
 
+    val desnivel: Int get() = restante.firstOrNull()?.second ?: 0
+
+    /** Lo próximo que viene y a cuánto está: un avituallamiento, una subida o la meta. */
+    fun siguiente(k: Double): Pair<String, Double> {
+        val a = avituallamientos.firstOrNull { it.first > k }?.let { it.second.ifEmpty { "Avituallamiento" } to it.first - k }
+        val s = subidas.firstOrNull { it.inicio > k }?.let { "Subida de ${suelto(kmTxt(it.largo))}" to it.inicio - k }
+        return listOfNotNull(a, s).minByOrNull { it.second } ?: ("Meta" to maxOf(0.0, distancia - k))
+    }
+
     fun textoEstado(k: Double): String {
         subidas.firstOrNull { it.inicio <= k && k < it.fin }?.let {
             val queda = it.fin - k
@@ -160,6 +174,9 @@ class Plan(json: String) {
             val lineas = resto.chunked(2).map { it.joinToString(" · ") { t -> frase(t) } } + finales.map { frase(it) }
             return titulo to lineas.joinToString("\n")
         }
+
+        /** «1,2km» → «1,2 km». */
+        fun suelto(t: String) = espacios(t)
 
         private fun espacios(t: String) = t.replace(Regex("""(\d)(km|m)\b"""), "$1 $2").replace(Regex("""(\d)%"""), "$1 %")
             .replace(Regex("""(^|\s)-(\d)"""), "$1−$2")

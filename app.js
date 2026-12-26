@@ -290,36 +290,42 @@ if (botonFicha) {
   });
 }
 
-// mientras llegan el mapa y las fotos: el recorrido dibujado con lo que ya se tiene (una rueda no dice nada)
+// mientras llegan el mapa y las fotos: el recorrido dibujado con lo que ya se tiene (una rueda no dice nada), justo donde irá
+let croquis = null;
+const HUECO_MAPA = () => ({ top: 56, bottom: innerWidth < 900 ? 112 : 132, left: 0, right: 0 });      // lo que tapan los botones y el perfil
 function pintarCroquis() {
   const tapa = document.getElementById('cargando');
   if (!tapa || tapa.classList.contains('fuera') || routeLatLon.length < 2) return;
-  let svg = tapa.querySelector('svg');
-  if (!svg) {
-    const [o, s, e, n] = routeBounds, k = Math.cos((s + n) / 2 * Math.PI / 180), W = (e - o) * k || 1e-6, H = n - s || 1e-6;
-    const margen = Math.max(W, H) * 0.12;
-    svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('viewBox', [-margen, -margen, W + 2 * margen, H + 2 * margen].map(v => (v * 1e4).toFixed(1)).join(' '));
-    svg.setAttribute('aria-hidden', 'true');
-    svg.innerHTML = '<path/><circle hidden/>';
-    svg.punto = ([la, lo]) => [((lo - o) * k * 1e4).toFixed(1), ((n - la) * 1e4).toFixed(1)];
-    svg.firstChild.setAttribute('d', 'M' + routeLatLon.map(svg.punto).join('L'));
-    svg.lastChild.setAttribute('r', Math.max(W, H) * 1e4 * 0.025);
-    tapa.prepend(svg);
+  if (!croquis) {
+    croquis = window.croquisMapa(tapa, routeLatLon.map(p => [p[1], p[0]]), { margen: 30, arriba: HUECO_MAPA().top, abajo: HUECO_MAPA().bottom });
+    const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle'); c.setAttribute('r', 9); c.setAttribute('hidden', ''); croquis.svg.append(c);
+    croquis.alCambiar = pintarCroquis;
     tapa.classList.add('con-croquis');
   }
   if (riderMarkerPos) {
-    const [x, y] = svg.punto(riderMarkerPos), c = svg.lastChild;
-    c.setAttribute('cx', x); c.setAttribute('cy', y); c.removeAttribute('hidden');
+    const [x, y] = croquis.punto([riderMarkerPos[1], riderMarkerPos[0]]), c = croquis.svg.lastChild;
+    c.setAttribute('cx', x.toFixed(1)); c.setAttribute('cy', y.toFixed(1)); c.removeAttribute('hidden');
   }
 }
 
+const tapado = () => { const t = document.getElementById('cargando'); return !!t && !t.classList.contains('fuera'); };
 function quitarPantallaDeCarga() {
-  const tapa = document.getElementById('cargando');
-  if (!tapa || tapa.classList.contains('fuera')) return;
-  tapa.classList.add('fuera');      // se queda oculta: el aviso de mapa roto la reutiliza
+  if (!tapado()) return;
+  document.getElementById('cargando').classList.add('fuera');      // se queda oculta: el aviso de mapa roto la reutiliza
+  entrarEn3D();
   // tras un minuto funcionando, una pérdida de WebGL dentro de horas vuelve a tener sus reintentos
   setTimeout(() => { if (mapReady) intentosDeMapa = 0; }, 60000);
+}
+
+// El mapa sale plano, igual que el dibujo que había, y se inclina a la vez que crece el relieve. Si va alguien en directo, la
+// cámara se va con él desde ahí.
+function entrarEn3D() {
+  if (!mapReady || !chinchetasPuestas) return;
+  if (map3d.areTilesLoaded() && !map3d.getTerrain()) relieveVivo();
+  if (enDirecto) autoSeguirDirecto();
+  if (!vista3d || tocoElMapa || volando || map3d.getPitch() > 1) return;
+  if (siguiendo) { if (!map3d.isMoving()) map3d.jumpTo({ pitch: 50, bearing: -20 }); return; }
+  map3d.fitBounds([[routeBounds[0], routeBounds[1]], [routeBounds[2], routeBounds[3]]], { padding: 30, pitch: 50, bearing: -20, duration: 1500 });
 }
 
 // Posición del sol (aproximada, sin ecuación del tiempo): sirve para que las sombras del relieve vayan con la hora real.
@@ -350,20 +356,8 @@ function ponerSombras() {
   }
 }
 
-function relieveVivo() {
-  const meta = 1.4;
-  if (QUIETO) { map3d.setTerrain({ source: 'terrain', exaggeration: meta }); ponerSombras(); return; }
-  map3d.setTerrain({ source: 'terrain', exaggeration: 0.1 });
-  const t0 = performance.now();
-  const paso = ahora => {
-    const t = Math.min(1, (ahora - t0) / 1600);
-    map3d.setTerrain({ source: 'terrain', exaggeration: 0.1 + (meta - 0.1) * (1 - Math.pow(1 - t, 3)) });
-    if (t < 1) requestAnimationFrame(paso);
-  };
-  requestAnimationFrame(paso);
-  ponerSombras();
-  setInterval(ponerSombras, 10 * 60 * 1000);       // el sol se mueve
-}
+function relieveVivo() { const m = map3d; window.moverRelieve(m, 'terrain', 0.1, 1.4, 1600, null, () => m === map3d); ponerSombras(); }
+setInterval(() => { if (mapReady && map3d.getLayer('sombras')) ponerSombras(); }, 10 * 60 * 1000);       // el sol se mueve
 
 function buildMap3D() {
   map3d = new maplibregl.Map({
@@ -600,10 +594,11 @@ function onMapReady() {
   if (!avitusCargados) return;      // hasta saber si hay avituallamientos
   chinchetasPuestas = true;
 
-  map3d.setPadding({ top: 56, bottom: innerWidth < 900 ? 112 : 132, left: 0, right: 0 });      // el centro es el del trozo que se ve: ni botones ni perfil encima
+  map3d.setPadding(HUECO_MAPA());      // el centro es el del trozo que se ve: ni botones ni perfil encima
   map3d.fitBounds(
     [[routeBounds[0], routeBounds[1]], [routeBounds[2], routeBounds[3]]],
-    { padding: 30, pitch: 50, bearing: -20, duration: 0 }
+    // plano mientras está tapado: sale justo donde estaba el dibujo y luego se inclina (entrarEn3D)
+    { padding: 30, pitch: !vista3d || (tapado() && !QUIETO) ? 0 : 50, bearing: !vista3d || (tapado() && !QUIETO) ? 0 : -20, duration: 0 }
   );
 
   // salida y meta: una bandera si es un recorrido circular, dos si no
@@ -988,7 +983,7 @@ function marcarSiguiendo(si) {
 
 // Al abrir una carrera en directo la cámara ya va con el corredor, salvo que quien mira haya tocado el mapa antes:
 // el botón sigue ahí para dejar de seguir (arrastrar el mapa) o volver a seguir.
-let tocoElMapa = false, autoSeguido = false, volando = false;
+let tocoElMapa = false, autoSeguido = false, volando = false, enDirecto = false;
 map3dDiv.addEventListener('pointerdown', () => { tocoElMapa = true; }, { passive: true });
 map3dDiv.addEventListener('wheel', () => { tocoElMapa = true; }, { passive: true });
 // La cámara recorre la ruta (de la salida al corredor, en unos 3 s) y acaba con él. Si quien mira toca el mapa, se corta.
@@ -1025,12 +1020,13 @@ function vueloEntrada(kmFin) {
 }
 
 function autoSeguirDirecto() {
-  if (autoSeguido || tocoElMapa || siguiendo || !mapReady || !riderMarkerPos) return;
+  enDirecto = true;
+  if (autoSeguido || tocoElMapa || siguiendo || !mapReady || !riderMarkerPos || tapado()) return;      // el viaje empieza cuando ya se ve
   autoSeguido = true;
   if (!QUIETO && currentKm >= 1.5 && routeLatLon.length > 1 && map3dDiv.offsetParent !== null) { vueloEntrada(currentKm); return; }
   marcarSiguiendo(true);
   ultimoSeguimiento = performance.now() + 900;
-  map3d.easeTo({ center: [riderMarkerPos[1], riderMarkerPos[0]], zoom: Math.max(map3d.getZoom(), 13.5), duration: QUIETO ? 0 : 900 });
+  map3d.easeTo({ center: [riderMarkerPos[1], riderMarkerPos[0]], zoom: Math.max(map3d.getZoom(), 13.5), pitch: vista3d ? 50 : 0, bearing: vista3d ? -20 : 0, duration: QUIETO ? 0 : 900 });
 }
 
 function seguirCorredor(pos) {

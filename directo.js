@@ -290,15 +290,16 @@ function arrancarMapa(d) {
   const ctrl = document.createElement('div'); ctrl.className = 'mapa-ctrl';
   ctrl.innerHTML = '<div class="mapa-vista" role="group" aria-label="Vista del mapa"><button type="button" aria-pressed="true">2D</button><button type="button" aria-pressed="false">3D</button></div>';
   const b3 = ctrl.firstChild;
-  let en3d = false;
+  let en3d = false, turnoRelieve = 0;
+  const mover = (a, ms) => { const mio = ++turnoRelieve, t = mapa.getTerrain(); window.moverRelieve(mapa, 'terreno', t ? t.exaggeration : 0, a, ms, desolapar, () => mio === turnoRelieve && !!mapa); };
   b3.addEventListener('click', e => {
     const b = e.target.closest('button'), pide = b && b === b3.lastChild;
     if (!b || pide === en3d) return;
     en3d = pide;
     if (en3d) {
       if (!mapa.getSource('terreno')) mapa.addSource('terreno', { type: 'raster-dem', tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], tileSize: 256, encoding: 'terrarium', maxzoom: 14 });
-      mapa.setTerrain({ source: 'terreno', exaggeration: 1.4 }); mapa.easeTo({ pitch: 55, bearing: -20, duration: 900 });
-    } else { mapa.setTerrain(null); mapa.easeTo({ pitch: 0, bearing: 0, duration: 700 }); }
+      mover(1.4, 1100); mapa.easeTo({ pitch: 55, bearing: -20, duration: QUIETO ? 0 : 1100 });
+    } else { mover(0, 800); mapa.easeTo({ pitch: 0, bearing: 0, duration: QUIETO ? 0 : 800 }); }
     b3.classList.toggle('en3d', en3d); [...b3.children].forEach((x, i) => x.setAttribute('aria-pressed', String(!!i === en3d)));
   });
   $('mapa').append(ctrl); $('mapa').classList.add('con-vista');
@@ -323,17 +324,18 @@ function avisoRed(fecha) {
 }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 
-let turno = 0, estiloListo = false, pidiendoMapa = false, ultimoBueno = 0;
+let turno = 0, estiloListo = false, pidiendoMapa = false, ultimoBueno = 0, tapa = null;
 function mapaListo(d) {
   if (mapa || !(d.ruta.length > 1)) return;
   // un móvil sin gráficos 3D no puede con el mapa: sin él se sigue igual (antes salía «Sin cobertura» en cada refresco)
-  const arranca = () => { if (mapa) return; $('mapa').hidden = false; try { arrancarMapa(datos); } catch (e) { mapa = null; pidiendoMapa = true; $('mapa').hidden = true; } };
+  const arranca = () => { if (mapa) return; try { arrancarMapa(datos); tapa.mapa(mapa); } catch (e) { mapa = null; pidiendoMapa = true; tapa.sinMapa(); } };
   if (pidiendoMapa) return;
+  if (!tapa) tapa = window.tapaMapa($('mapa'), d.ruta);
   if (window.maplibregl) return arranca();
   pidiendoMapa = true;
   const s = document.createElement('script'); s.src = '/lib/maplibre-gl-4.7.1.js';
   s.onload = () => { pidiendoMapa = false; arranca(); };
-  s.onerror = () => { pidiendoMapa = false; s.remove(); $('mapa').hidden = true; };      // se vuelve a pedir en el próximo refresco
+  s.onerror = () => { pidiendoMapa = false; s.remove(); };      // se vuelve a pedir en el próximo refresco
   document.head.append(s);
 }
 let pidiendo = null;
