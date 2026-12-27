@@ -362,8 +362,10 @@ def limpiar_avit(lista, total_km):
             nombre, km = _texto(a.get("name"), 40), float(a.get("km"))
         except (AttributeError, TypeError, ValueError):
             raise ValueError("cada avituallamiento necesita nombre y km")
-        if not nombre or not 0 <= km <= total_km + 1:
-            raise ValueError(f"cada avituallamiento necesita nombre y un km entre 0 y {total_km:g}")
+        if not nombre:
+            raise ValueError("cada avituallamiento necesita nombre y km")
+        if not 0 <= km <= total_km + 1:
+            raise ValueError(f"«{nombre}» está fuera de la ruta: el km va de 0 a " + f"{total_km:g}".replace('.', ','))
         salida.append({"name": nombre, "km": round(km, 2)})
     return sorted(salida, key=lambda a: a["km"])
 

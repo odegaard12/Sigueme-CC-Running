@@ -255,7 +255,7 @@ class MainActivity : Activity() {
         super.onResume(); Seguimiento.hayRed(); reloj.post(repintar)
         if (Seguimiento.cortado(this)) mostrar("El seguimiento se cortó", "El móvil cerró la app o se reinició. Ahora mismo la web no recibe tu posición y no hay avisos.",
             Boton("Seguir la carrera") { retomarCortado = true; carrera() },
-            Boton("Dejarlo parado") { prefs.edit().putBoolean("en_marcha", false).apply() })
+            Boton("Dejarlo parado") { retomarCortado = false; prefs.edit().putBoolean("en_marcha", false).apply() })
         // en marcha y sin GPS desde hace un minuto (Android lo relanzó sin ubicación): abrir la app lo recupera
         if (Seguimiento.corriendo && System.currentTimeMillis() - Seguimiento.ultimaLectura > 60_000)
             try { startForegroundService(Intent(this, Seguimiento::class.java)) } catch (e: Exception) {}

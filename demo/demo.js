@@ -84,6 +84,7 @@
   }
   document.addEventListener('DOMContentLoaded', () => {
     if (window.parent !== window) return;
+    setTimeout(() => location.reload(), DURA - va() + 2000);      // se acabó la grabación: otra vez desde el principio
     const f = document.createElement('a'); f.id = 'demo-franja'; f.href = new URL('..', BASE).href;
     f.textContent = 'Demostración con datos inventados'; document.body.prepend(f);
   });

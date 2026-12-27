@@ -50,6 +50,18 @@ with sync_playwright() as p:
     ok(not g.evaluate(CENTRO), '  mover el mapa a mano lo suelta')
     ok('en cuanto lleve el primer' in g.inner_text('#parc-tit'), 'sin un kilómetro hecho: ' + g.inner_text('#parc-tit'))
     estado['fin'] = True; avanza(0.2); ok('no hay ritmo por km' in g.inner_text('#parc-tit'), 'con la carrera acabada no promete nada: ' + g.inner_text('#parc-tit'))
+    # el enlace de un corredor: quien lo abre ya lo va siguiendo
+    estado.update(fin=False, t=0.6); g = pag(); g.route('**/api/directo?*', directo); g.add_init_script("window.mandado = []; navigator.share = d => { mandado.push(d.url); return Promise.resolve(); }")
+    g.goto(U + '/d/' + c['id'], wait_until='domcontentloaded'); g.wait_for_selector('.cara'); g.wait_for_timeout(300); g.click('#compartir')
+    g.locator('.cara').first.click(); rot = g.inner_text('#compartir'); g.click('#compartir'); g.wait_for_timeout(200); env1 = g.evaluate('mandado')
+    ok('ana' in rot.lower() and env1[0].endswith('/d/' + c['id']) and '#c=' in env1[1], f'con un corredor elegido se comparte el suyo: {rot}')
+    LISTO = '() => mapa && estiloListo && Object.keys(marcas).length === 2'
+    h = pag(390); h.route('**/api/directo?*', directo); h.goto(env1[1], wait_until='domcontentloaded'); h.wait_for_function(LISTO, timeout=40000); h.wait_for_timeout(500)
+    ok(h.evaluate(CENTRO) and h.evaluate('mapa.getZoom()') >= 14 and h.locator('.cara.sel').inner_text().startswith('A') and h.evaluate('scrollY') == 0, '  quien abre el enlace ve el mapa ya en él, sin saltos de página')
+    if len(sys.argv) > 1: h.screenshot(path=sys.argv[1] + '-enlace.png', full_page=True)
+    estado['t'] = 0.9; h.evaluate('() => cargar()'); h.wait_for_timeout(500); ok(h.evaluate(CENTRO), '  y lo sigue al avanzar')
+    h = pag(390); h.route('**/api/directo?*', directo); h.goto(U + '/d/' + c['id'] + '#c=noexiste', wait_until='domcontentloaded'); h.wait_for_function(LISTO, timeout=40000); h.wait_for_timeout(300)
+    ok(h.locator('.cara.sel').count() == 0 and h.inner_text('#compartir').lower() == 'compartir el directo', '  un enlace de alguien que ya no está abre la carrera entera')
     g = pag(); g.route('**/api/directo?*', directo); estado['fin'] = False; g.route('**/api/directo/parciales*', lambda route: route.fulfill(status=503, json={'error': 'x'}))
     g.goto(U + '/d/' + c['id'], wait_until='domcontentloaded'); g.wait_for_selector('.cara'); g.locator('.cara').first.click(); g.wait_for_timeout(700)
     ok(g.locator('#parciales').is_hidden(), 'si el servidor falla, no dice que le falte el primer kilómetro')
@@ -65,6 +77,9 @@ with sync_playwright() as p:
     g.click('[data-abrir]'); g.click('#c-anadir'); g.fill('#n-nombre', 'Fuente'); g.fill('#n-km', '45'); g.click('#n-add')
     ok('más allá de la meta' in g.inner_text('#toast') and not g.locator('#c-avit .fila').count(), '  un avituallamiento pasado de la meta avisa al añadirlo: ' + g.inner_text('#toast'))
     g.fill('#n-km', '4,5'); g.click('#n-add'); ok(g.locator('#c-avit .fila').count() == 1, '  y con el km bueno entra')
+    # el mapa pequeño de «Hoy» en una ruta circular: la salida y la meta son el mismo sitio
+    hecho = lambda x: g.evaluate("x => { RUTA = Array.from({length: 41}, (_, i) => [-8.7 + .01 * Math.cos(i * Math.PI / 20), 42.6 + .01 * Math.sin(i * Math.PI / 20)]); const c = document.createElement('div'); c.innerHTML = mapa(x); const p = c.querySelectorAll('path'); return p.length > 1 ? p[1].getAttribute('d').split(' ').length : 0; }", x)
+    v = [hecho(x) for x in (None, 0, .5, 1)]; ok(v[0] == 0 and v[1] <= 2 and 19 <= v[2] <= 23 and v[3] >= 40, f'  el mapa de «Hoy» pinta lo hecho según el km {v}')
     # el punto rojo de «Mi panel» cuenta lo mismo que «Hoy»
     listo = {'nombre': 'X', 'fecha': '2027-05-16', 'hora_salida': '09:00', 'ruta_km': 10, 'avisos': 3, 'id_largo': True, 'app_at': 1}
     def punto(P, L={}):

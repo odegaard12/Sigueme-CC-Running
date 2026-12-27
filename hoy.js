@@ -64,7 +64,8 @@ let hoyPintado = '';
 const ponerHoy = html => { if (html !== hoyPintado || !$('sec-hoy').childElementCount) { hoyPintado = html; $('sec-hoy').innerHTML = html; } };
 
 // ---------- mapa pequeño (la ruta y dónde va) ----------
-function mapa(L, falso) {
+// «parte»: cuánto lleva hecho, de 0 a 1. Por su km y no por el punto más cercano: en una circular, la salida y la meta son el mismo sitio
+function mapa(parte, falso) {
   if (!RUTA || RUTA.length < 2) return '';
   const rad = x => x * Math.PI / 180;
   const lon0 = Math.min(...RUTA.map(p => p[0])), lon1 = Math.max(...RUTA.map(p => p[0])), la0 = Math.min(...RUTA.map(p => p[1])), la1 = Math.max(...RUTA.map(p => p[1]));
@@ -73,7 +74,10 @@ function mapa(L, falso) {
   const xy = p => [pad + (p[0] - lon0) * cs * s, pad + (la1 - p[1]) * s].map(v => v.toFixed(1));
   const trazo = (a, b) => 'M' + RUTA.slice(a, b + 1).map(p => xy(p).join(',')).join(' L');
   let i = -1;
-  if (L && L.lat != null && L.lon != null) { let m = 1e9; RUTA.forEach((p, j) => { const d = (p[0] - L.lon) ** 2 + (p[1] - L.lat) ** 2; if (d < m) { m = d; i = j; } }); }
+  if (parte != null) {
+    const ac = [0]; for (let j = 1; j < RUTA.length; j++) ac.push(ac[j - 1] + Math.hypot((RUTA[j][0] - RUTA[j - 1][0]) * cs, RUTA[j][1] - RUTA[j - 1][1]));
+    i = ac.findIndex(x => x >= Math.min(1, parte) * ac[ac.length - 1]);
+  }
   const f = xy(RUTA[RUTA.length - 1]), q = i >= 0 ? xy(RUTA[i]) : null, rr = 'fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"';
   return `<div class="mapa"><svg viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" role="img" aria-label="Recorrido"><path d="${trazo(0, RUTA.length - 1)}" ${rr} stroke="${q ? '#3a443e' : '#d9f24a'}"/>` +
     (q ? `<path d="${trazo(0, i)}" ${rr} stroke="#d9f24a"/>` : '') +
@@ -101,20 +105,20 @@ function pintarHoy(d) {
   const cab = `<p class="eb">${esc([dia, P.hora_salida].filter(Boolean).join(' · '))}</p><h1>${esc(P.nombre || 'Sin nombre')}</h1>`;
   const red = sinRed ? `<div class="aviso" role="status" style="margin-top:12px"><b>Sin conexión</b>Te enseño lo último guardado (${hhmm(d.guardado || ahora)}). Se actualiza solo al volver la red.</div>` : '';
   const t0 = L.started_at ? Date.parse(L.started_at) : 0, seg = t0 ? ((fin ? Date.parse(L.finished_at) : ahora) - t0) / 1000 : 0;
-  const kmHecho = L.gps_dist_km || L.dist_km || 0;
+  const kmHecho = L.gps_dist_km || L.dist_km || 0, parte = tPos && rkm ? kmHecho / rkm : null;
   let h, ch;
   acciones = [];
   if (fin) {
     ch = chip('Terminada'); acciones = [abrirResultado];
     h = cab + red + `<div class="cifras"><div><small>Tiempo</small><b>${hms(seg)}</b></div><div><small>Distancia</small><b>${km(kmHecho)} <small>km</small></b></div><div><small>Ritmo medio</small><b>${P.bici ? (seg > 0 && kmHecho >= 0.3 ? km(kmHecho / seg * 3600) : '—') + ' <small>km/h' : ritmo(seg, kmHecho) + ' <small>/km'}</small></b></div><div><small>Llegada</small><b>${hhmm(L.finished_at)}</b></div></div>
-      <div class="dos">${mapa(L)}<div class="caja"><h2>Resultado</h2><p class="sub" style="margin-bottom:14px">Guárdalo para que quede en «Carreras».</p><button class="btn p" type="button" data-a="0">Guardar el resultado</button></div></div>`;
+      <div class="dos">${mapa(parte)}<div class="caja"><h2>Resultado</h2><p class="sub" style="margin-bottom:14px">Guárdalo para que quede en «Carreras».</p><button class="btn p" type="button" data-a="0">Guardar el resultado</button></div></div>`;
   } else if (vivo) {
     ch = sin ? chip('Sin señal', 'mal') : '';
     // el ritmo y la llegada, hasta su última posición (como en la web pública): contando hasta ahora, sin señal se iban retrasando solos
     const segPos = tPos ? Math.min(seg, tPos - t0 / 1000) : seg;
     const eta = kmHecho >= 1 && rkm > kmHecho && segPos > 0 ? window.horaPrevista(Math.max(ahora, t0 + segPos / kmHecho * rkm * 1000), ahora) : '—';
     h = cab + red + `<div class="cifras"><div><small>Kilómetros</small><b>${km(kmHecho)} <small>${rkm ? 'de ' + km(rkm) : ''}</small></b></div><div><small>${seg < 0 ? 'Sale a las' : 'Tiempo'}</small><b>${seg < 0 ? hhmm(t0) : hms(seg)}</b></div><div><small>Ritmo</small><b>${P.bici ? (segPos > 0 && kmHecho >= 0.3 ? km(kmHecho / segPos * 3600) : '—') + ' <small>km/h' : ritmo(segPos, kmHecho) + ' <small>/km'}</small></b></div><div><small>Llegada prevista</small><b>${eta}</b></div></div>
-      <div class="dos">${mapa(L, sin)}<div>` +
+      <div class="dos">${mapa(parte, sin)}<div>` +
       (sin ? `<div class="aviso"><b>Sin señal ${haceGps === null ? 'todavía' : 'desde hace ' + hace(haceGps)}</b>${soloIgps ? 'iGPSPORT no manda nada nuevo' + (L.igpsport_aviso ? ' (' + esc(String(L.igpsport_aviso).replace(/^\d+: /, '')) + ')' : '') + '. Mira que la ruta esté empezada y su app abierta, con cobertura.' : 'El móvil guarda los puntos y los manda solo al volver la red.'}</div>`
         : `<div class="ok2"><b>Enviando posición</b>${soloIgps ? 'Con iGPSPORT · última' : 'Última'} hace ${hace(haceGps)}${L.bateria_movil != null ? ' · batería ' + L.bateria_movil + ' %' : ''}</div>`) +
       `<div class="caja"><button class="btn s ancho" type="button" data-a="0">Compartir el directo</button>${sin ? '<button class="btn t ancho" type="button" data-a="1" style="margin-top:10px">Volver a conectar</button>' : ''}</div></div></div>`;

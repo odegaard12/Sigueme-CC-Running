@@ -101,6 +101,11 @@ with sync_playwright() as p:
     opciones = g.eval_on_selector_all('#pub-ocultar option', 'o => o.map(x => x.value)'); otra = opciones[-1]
     g.select_option('#pub-ocultar', otra); g.fill('#pub-autor', 'Firma'); g.click('#guardar'); hasta(lambda: 'Guardado' in g.inner_text('#msg-ruta')); ok('Guardado' in g.inner_text('#msg-ruta') and g.is_visible('#msg-ruta'), 'escribir y tocar «Guardar», abajo del todo: guarda (el menú no reaparece bajo el dedo y se come el toque)')
     ok(g.input_value('#pub-ocultar') == otra and g.input_value('#pub-autor') == 'Firma', '«Guardar» la ruta no cambia los metros que se van a ocultar al publicarla')
+    # ---- «? Ayuda» con la ruta a medio editar: se iba a la lista y se llevaba lo escrito
+    h = b.new_context(viewport={'width': 390, 'height': 844}, locale='es-ES', storage_state=g.context.storage_state()).new_page(); h.set_default_timeout(30000)
+    h.goto(U + '/mis-rutas.html', wait_until='domcontentloaded'); h.wait_for_selector('#pest-panel'); h.click('#pest-panel [data-p=rutas]'); h.click('#lista .btn'); h.wait_for_selector('#r-nombre'); h.fill('#r-nombre', 'A medias')
+    h.on('dialog', lambda d: d.dismiss()); h.evaluate("document.getElementById('btn-guia').click()"); h.wait_for_timeout(300)
+    ok(h.is_visible('#r-nombre') and h.input_value('#r-nombre') == 'A medias' and h.is_hidden('#guia-tarjeta'), '«? Ayuda» no se lleva lo escrito sin guardar')
     # ---- carrera para cuando su acceso ya no vale
     g.fill('#d-fecha', (datetime.now() + timedelta(days=60)).strftime('%Y-%m-%d')); g.fill('#d-hora', '10:00'); g.click('#d-crear'); g.wait_for_selector('#msg-directo:has-text("acceso acaba")', timeout=6000)
     ok(True, 'una carrera para después de caducar su acceso: se avisa en vez de borrarla luego')

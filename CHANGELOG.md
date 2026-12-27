@@ -4,6 +4,18 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.22.0
+
+**Compartir a un corredor**
+
+- Directo de varios: con un corredor elegido, el botón comparte el suyo («Compartir el de Ana»). Quien abre el enlace ve el mapa ya en él y lo va siguiendo.
+- «Hoy», en el panel: en una ruta circular o de ida y vuelta el mapa pequeño podía pintarte en el sitio que no era. Ahora va por tu kilómetro.
+- «Mis rutas»: «? Ayuda» ya no se lleva lo escrito sin guardar, y si un avituallamiento queda fuera de la ruta dice cuál.
+- «Mi foto»: mientras se guarda lo dice, y no se puede mandar dos veces.
+- App: «Sin señal GPS» se quita de las notificaciones al parar el seguimiento, y si dejas parado uno que se cortó, el siguiente ya no empieza por su kilómetro.
+- App, «Rutas»: dice que está cargando. Con mala cobertura se quedaba en blanco.
+- Demo: al acabar la grabación de la carrera, vuelve a empezar sola.
+
 ## v2.21.0
 
 **Seguir a un corredor, de verdad**

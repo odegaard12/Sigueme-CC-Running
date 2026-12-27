@@ -12,6 +12,7 @@ window.fotoCorredor = function (cont, ident, alCambiar) {
   const msg = el('p', 'nota-dir', 'Opcional. Sale en la página pública de esta carrera, junto a tu nombre. Puedes quitarla cuando quieras.');
   const di = t => { msg.textContent = t; };
   const mandar = async (cuerpo, quitando) => {
+    di(quitando ? 'Quitando la foto…' : 'Guardando la foto…'); subir.disabled = quitar.disabled = true;
     try {
       const r = await fetch('/api/invitado/foto', { method: 'POST', credentials: 'same-origin',
         headers: Object.assign({ 'X-Ident': ident, 'Content-Type': 'image/png' }, quitando ? { 'X-Quitar': '1' } : {}), body: cuerpo });
@@ -21,6 +22,7 @@ window.fotoCorredor = function (cont, ident, alCambiar) {
       quitar.hidden = quitando;
       if (alCambiar) alCambiar();
     } catch (e) { di(e instanceof TypeError ? 'Sin conexión. Prueba otra vez.' : e.message); }
+    finally { subir.disabled = quitar.disabled = false; }
   };
   subir.addEventListener('click', () => entrada.click());
   quitar.addEventListener('click', () => mandar(new Blob([]), true));

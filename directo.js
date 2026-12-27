@@ -13,6 +13,7 @@ const SITUACION = { sin_empezar: 'Aún sin salir', en_la_salida: 'En la salida',
 const ESTADO = { proxima: 'Próxima', en_directo: 'En directo', terminada: 'Terminada' };
 const clave = 'directo.' + ID;
 const token = new URLSearchParams(location.hash.slice(1)).get('unirse');
+let enlazado = new URLSearchParams(location.hash.slice(1)).get('c');      // «Compartir el directo de Ana»: se abre ya con Ana elegida
 let mapa = null, marcas = {}, datos = null, elegido = null;
 let deCopia = false;        // lo que se enseña es la copia guardada: no se sabe si los corredores tienen señal
 let puedoVolver = false, borrado = false;      // me retiré (y aún se puede volver) · borré mis datos
@@ -65,6 +66,7 @@ function iniciales(n) { return n.split(/\s+/).filter(Boolean).slice(0, 2).map(x 
 
 function pintar(d) {
   datos = d;
+  if (enlazado) { if (d.corredores.some(g => g.cid === enlazado)) elegido = enlazado; else enlazado = null; }
   // la lista se rehace en cada refresco: quien va con teclado no puede perder el sitio cada 10 s
   const conFoco = document.activeElement && document.activeElement.dataset.cid ? [document.activeElement.parentElement.id, document.activeElement.dataset.cid] : null;
   const pu = puestos(d);
@@ -74,7 +76,8 @@ function pintar(d) {
   $('movil').hidden = fin; $('retirarme').hidden = borrado || (fin && !puedoVolver); $('tit-movil').textContent = fin ? 'Tus datos' : TIT_MOVIL;
   if (d.estado === 'terminada') $('sec-unirse').hidden = true;      // una carrera terminada ya no admite a nadie
   // terminada: ya no hay directo que compartir ni salidas/llegadas que avisar
-  $('compartir').textContent = d.estado === 'terminada' ? 'Compartir la carrera' : 'Compartir el directo';
+  const suyo = aCompartir();
+  $('compartir').textContent = suyo ? (d.estado === 'terminada' ? 'Compartir la de ' : 'Compartir el de ') + suyo.nombre : d.estado === 'terminada' ? 'Compartir la carrera' : 'Compartir el directo';
   const av = document.getElementById('btn-avisos'); if (av) av.hidden = d.estado === 'terminada';
   const e = $('estado'); e.textContent = d.estado === 'en_directo' && ahora() < d.salida_ts * 1000 ? 'A punto de salir' : (ESTADO[d.estado] || '') + (d.estado === 'proxima' && d.salida_ts * 1000 > ahora() ? ' · ' + window.faltan(d.salida_ts * 1000 - ahora()).toLowerCase() : ''); e.hidden = false; e.classList.toggle('vivo', d.estado === 'en_directo');
   $('linea').textContent = [fecha(d.fecha) + ' · salida ' + d.hora_salida, d.distancia_km ? km(d.distancia_km) + '\u00a0km' : '',
@@ -124,6 +127,9 @@ function pintar(d) {
   if (elegido) verParciales();
 }
 
+// con varios corredores y uno elegido, el enlace que se manda es el suyo: quien lo abre ya lo va siguiendo
+const aCompartir = () => datos && datos.corredores.length > 1 ? datos.corredores.find(g => g.cid === elegido) : null;
+
 // al elegir a un corredor el mapa va a él y ya no lo suelta: si se acerca al borde, se vuelve a centrar. Mover el mapa a mano lo suelta
 let siguiendo = null;
 function seguir() {
@@ -132,7 +138,7 @@ function seguir() {
   const pos = sitio(g).pos, p = mapa.project(pos), c = mapa.getContainer(), x = p.x / c.clientWidth, y = p.y / c.clientHeight;
   if (x < 0.2 || x > 0.8 || y < 0.2 || y > 0.8) mapa.easeTo({ center: pos, duration: QUIETO ? 0 : 1500 });
 }
-function elegir(cid) { siguiendo = null; elegido = elegido === cid ? null : cid; pintar(datos); if (elegido) verEnMapa(cid); else verParciales(); }
+function elegir(cid) { siguiendo = enlazado = null; elegido = elegido === cid ? null : cid; pintar(datos); if (elegido) verEnMapa(cid); else verParciales(); }
 
 // las barras del ritmo de cada km del corredor elegido (se piden al servidor solo al elegirlo y al refrescar)
 async function verParciales() {
@@ -275,7 +281,13 @@ function pintarMarcas() {
     if (!g.foto && e2.classList.contains('con-foto')) { e2.classList.remove('con-foto'); e2.style.backgroundImage = ''; e2.textContent = iniciales(g.nombre); }      // la quitó: fuera también de quien ya miraba
     if (g.foto) { e2.classList.add('con-foto'); e2.style.backgroundImage = 'url(/d/' + ID + '/foto/' + g.cid + '.png?v=' + g.foto + ')'; e2.textContent = ''; }
   }
-  desolapar(); seguir();
+  desolapar();
+  if (enlazado && acabada()) enlazado = null;                      // acabada, interesa el recorrido entero
+  if (enlazado && marcas[enlazado]) {                              // recién abierto desde su enlace: el mapa empieza en él
+    siguiendo = enlazado; enlazado = null;
+    mapa.jumpTo({ center: marcas[siguiendo].getLngLat(), zoom: Math.max(mapa.getZoom(), 14.5) }); marcas[siguiendo].togglePopup();
+  }
+  seguir();
 }
 
 // la línea del recorrido; si con mala cobertura no llegó a ponerse al cargar, se pone en la siguiente actualización
@@ -316,7 +328,7 @@ function arrancarMapa(d) {
   // ⚠️ 'style.load' y no 'load' ni isStyleLoaded(): esos esperan a las fotos del satélite, y con mala cobertura el mapa
   // se quedaba sin el recorrido (en una carrera terminada, para siempre: ya no se refresca)
   mapa.on('style.load', () => { estiloListo = true; ponerRuta(datos); pintarMarcas(); });
-  mapa.on('dragstart', () => { siguiendo = null; });
+  mapa.on('dragstart', () => { siguiendo = enlazado = null; });
   mapa.on('zoomend', desolapar); mapa.on('rotateend', desolapar); mapa.on('pitchend', desolapar);
   // Safari: si el mapa termina de pintarse fuera de la pantalla, al bajar hasta él sale en negro (lo del 1/11)
   if ('IntersectionObserver' in window) new IntersectionObserver(es => { if (es.some(x => x.isIntersecting)) mapa.triggerRepaint(); }).observe($('mapa'));
@@ -482,7 +494,8 @@ fetch('/api/invitado/yo', { credentials: 'same-origin' }).then(r => r.ok ? r.jso
 { const pie = document.querySelector('.pie small'); if (pie) { const g = document.createElement('a'), s = document.createElement('span'); s.id = 'gpx-pie'; g.href = '/d/' + ID + '/ruta.gpx'; g.setAttribute('download', ''); g.textContent = 'Bajar el GPX de la ruta'; s.append(' · ', g); pie.append(s); } }   // abajo: a quien sigue no le hace falta arriba
 
 $('compartir').addEventListener('click', async () => {
-  window.compartirEnlace(document.title, location.origin + '/d/' + ID, $('compartir'));
+  const g = aCompartir();
+  window.compartirEnlace(g ? g.nombre + ' · ' + document.title : document.title, location.origin + '/d/' + ID + (g ? '#c=' + g.cid : ''), $('compartir'));
 });
 
 if (guardado()) {

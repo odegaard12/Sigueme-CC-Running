@@ -153,6 +153,10 @@ class RutasPantalla(private val act: Activity, private val prefs: SharedPreferen
         if (u == null) { pintarLista(null, false); return }
         if (cargando) return
         cargando = true
+        if (contLista.childCount == 0) {         // con mala cobertura, casi un minuto en blanco sin decir nada
+            contLista.addView(cabeceraLista())
+            contLista.addView(mensaje("Cargando las rutas…").apply { setPadding(20.px(), 22.px(), 20.px(), 14.px()) })
+        }
         thread {
             val r = Rutas.lista(act, u)
             act.runOnUiThread {
@@ -270,7 +274,7 @@ class RutasPantalla(private val act: Activity, private val prefs: SharedPreferen
                             "+${metros(it.desnivel)} m"))
                     }
                 }
-                contDetalle.addView(t("Los primeros y últimos metros de cada ruta no se muestran.", 13f, apagado, Typeface.DEFAULT).apply { setPadding(0, 24.px(), 0, 0) })
+                contDetalle.addView(t("Quien publica una ruta puede ocultar dónde empieza y dónde acaba.", 13f, apagado, Typeface.DEFAULT).apply { setPadding(0, 24.px(), 0, 0) })
             }
         }
         pie.addView(botonClaro("GPX para el reloj") { bajarGpx(r) }, LinearLayout.LayoutParams(-1, -2))

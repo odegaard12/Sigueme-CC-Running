@@ -101,7 +101,7 @@ async function lista() {
     info.textContent = km(r.distancia_km) + ' km · +' + miles(r.desnivel_m) + ' m' + (r.avituallamientos ? ' · ' + r.avituallamientos + ' avit.' : '') + (r.publica ? ' · pública' : '');
     dato.append(nombre, info);
     const abrir = document.createElement('button'); abrir.type = 'button'; abrir.className = 'btn chico principal'; abrir.textContent = 'Abrir';
-    abrir.addEventListener('click', () => abrirRuta(r.id));
+    abrir.addEventListener('click', () => { abrir.disabled = true; abrirRuta(r.id).finally(() => { abrir.disabled = false; }); });
     fila.append(dato, abrir); cont.append(fila);
   }
   ver('lista');
@@ -308,7 +308,7 @@ $('subir').addEventListener('click', async () => {
 
 // ---- una ruta
 async function abrirRuta(id) {
-  try { pintarRuta((await api('/ruta?id=' + id)).ruta); } catch (err) { if (err.message !== 'sesion') aviso('msg-lista', err.message, 'err'); }
+  try { pintarRuta((await api('/ruta?id=' + id)).ruta); } catch (err) { if (err.message !== 'sesion') { aviso('msg-lista', err.message, 'err'); $('msg-lista').scrollIntoView({ block: 'center' }); } }
 }
 
 function filaAvit(a) {
@@ -502,7 +502,12 @@ function guiaCerrar() {
   window.scrollTo({ top: 0 });
   guiaId('btn-guia').focus({ preventScroll: true });
 }
-guiaId('btn-guia').addEventListener('click', () => { if (guiaPaso < 0) guiaMostrar(0); });
+guiaId('btn-guia').addEventListener('click', () => { 
+  if (guiaPaso >= 0) return;
+  // la guía va por las listas: con una ruta a medio editar se llevaba lo escrito sin avisar
+  if (sucio && !$('vista-ruta').hidden) { if (!confirm('Hay cambios sin guardar en esta ruta. ¿Ver la ayuda sin guardarlos?')) return; sucio = false; }
+  guiaMostrar(0);
+});
 guiaId('guia-saltar').addEventListener('click', guiaCerrar);
 guiaId('guia-atras').addEventListener('click', () => guiaMostrar(Math.max(0, guiaPaso - 1)));
 guiaId('guia-sig').addEventListener('click', () => guiaPaso >= GUIA.length - 1 ? guiaCerrar() : guiaMostrar(guiaPaso + 1));

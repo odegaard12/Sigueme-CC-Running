@@ -153,6 +153,7 @@ class Seguimiento : Service(), LocationListener {
     override fun onDestroy() {
         corriendo = false
         vigia.removeCallbacks(mirarGps)
+        nm().cancel(SIN_GPS)                  // parado: «Sin señal GPS» se quedaba en las notificaciones
         // PARAR: la web ya no se pone en marcha. ⚠️ Salvo que haya posiciones sin mandar: corrida entera sin cobertura, llegaban sin el
         // «empezar» y la web se quedaba en «Sin iniciar»
         if (pendientes(this) == 0) prefs(this).edit().putBoolean("empezar_pendiente", false).apply()

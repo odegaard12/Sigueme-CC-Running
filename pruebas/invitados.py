@@ -126,6 +126,8 @@ try:
     for malo in ([{'name': 'x', 'km': 999}], [{'name': '', 'km': 5}], [{'name': 'x'}], 'no lista', [{'name': 'x', 'km': 1}] * 31):
         st, d, _ = http('POST', '/api/invitado/ruta', {'id': rid, 'avituallamientos': malo}, ana)
         ok(st == 400, f'rechaza avituallamientos malos: {str(malo)[:30]}')
+    st, d, _ = http('POST', '/api/invitado/ruta', {'id': rid, 'avituallamientos': [{'name': 'Sta. Ana', 'km': 1}, {'name': 'Fuente', 'km': 999}]}, ana)
+    ok(st == 400 and '«Fuente»' in d['error'], '  y dice cuál está fuera de la ruta: ' + d['error'])
     st, d, _ = http('POST', '/api/invitado/ruta', {'id': rid, 'nombre': '<b>Mi trail</b>', 'avituallamientos': avit}, ana)
     ok(st == 200 and d['ruta']['avituallamientos'] == avit and d['ruta']['nombre'] == '<b>Mi trail</b>', 'guarda avituallamientos y nombre (el texto se queda como texto)')
     nsub = len(d['ruta']['subidas'])
