@@ -15,6 +15,8 @@ import bisect, hashlib, json, math, os, re, secrets, tempfile, threading
 from datetime import date, datetime, timedelta
 from hmac import compare_digest
 
+from directos import reemplazar
+
 USUARIO_RE = re.compile(r"^[a-z0-9]{3,20}$")
 ID_RE = re.compile(r"^[0-9a-f]{12}$")
 ALFABETO = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"      # sin I, L, O, 0, 1: no se confunden al copiarlas
@@ -51,7 +53,7 @@ def _escribir(ruta, datos):
             f.flush()
             os.fsync(f.fileno())
         os.chmod(tmp, 0o600)
-        os.replace(tmp, ruta)
+        reemplazar(tmp, ruta)
     except BaseException:
         try:
             os.unlink(tmp)

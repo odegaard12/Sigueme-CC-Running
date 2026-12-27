@@ -60,5 +60,15 @@ try:
 except urllib.error.HTTPError as e:
     st = e.code
 ok(st == 403, 'y un identificador inventado sigue dando 403')
+# guardar mientras alguien lee ese mismo fichero: en Windows daba un 500 suelto
+import tempfile
+f = os.path.join(tempfile.mkdtemp(), 'r.json'); inv._escribir(f, {'v': 1})
+def lector():
+    with open(f): time.sleep(0.15)
+h = threading.Thread(target=lector); h.start(); time.sleep(0.03)
+try: inv._escribir(f, {'v': 2})
+except OSError: pass
+h.join()
+ok(json.load(open(f)) == {'v': 2}, 'se guarda aunque otro esté leyendo el fichero')
 print('\nTODO BIEN' if not malos else f'\nFALLOS: {len(malos)}')
 sys.exit(0 if not malos else 1)

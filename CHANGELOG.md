@@ -15,6 +15,7 @@ release en GitHub.
 - Un resultado sin hora de llegada ya no enseña «Invalid Date».
 - La página del mapa también dice cuánto falta, con la hora de la carrera y no la de quien mira.
 - Invitados: en «Mis carreras» sale primero la que antes empieza (salía la más lejana), con las fechas escritas como en el resto de la web, y al apuntarse a una carrera el nombre ya viene puesto.
+- En Windows, guardar mientras alguien leía el mismo fichero podía fallar; ahora se espera un momento. En Linux no pasaba.
 
 ## v2.19.0
 

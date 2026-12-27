@@ -479,7 +479,7 @@ def escribir_json(nombre, datos):
             json.dump(datos, f, ensure_ascii=False, indent=1)
             f.flush()
             os.fsync(f.fileno())
-        os.replace(tmp, os.path.join(ROOT, nombre))
+        herramienta("directos").reemplazar(tmp, os.path.join(ROOT, nombre))
     except BaseException:
         try:
             os.unlink(tmp)
