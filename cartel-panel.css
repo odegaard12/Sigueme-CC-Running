@@ -57,7 +57,7 @@ a { color: var(--acento); }
 .ayuda-txt[hidden] { display: none; }
 .campo-cartel .topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; max-width: 1240px; margin: 0 auto; padding: 6px var(--m) 14px;
   background: none; border: 0; color: var(--texto); }
-.campo-cartel .topbar h1 { margin: 0; font: 400 clamp(1.9rem, 6vw, 2.8rem)/1.02 var(--display); text-transform: uppercase; color: var(--texto); }
+.campo-cartel .topbar h1 { margin: 0; font: 400 clamp(1.9rem, 6vw, 2.8rem)/1.14 var(--display); text-transform: uppercase; color: var(--texto); }
 .campo-cartel .topbar h1 span { color: inherit; }
 .sub-cab { color: var(--suave); font-weight: 500; }
 .pill-panel { border-radius: 999px; background: var(--sup2); color: var(--texto); border-color: var(--sup2); font-weight: 700; }

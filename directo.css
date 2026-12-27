@@ -35,7 +35,7 @@ a { color: inherit; }
 .cd-nav .ver-ficha span { display: none; }
 @media (min-width: 1000px) { .cd-nav .ver-ficha { width: auto; padding: 0 16px 0 4px; } .cd-nav .ver-ficha span { display: inline; }
   .cd-nav .compartir { width: auto; display: inline-flex; align-items: center; gap: 8px; padding: 0 16px 0 14px; font: 700 .9rem var(--cuerpo); } .cd-nav .compartir .t { display: inline; } }
-.cd-titulo { font-size: clamp(1.9rem, 6vw, 2.8rem); line-height: 1.02; margin: 18px var(--m) 8px; overflow-wrap: anywhere; }
+.cd-titulo { font-size: clamp(1.9rem, 6vw, 2.8rem); line-height: 1.14; margin: 16px var(--m) 6px; overflow-wrap: anywhere; text-wrap: balance; }
 .cd-datos { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 0 var(--m); color: var(--suave); font-size: 0.9rem; }
 .pill-estado { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: var(--sup2);
   color: var(--texto); font-weight: 800; font-size: 0.75rem; letter-spacing: 0.04em; text-transform: uppercase; }
@@ -68,7 +68,7 @@ a { color: inherit; }
 .ficha-carrera dd, .ficha-specs dd { margin: 0; font-weight: 700; }
 .ficha-bici-bloque h3 { font: 400 1.15rem/1 var(--display); text-transform: uppercase; margin: 16px 0 0; }
 .aviso-resultado { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 12px; }
-.aviso-titulo { grid-column: 1; margin: 0; font: 400 clamp(1.4rem, 5vw, 2rem)/1 var(--display); text-transform: uppercase; }
+.aviso-titulo { grid-column: 1; margin: 0; font: 400 clamp(1.4rem, 5vw, 2rem)/1.14 var(--display); text-transform: uppercase; }
 .aviso-sub { grid-column: 1; margin: 0; color: var(--suave); font-size: 0.9rem; }
 .btn-repeticion { grid-column: 2; grid-row: 1 / span 2; }
 @media (max-width: 520px) {

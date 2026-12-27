@@ -4,6 +4,18 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.18.0
+
+**Títulos, botones y tarjetas, en su sitio**
+
+- Las tildes y la Ñ de un título de dos líneas ya no se meten en la línea de arriba, y las dos líneas quedan parejas: antes se quedaba una palabra suelta abajo.
+- En el móvil, los dos botones de una carrera o de una ruta van en la misma fila.
+- En el ordenador, las tarjetas de las rutas llenan todo su hueco; cada una tenía un margen distinto.
+- En el mapa, el recorrido ya no pasa por debajo de los botones de acercar y alejar.
+- El resultado de una carrera no repite el nombre, el tiempo ni el ritmo cuando son los mismos, y corriendo la cadencia sale en pasos por minuto, no en «rpm».
+- App: la pestaña «Rutas» tiene el mismo estilo que «Carrera». Cada ruta sale con su dibujo; al abrirla, el recorrido con los avituallamientos, el perfil y el botón del GPX siempre abajo.
+- App: el texto secundario es gris, como en la web, y al llegar a meta ya no sigue poniendo «Carrera en marcha».
+
 ## v2.17.0
 
 **El mapa entra sin saltos**

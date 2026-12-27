@@ -44,7 +44,7 @@ class MainActivity : Activity() {
     private val fondoC = Color.rgb(12, 15, 14)
     private val tarjetaC = Color.rgb(21, 27, 23)
     private val textoC = Color.rgb(244, 247, 230)
-    private val apagadoC = Color.rgb(181, 192, 106)
+    private val apagadoC = Color.rgb(154, 165, 150)
     private val verdeC = Color.rgb(217, 242, 74)
     private val rojoC = Color.rgb(255, 138, 122)
     private val ambarC = Color.rgb(243, 201, 105)
@@ -192,7 +192,7 @@ class MainActivity : Activity() {
         secundarios = fila
 
         // cómo funciona, en tres líneas
-        val como = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(4.px(), 20.px(), 4.px(), 0) }
+        val como = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 20.px(), 0, 0) }
         como.addView(texto(22f, textoC).apply { text = "Cómo funciona"; typeface = anton; isAllCaps = true; setPadding(0, 0, 0, 6.px()) })
         como.addView(texto(15f, apagadoC).apply {
             setLineSpacing(0f, 1.2f)
@@ -214,7 +214,7 @@ class MainActivity : Activity() {
         caja.addView(como)
         caja.addView(texto(13f, apagadoC).apply {
             text = "Versión " + (try { packageManager.getPackageInfo(packageName, 0).versionName } catch (e: Exception) { null } ?: "")
-            setPadding(4.px(), 8.px(), 4.px(), 0)
+            setPadding(0, 8.px(), 0, 0)
         })
         vistaCarrera = ScrollView(this).apply { setBackgroundColor(fondoC); addView(caja) }
         pantallaRutas = RutasPantalla(this, prefs, { elegirPestana("carrera") },
@@ -580,6 +580,7 @@ class MainActivity : Activity() {
         fijar(redTxt, (cabecera + when {
             !activo -> ""
             prefs.getBoolean("empezar_pendiente", false) -> "\nLa web se pondrá en marcha en cuanto haya cobertura"
+            meta > 0 && !mal -> ""                          // ya dice «En meta»: debajo seguía «Carrera en marcha»
             else -> prefs.getString("web_estado", null)?.takeIf { it.isNotBlank() }?.let { "\n" + it.replaceFirstChar { c -> c.uppercase() } } ?: ""
         }).trim())
 

@@ -1825,10 +1825,16 @@ function pintarResultado() {
   ponerTexto('m-dist', num(r.distancia_km));
   ponerTexto('m-time', fmtHM(r.tiempo_oficial_s));
   ponerVelocidad('m-speed-avg', r.velocidad_media_mov, 'en movimiento');
-  if (r.tiempo_oficial_s) { ponerVelocidad('m-speed-total', r.distancia_km / (r.tiempo_oficial_s / 3600), 'media total'); verCasilla('speed-total', true); }
+  if (r.tiempo_oficial_s) {
+    ponerVelocidad('m-speed-total', r.distancia_km / (r.tiempo_oficial_s / 3600), 'de media'); verCasilla('speed-total', true);
+    // sin paradas, los dos son el mismo: se queda la media
+    if (document.getElementById('m-speed-avg').textContent === document.getElementById('m-speed-total').textContent) verCasilla('speed-avg', false);
+  }
   cabeceraReal(r);
   ponerTexto('m-hr-avg', entero(r.pulso_medio));
-  ponerTexto('m-cad-avg', entero(r.cadencia_media));
+  // corriendo son pasos; el reloj a veces cuenta los de un solo pie
+  ponerTexto('m-cad-avg', entero(!enBici() && r.cadencia_media < 110 ? r.cadencia_media * 2 : r.cadencia_media));
+  ponerTexto('m-cad-txt', enBici() ? 'rpm de media' : 'pasos/min');
   // el resultado va arriba, antes del mapa: era lo primero que había que ver
   // y quedaba debajo del mapa y la leyenda
   const estado = document.getElementById('estado-carrera');
@@ -1844,7 +1850,8 @@ function pintarResultado() {
   const etiqueta = document.querySelector('#stat-limite + i');
   if (etiqueta) etiqueta.textContent = CARRERA.limite_h ? 'de ' + String(CARRERA.limite_h).replace('.', ',') + ' h' : 'de tiempo';
   document.getElementById('live-updated').textContent =
-    r.carrera + ' · datos del ' + (enBici() ? 'ciclocomputador' : 'reloj') + ' · ' + fmtHM(r.tiempo_movimiento_s) + ' en movimiento';
+    'Datos del ' + (enBici() ? 'ciclocomputador' : 'reloj') +
+    (r.tiempo_movimiento_s && fmtHM(r.tiempo_movimiento_s) !== fmtHM(r.tiempo_oficial_s) ? ' · ' + fmtHM(r.tiempo_movimiento_s) + ' en movimiento' : '');
   // mapa y perfil completos, la foto en meta
   if (totalRouteKm) {
     currentKm = totalRouteKm;

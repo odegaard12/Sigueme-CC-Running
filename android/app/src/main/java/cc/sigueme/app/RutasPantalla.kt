@@ -8,7 +8,6 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
@@ -29,7 +28,7 @@ import kotlin.math.cos
 class TrazaView(c: Context, private val puntos: List<DoubleArray>, private val tintaTraza: Int) : View(c) {
     private val d = c.resources.displayMetrics.density
     private val pincel = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE; strokeWidth = 3f * d; strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND; color = tintaTraza
+        style = Paint.Style.STROKE; strokeWidth = 2.5f * d; strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND; color = tintaTraza
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -42,7 +41,7 @@ class TrazaView(c: Context, private val puntos: List<DoubleArray>, private val t
         val ancho = (xs.maxOrNull() ?: 0.0) - x0
         val alto = (ys.maxOrNull() ?: 0.0) - y0
         val lado = maxOf(ancho, alto).takeIf { it > 0 } ?: 1.0
-        val esc = (minOf(width, height) - 12f * d) / lado
+        val esc = (minOf(width, height) - 8f * d) / lado
         val ox = (width - ancho * esc) / 2
         val oy = (height - alto * esc) / 2
         val path = Path()
@@ -57,51 +56,47 @@ class TrazaView(c: Context, private val puntos: List<DoubleArray>, private val t
 
 /** El perfil de altura de una ruta, con los avituallamientos marcados. */
 class PerfilView(c: Context, private val perfil: List<DoubleArray>, private val avits: List<Double>,
-                 private val lima: Int, private val panel: Int, private val gris: Int, private val tinta: Int) : View(c) {
+                 lima: Int, gris: Int, private val fondo: Int) : View(c) {
     private val d = c.resources.displayMetrics.density
-    private val relleno = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = lima }
-    private val fondo = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = panel }
-    private val linea = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2f * d; color = tinta }
-    private val letra = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 11f * d; color = gris; typeface = Typeface.DEFAULT_BOLD }
+    private val relleno = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = lima; alpha = 217 }
+    private val linea = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2f * d; color = fondo }
+    private val letra = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 12f * c.resources.displayMetrics.scaledDensity; color = gris }
+    private val es = Locale("es", "ES")
     init { if (perfil.size > 1) contentDescription = "Perfil: de ${perfil.minOf { it[1] }.toInt()} a ${perfil.maxOf { it[1] }.toInt()} metros de altura" }
 
     override fun onDraw(canvas: Canvas) {
-        canvas.drawRoundRect(RectF(0f, 0f, width.toFloat(), height.toFloat()), 6f * d, 6f * d, fondo)
         if (perfil.size < 2) return
-        val izq = 44f * d; val der = 12f * d; val arriba = 12f * d; val abajo = 24f * d
+        val abajo = letra.textSize + 8f * d
         val total = perfil.last()[0].takeIf { it > 0 } ?: 1.0
-        val eMin = Math.floor((perfil.minOf { it[1] }) / 10) * 10
-        val eMax = (Math.ceil((perfil.maxOf { it[1] }) / 10) * 10).let { if (it <= eMin) eMin + 10 else it }
-        fun x(dist: Double) = (izq + (width - izq - der) * dist / total).toFloat()
-        fun y(e: Double) = (height - abajo - (height - abajo - arriba) * (e - eMin) / (eMax - eMin)).toFloat()
-        val path = Path()
-        path.moveTo(x(0.0), height - abajo)
-        for (p in perfil) path.lineTo(x(p[0]), y(p[1]))
-        path.lineTo(x(total), height - abajo)
-        path.close()
-        canvas.drawPath(path, relleno)
-        for (a in avits) {
-            canvas.drawLine(x(a), arriba, x(a), height - abajo, linea)
-            val txt = String.format(Locale("es", "ES"), "%.1f", a)
-            canvas.drawText(txt, x(a) - letra.measureText(txt) / 2, height - 7f * d, letra)
+        val eMin = perfil.minOf { it[1] }
+        val eMax = maxOf(perfil.maxOf { it[1] }, eMin + 10)
+        val suelo = height - abajo
+        fun x(dist: Double) = (width * dist / total).toFloat()
+        // el punto más bajo también se ve: una franja fina, no un hueco
+        fun y(e: Double) = (suelo - 4f * d - (suelo - 4f * d) * (e - eMin) / (eMax - eMin)).toFloat()
+        val path = Path().apply {
+            moveTo(0f, suelo)
+            for (p in perfil) lineTo(x(p[0]), y(p[1]))
+            lineTo(width.toFloat(), suelo); close()
         }
-        canvas.drawText("${eMax.toInt()} m", 4f * d, arriba + 8f * d, letra)
-        canvas.drawText("${eMin.toInt()} m", 4f * d, height - abajo - 2f * d, letra)
-        val fin = String.format(Locale("es", "ES"), "%.1f km", total)
-        canvas.drawText(fin, width - der - letra.measureText(fin), height - 7f * d, letra)
+        canvas.drawPath(path, relleno)
+        for (a in avits) canvas.drawLine(x(a), 0f, x(a), suelo, linea)
+        val alturas = "de ${eMin.toInt()} a ${perfil.maxOf { it[1] }.toInt()} m de altura"
+        canvas.drawText(alturas, 0f, height - 4f * d, letra)
+        val fin = String.format(es, "%.1f km", total)
+        canvas.drawText(fin, width - letra.measureText(fin), height - 4f * d, letra)
     }
 }
 
 /** La pestaña «Rutas» de la app: la portada con las rutas publicadas y la pantalla de cada una, en el
- *  mismo estilo cartel que la web (lima, negro y letra condensada). */
+ *  mismo estilo que Carrera: el dibujo, el nombre y el botón siempre abajo. */
 class RutasPantalla(private val act: Activity, private val prefs: SharedPreferences,
                     private val irACarrera: () -> Unit,
                     private val avisar: (String, String, List<Pair<String, () -> Unit>>) -> Unit) {
     private val lima = Color.rgb(217, 242, 74)
     private val tinta = Color.rgb(12, 15, 14)
     private val papel = Color.rgb(244, 247, 230)
-    private val apagado = Color.rgb(181, 192, 106)
-    private val panel = Color.rgb(21, 27, 23)
+    private val apagado = Color.rgb(154, 165, 150)
     private val anton: Typeface = try { Typeface.createFromAsset(act.assets, "fonts/Anton-Regular.ttf") } catch (e: Exception) { Typeface.DEFAULT_BOLD }
     private fun Int.px() = (this * act.resources.displayMetrics.density).toInt()
     private val es = Locale("es", "ES")
@@ -110,22 +105,21 @@ class RutasPantalla(private val act: Activity, private val prefs: SharedPreferen
     private val contLista = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
     private val scrollLista = ScrollView(act).apply { setBackgroundColor(tinta); addView(contLista) }
     private val contDetalle = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
-    private val scrollDetalle = ScrollView(act).apply { setBackgroundColor(tinta); addView(contDetalle); visibility = View.GONE }
+    private val scrollDetalle = ScrollView(act).apply { addView(contDetalle) }
+    private val pie = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL; setPadding(20.px(), 10.px(), 20.px(), 6.px()) }
+    private val vistaDetalle = LinearLayout(act).apply {
+        orientation = LinearLayout.VERTICAL; setBackgroundColor(tinta); visibility = View.GONE
+        addView(scrollDetalle, LinearLayout.LayoutParams(-1, 0, 1f)); addView(pie)
+    }
+    private val dibujo = RecorridoView(act).apply { contentDescription = "Dibujo del recorrido" }
     private var cargando = false
     private var abierta: String? = null     // la ruta que se está viendo
     private var bajando = false             // una descarga del GPX a la vez (el doble toque bajaba dos copias)
 
-    init { vista.addView(scrollLista); vista.addView(scrollDetalle) }
+    init { vista.addView(scrollLista); vista.addView(vistaDetalle) }
 
     private fun url() = prefs.getString("url", null)
     private fun km(v: Double) = String.format(es, "%.1f", v)
-
-    /** El nombre del sitio, del dominio del servidor (odegaard12.online → ODEGAARD12); sin dominio, «PARA EL RELOJ». */
-    private fun sitio(): String {
-        val h = try { Uri.parse(url() ?: "").host ?: "" } catch (e: Exception) { "" }
-        val n = h.removePrefix("www.").substringBefore('.')
-        return if (n.isEmpty() || n.all { it.isDigit() }) "PARA EL RELOJ" else n.uppercase()
-    }
 
     private fun t(txt: String, size: Float, color: Int, fuente: Typeface? = null) = TextView(act).apply {
         text = txt; textSize = size; setTextColor(color); typeface = fuente ?: Typeface.DEFAULT_BOLD
@@ -143,17 +137,6 @@ class RutasPantalla(private val act: Activity, private val prefs: SharedPreferen
         }
     }
 
-    private fun botonCartel(txt: String, relleno: Boolean, accion: () -> Unit) = TextView(act).apply {
-        text = txt.uppercase(); textSize = 20f; typeface = anton; gravity = Gravity.CENTER
-        setTextColor(if (relleno) lima else tinta); minimumHeight = 56.px(); setPadding(16.px(), 12.px(), 16.px(), 12.px())
-        background = GradientDrawable().apply {
-            cornerRadius = 6.px().toFloat()
-            if (relleno) setColor(tinta) else { setColor(Color.TRANSPARENT); setStroke(3.px(), tinta) }
-        }
-        setOnClickListener { accion() }
-        pulsable(this)
-    }
-
     private fun botonClaro(txt: String, accion: () -> Unit) = TextView(act).apply {
         text = txt.uppercase(); textSize = 20f; typeface = anton; gravity = Gravity.CENTER
         setTextColor(tinta); minimumHeight = 56.px(); setPadding(16.px(), 12.px(), 16.px(), 12.px())
@@ -164,7 +147,7 @@ class RutasPantalla(private val act: Activity, private val prefs: SharedPreferen
 
     // ---------------------------------------------------------------- la portada
     fun mostrar() {
-        scrollDetalle.visibility = View.GONE
+        vistaDetalle.visibility = View.GONE
         scrollLista.visibility = View.VISIBLE
         val u = url()
         if (u == null) { pintarLista(null, false); return }
@@ -181,18 +164,16 @@ class RutasPantalla(private val act: Activity, private val prefs: SharedPreferen
 
     /** Vuelve de una ruta a la lista; false si ya estaba en la lista. */
     fun atras(): Boolean {
-        if (scrollDetalle.visibility != View.VISIBLE) return false
-        scrollDetalle.visibility = View.GONE
+        if (vistaDetalle.visibility != View.VISIBLE) return false
+        vistaDetalle.visibility = View.GONE
         scrollLista.visibility = View.VISIBLE
         return true
     }
 
-    private fun cabeceraLista(): View {
-        val c = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(lima); setPadding(20.px(), 16.px(), 20.px(), 22.px()) }
-        c.addView(t("RUTAS\n" + sitio(), 58f, tinta, anton).apply { setLineSpacing(0f, 0.95f); includeFontPadding = false })
-        c.addView(t("Mira la ruta, descarga el GPX y sal.", 16f, tinta).apply { setPadding(0, 14.px(), 0, 0) })
-        c.addView(t("Huawei · Amazfit · Garmin · Coros", 14f, tinta).apply { setPadding(0, 4.px(), 0, 0) })
-        return c
+    private fun cabeceraLista() = LinearLayout(act).apply {
+        orientation = LinearLayout.VERTICAL; setPadding(20.px(), 24.px(), 20.px(), 6.px())
+        addView(t("Rutas", 40f, papel, anton).apply { includeFontPadding = false })
+        addView(t("Mira la ruta y llévala al reloj.", 16f, apagado, Typeface.DEFAULT).apply { setPadding(0, 6.px(), 0, 0) })
     }
 
     private fun mensaje(txt: String) = t(txt, 17f, papel).apply { setPadding(0, 22.px(), 0, 14.px()); setLineSpacing(0f, 1.15f) }
@@ -200,14 +181,14 @@ class RutasPantalla(private val act: Activity, private val prefs: SharedPreferen
     private fun pintarLista(rs: List<Rutas.Resumen>?, sinCobertura: Boolean) {
         contLista.removeAllViews()
         contLista.addView(cabeceraLista())
-        val cuerpo = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL; setPadding(16.px(), 8.px(), 16.px(), 28.px()) }
+        val cuerpo = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL; setPadding(20.px(), 8.px(), 20.px(), 28.px()) }
         when {
             url() == null -> {
                 cuerpo.addView(mensaje("Conecta la app con tu servidor para ver aquí las rutas que se publican en la web."))
                 cuerpo.addView(botonClaro("Ir a «Carrera»") { irACarrera() })
             }
             rs == null -> {
-                cuerpo.addView(mensaje("No se pudieron cargar las rutas. Mira la cobertura y prueba otra vez."))
+                cuerpo.addView(mensaje("No se han podido cargar las rutas. Mira la cobertura y prueba otra vez."))
                 cuerpo.addView(botonClaro("Reintentar") { mostrar() })
             }
             rs.isEmpty() -> cuerpo.addView(mensaje("Todavía no hay rutas publicadas."))
@@ -219,27 +200,16 @@ class RutasPantalla(private val act: Activity, private val prefs: SharedPreferen
         contLista.addView(cuerpo)
     }
 
-    private fun cifra(valor: String, unidad: String, ancho: Int) = LinearLayout(act).apply {
-        orientation = LinearLayout.VERTICAL; gravity = Gravity.END
-        addView(t(valor, 26f, papel, anton).apply { includeFontPadding = false; gravity = Gravity.END; maxLines = 1 })
-        addView(t(unidad, 11f, apagado).apply { gravity = Gravity.END })
-        minimumWidth = ancho.px(); setPadding(8.px(), 0, 0, 0)          // lo que pida la cifra: «100,0» se partía en dos líneas
-        layoutParams = LinearLayout.LayoutParams(-2, -2)
-    }
+    private fun metros(v: Int) = String.format(es, "%,d", v)
 
     private fun fila(r: Rutas.Resumen, i: Int): View {
-        val f = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 14.px(), 0, 14.px()) }
-        val nombre = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
-        nombre.addView(t(r.nombre.uppercase(), 24f, papel, anton).apply { includeFontPadding = false; setLineSpacing(0f, 0.95f) })
-        if (r.autor.isNotEmpty()) nombre.addView(t("de ${r.autor}", 13f, apagado).apply { setPadding(0, 4.px(), 0, 0) })
-        f.addView(nombre, LinearLayout.LayoutParams(0, -2, 1f))
-        val traza = FrameLayout(act).apply {
-            background = GradientDrawable().apply { cornerRadius = 4.px().toFloat(); setColor(lima) }
-            addView(TrazaView(act, r.traza, tinta), FrameLayout.LayoutParams(-1, -1))
-        }
-        f.addView(traza, LinearLayout.LayoutParams(76.px(), 54.px()).apply { leftMargin = 10.px(); rightMargin = 10.px() })
-        f.addView(cifra(km(r.km), "KM", 52))
-        f.addView(cifra(r.desnivel.toString(), "D+", 50))
+        val f = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 10.px(), 0, 10.px()) }
+        f.addView(TrazaView(act, r.traza, lima), LinearLayout.LayoutParams(88.px(), 68.px()).apply { rightMargin = 16.px() })
+        val datos = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
+        datos.addView(t(r.nombre, 18f, papel))
+        datos.addView(t("${km(r.km)} km · ${metros(r.desnivel)} m D+", 15f, apagado, Typeface.DEFAULT).apply { setPadding(0, 2.px(), 0, 0) })
+        if (r.autor.isNotEmpty()) datos.addView(t("de ${r.autor}", 14f, apagado, Typeface.DEFAULT))
+        f.addView(datos, LinearLayout.LayoutParams(0, -2, 1f))
         f.setOnClickListener { abrir(r) }
         pulsable(f)
         f.alpha = 0f; f.translationY = 14.px().toFloat()
@@ -250,7 +220,7 @@ class RutasPantalla(private val act: Activity, private val prefs: SharedPreferen
     // ---------------------------------------------------------------- una ruta
     private fun abrir(r: Rutas.Resumen) {
         scrollLista.visibility = View.GONE
-        scrollDetalle.visibility = View.VISIBLE
+        vistaDetalle.visibility = View.VISIBLE
         scrollDetalle.scrollTo(0, 0)
         abierta = r.id
         pintarDetalle(r, null, true)
@@ -258,68 +228,65 @@ class RutasPantalla(private val act: Activity, private val prefs: SharedPreferen
         thread {
             val d = Rutas.detalle(u, r.id)
             act.runOnUiThread {
-                if (!act.isFinishing && !act.isDestroyed && scrollDetalle.visibility == View.VISIBLE && abierta == r.id) pintarDetalle(r, d, false)
+                if (!act.isFinishing && !act.isDestroyed && vistaDetalle.visibility == View.VISIBLE && abierta == r.id) pintarDetalle(r, d, false)
             }
         }
     }
 
-    private fun dato(valor: String, unidad: String) = LinearLayout(act).apply {
-        orientation = LinearLayout.VERTICAL
-        addView(t(valor, 44f, tinta, anton).apply { includeFontPadding = false })
-        addView(t(unidad, 12f, tinta))
-        setPadding(0, 0, 28.px(), 12.px())
-    }
+    private fun titulo(txt: String) = t(txt, 24f, papel, anton).apply { setPadding(0, 26.px(), 0, 4.px()); includeFontPadding = false }
 
     private fun pintarDetalle(r: Rutas.Resumen, d: Rutas.Detalle?, cargandoAun: Boolean) {
-        contDetalle.removeAllViews()
-        val cab = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(lima); setPadding(20.px(), 12.px(), 20.px(), 22.px()) }
-        cab.addView(t("‹ RUTAS", 18f, tinta, anton).apply {
-            setPadding(0, 4.px(), 0, 10.px()); minimumHeight = 44.px(); gravity = Gravity.CENTER_VERTICAL
+        contDetalle.removeAllViews(); pie.removeAllViews()
+        contDetalle.setPadding(20.px(), 8.px(), 20.px(), 24.px()); contDetalle.clipToPadding = false
+        contDetalle.addView(t("‹ Rutas", 16f, lima).apply {
+            minimumHeight = 48.px(); minimumWidth = 88.px(); gravity = Gravity.CENTER_VERTICAL
             setOnClickListener { atras() }; pulsable(this)
-        })
-        cab.addView(t(r.nombre.uppercase(), if (r.nombre.length > 22) 34f else 46f, tinta, anton).apply { includeFontPadding = false; setLineSpacing(0f, 0.95f) })
-        if (r.autor.isNotEmpty()) cab.addView(t("Ruta de ${r.autor}", 14f, tinta).apply { setPadding(0, 10.px(), 0, 0) })
-        val datos = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 16.px(), 0, 6.px()) }
-        datos.addView(dato(km(r.km), "KM")); datos.addView(dato(r.desnivel.toString(), "D+"))
-        if (d != null && d.avits.isNotEmpty()) datos.addView(dato(d.avits.size.toString(), if (d.avits.size == 1) "AVIT." else "AVITS."))
-        if (d != null && d.subidas.isNotEmpty()) datos.addView(dato(d.subidas.size.toString(), if (d.subidas.size == 1) "SUBIDA" else "SUBIDAS"))
-        cab.addView(datos)
-        cab.addView(botonCartel("Descargar GPX para el reloj", true) { bajarGpx(r) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 8.px() })
-        cab.addView(botonCartel("Ver el mapa en la web", false) { abrirEnNavegador("${url()}/r/${r.id}") }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 10.px() })
-        contDetalle.addView(cab)
-
-        val cuerpo = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL; setPadding(16.px(), 18.px(), 16.px(), 32.px()) }
+        }, LinearLayout.LayoutParams(-2, -2))
+        // con lo que trae la lista ya se dibuja; al llegar el detalle solo se le ponen los avituallamientos
+        if (cargandoAun) dibujo.poner(r.plan(), 0.0, false) else d?.plan?.let { dibujo.poner(it, 0.0, false, dibujar = false) }
+        if (d?.plan != null || r.traza.size > 1)
+            contDetalle.addView(dibujo, LinearLayout.LayoutParams(-1, 220.px()).apply { leftMargin = -20.px(); rightMargin = -20.px() })
+        contDetalle.addView(t(r.nombre, 34f, papel, anton).apply { includeFontPadding = false; setPadding(0, 10.px(), 0, 6.px()) })
+        val av = d?.avits?.size ?: r.avituallamientos
+        val su = d?.subidas?.size ?: 0
+        contDetalle.addView(t(listOfNotNull("${km(r.km)} km", "${metros(r.desnivel)} m D+",
+            if (av > 0) "$av avituallamiento" + (if (av == 1) "" else "s") else null,
+            if (su > 0) "$su subida" + (if (su == 1) "" else "s") else null,
+            r.autor.takeIf { it.isNotEmpty() }?.let { "de $it" }).joinToString(" · "), 16f, apagado, Typeface.DEFAULT))
         when {
-            cargandoAun -> cuerpo.addView(mensaje("Cargando la ruta…"))
-            d == null -> cuerpo.addView(mensaje("No se pudo cargar el detalle: sin cobertura o la ruta ya no está publicada. El GPX se puede descargar igual si hay cobertura."))
+            cargandoAun -> contDetalle.addView(t("Cargando el perfil…", 15f, apagado, Typeface.DEFAULT).apply { setPadding(0, 18.px(), 0, 0) })
+            d == null -> contDetalle.addView(mensaje("No se han podido cargar el perfil ni los avituallamientos. Mira la cobertura y vuelve a abrir la ruta."))
             else -> {
-                if (d.perfil.size >= 2) cuerpo.addView(PerfilView(act, d.perfil, d.avits.map { it.second }, lima, panel, apagado, tinta),
-                    LinearLayout.LayoutParams(-1, 150.px()))
+                if (d.perfil.size >= 2) contDetalle.addView(PerfilView(act, d.perfil, d.avits.map { it.second }, lima, apagado, tinta),
+                    LinearLayout.LayoutParams(-1, 112.px()).apply { topMargin = 18.px() })
                 if (d.avits.isNotEmpty()) {
-                    cuerpo.addView(t("AVITUALLAMIENTOS", 28f, papel, anton).apply { setPadding(0, 26.px(), 0, 6.px()); includeFontPadding = false })
-                    d.avits.forEach { cuerpo.addView(filaDato(it.first.uppercase(), "", km(it.second), "KM", km(maxOf(0.0, d.km - it.second)), "A META")) }
+                    contDetalle.addView(titulo("Avituallamientos"))
+                    d.avits.forEach { contDetalle.addView(filaDato(it.first, "faltan ${km(maxOf(0.0, d.km - it.second))} km", "km ${km(it.second)}")) }
                 }
                 if (d.subidas.isNotEmpty()) {
-                    cuerpo.addView(t("SUBIDAS", 28f, papel, anton).apply { setPadding(0, 26.px(), 0, 6.px()); includeFontPadding = false })
+                    contDetalle.addView(titulo("Subidas"))
                     d.subidas.forEach {
-                        cuerpo.addView(filaDato("SUBE ${it.n}", "km ${km(it.inicio)} a ${km(it.fin)} · ${String.format(es, "%.1f", it.pendiente)} %",
-                            "+${it.desnivel}", "M", km(it.largo), "KM"))
+                        contDetalle.addView(filaDato("Del km ${km(it.inicio)} al ${km(it.fin)}", "${km(it.largo)} km al ${String.format(es, "%.1f", it.pendiente)} %",
+                            "+${metros(it.desnivel)} m"))
                     }
                 }
-                cuerpo.addView(t("Los primeros y últimos metros de cada ruta no se muestran.", 12f, apagado).apply { setPadding(0, 26.px(), 0, 0) })
+                contDetalle.addView(t("Los primeros y últimos metros de cada ruta no se muestran.", 13f, apagado, Typeface.DEFAULT).apply { setPadding(0, 24.px(), 0, 0) })
             }
         }
-        contDetalle.addView(cuerpo)
+        pie.addView(botonClaro("GPX para el reloj") { bajarGpx(r) }, LinearLayout.LayoutParams(-1, -2))
+        pie.addView(t("Ver el mapa en la web", 16f, lima).apply {
+            gravity = Gravity.CENTER; minimumHeight = 48.px()
+            setOnClickListener { abrirEnNavegador("${url()}/r/${r.id}") }; pulsable(this)
+        }, LinearLayout.LayoutParams(-1, -2))
     }
 
-    private fun filaDato(nombre: String, sub: String, v1: String, u1: String, v2: String, u2: String): View {
-        val f = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 10.px(), 0, 10.px()) }
-        val n = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
-        n.addView(t(nombre, 22f, papel, anton).apply { includeFontPadding = false })
-        if (sub.isNotEmpty()) n.addView(t(sub, 13f, apagado).apply { setPadding(0, 4.px(), 0, 0) })
-        f.addView(n, LinearLayout.LayoutParams(0, -2, 1f))
-        f.addView(cifra(v1, u1, 64)); f.addView(cifra(v2, u2, 64))
-        return f
+    private fun filaDato(nombre: String, sub: String, valor: String) = LinearLayout(act).apply {
+        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 9.px(), 0, 9.px())
+        addView(LinearLayout(act).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(t(nombre, 17f, papel)); addView(t(sub, 14f, apagado, Typeface.DEFAULT))
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        addView(t(valor, 23f, papel, anton).apply { maxLines = 1; setPadding(12.px(), 0, 0, 0) })
     }
 
     // ---------------------------------------------------------------- el GPX para el reloj

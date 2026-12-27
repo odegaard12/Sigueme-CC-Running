@@ -1,7 +1,7 @@
 """Banco de pruebas: el servidor REAL con una carrera inventada de 3 km (hacia el
 norte desde 40.8, -4.0), para que la app del emulador la corra de verdad.
 Deja el identificador en /tmp/banco/id y se queda sirviendo en :8800."""
-import hashlib, json, os, pathlib, shutil, subprocess, sys, time, urllib.request
+import hashlib, json, math, os, pathlib, shutil, subprocess, sys, time, urllib.request
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -53,7 +53,12 @@ plan = json.loads(pedir('/api/plan', {'device_id': ID}).read())
 codigo = json.loads(pedir('/api/live', {'action': 'invitado_crear', 'usuario': 'banco2', 'dias': 30}).read())['codigo']
 r = pedir('/api/invitado/login', {'usuario': 'banco2', 'codigo': codigo}); invitada = r.headers['Set-Cookie'].split(';')[0]
 galleta_admin, galleta = galleta, invitada
-ruta_inv = json.loads(pedir('/api/invitado/gpx?nombre=Ruta%20de%20prueba', ('<gpx><trk><trkseg>' + pts + '</trkseg></trk></gpx>').encode(), 'application/gpx+xml').read())['ruta']
+# con curvas y subidas inventadas: en las capturas se ve cómo queda el dibujo de una ruta de verdad
+curva = []
+for i in range(201):
+    t = 2 * math.pi * i / 200; radio = 0.42 * (1 + 0.22 * math.sin(3 * t + 0.6) + 0.11 * math.sin(5 * t + 2))
+    curva.append(f'<trkpt lat="{40.8 + radio * math.sin(t) * g:.6f}" lon="{-4.0 + radio * math.cos(t) * g / math.cos(math.radians(40.8)):.6f}"><ele>{930 + 28 * math.sin(2 * t) + 9 * math.sin(5 * t):.1f}</ele></trkpt>')
+ruta_inv = json.loads(pedir('/api/invitado/gpx?nombre=Ruta%20de%20prueba', ('<gpx><trk><trkseg>' + ''.join(curva) + '</trkseg></trk></gpx>').encode(), 'application/gpx+xml').read())['ruta']
 pedir('/api/invitado/ruta', {'id': ruta_inv['id'], 'publica': True, 'ocultar_m': 0, 'avituallamientos': [{'name': 'Fuente del banco', 'km': 1.5}]})
 galleta = galleta_admin
 print('servidor listo:', len(plan.get('avisos', [])), 'avisos,', len(plan.get('ruta', [])), 'puntos de ruta')

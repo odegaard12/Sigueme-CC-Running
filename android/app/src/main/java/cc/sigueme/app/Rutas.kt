@@ -17,10 +17,14 @@ import java.text.Normalizer
  *  puede (parseLista y parseDetalle), para probarlo en la JVM. */
 object Rutas {
     class Resumen(val id: String, val nombre: String, val autor: String, val km: Double, val desnivel: Int,
-                  val avituallamientos: Int, val traza: List<DoubleArray>)
+                  val avituallamientos: Int, val traza: List<DoubleArray>) {
+        fun plan(): Plan? = plan(JSONArray(traza.map { JSONArray(listOf(it[0], it[1])) }), km, null)
+    }
     class Subida(val n: Int, val inicio: Double, val fin: Double, val desnivel: Int, val largo: Double, val pendiente: Double)
     class Detalle(val id: String, val nombre: String, val autor: String, val km: Double, val desnivel: Int,
-                  val perfil: List<DoubleArray>, val avits: List<Pair<String, Double>>, val subidas: List<Subida>)
+                  val perfil: List<DoubleArray>, val avits: List<Pair<String, Double>>, val subidas: List<Subida>,
+                  /** Para dibujarla como una carrera (RecorridoView); null si no trae el recorrido. */
+                  val plan: Plan?)
 
     private fun pares(a: JSONArray?): List<DoubleArray> =
         (0 until (a?.length() ?: 0)).map { i -> a!!.getJSONArray(i).let { doubleArrayOf(it.getDouble(0), it.getDouble(1)) } }
@@ -45,7 +49,13 @@ object Rutas {
                 val s = su!!.getJSONObject(it)
                 Subida(s.optInt("n", it + 1), s.optDouble("inicio", 0.0), s.optDouble("fin", 0.0), s.optInt("desnivel_m", 0),
                     s.optDouble("largo_km", 0.0), s.optDouble("pendiente", 0.0))
-            })
+            }, plan(o.optJSONArray("coords"), o.optDouble("distancia_km", 0.0), av))
+    }
+
+    private fun plan(coords: JSONArray?, km: Double, avits: JSONArray?): Plan? {
+        if (coords == null || coords.length() < 2) return null
+        return Plan(JSONObject().put("ruta", coords).put("avituallamientos", avits ?: JSONArray())
+            .put("carrera", JSONObject().apply { if (km > 0) put("distancia_km", km as Any) }).toString())
     }
 
     private fun get(url: String): ByteArray {

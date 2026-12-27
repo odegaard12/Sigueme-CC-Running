@@ -12,7 +12,7 @@ import android.view.animation.DecelerateInterpolator
 import kotlin.math.abs
 import kotlin.math.cos
 
-/** El recorrido de la carrera en grande, sin mapa: lo hecho en azul, lo que falta en verde, los avituallamientos y tú. */
+/** El recorrido de una carrera o de una ruta en grande, sin mapa: lo hecho en azul, lo que falta en verde, los avituallamientos y tú. */
 class RecorridoView(c: Context) : View(c) {
     private val d = c.resources.displayMetrics.density
     private val lima = Color.rgb(217, 242, 74)
@@ -31,11 +31,11 @@ class RecorridoView(c: Context) : View(c) {
     private var ys = FloatArray(0)
     private val todo = Path()
 
-    fun poner(p: Plan?, k: Double, enMarcha: Boolean) {
+    fun poner(p: Plan?, k: Double, enMarcha: Boolean, dibujar: Boolean = true) {
         val nuevo = p !== plan
         if (nuevo) {
             plan = p; encajar()
-            ValueAnimator.ofFloat(0f, 1f).apply {
+            if (!dibujar) { trazado = 1f; invalidate() } else ValueAnimator.ofFloat(0f, 1f).apply {
                 duration = 900; interpolator = DecelerateInterpolator()
                 addUpdateListener { trazado = it.animatedValue as Float; invalidate() }
             }.start()

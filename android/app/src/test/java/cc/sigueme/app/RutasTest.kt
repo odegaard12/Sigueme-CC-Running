@@ -24,10 +24,13 @@ class RutasTest {
 
     @Test fun leeElDetalle() {
         val d = Rutas.parseDetalle("""{"id":"a1b2c3d4e5f6","nombre":"Hoces","autor":"","distancia_km":21.1,"desnivel_m":299,
-            "perfil":[[0,900],[10,950],[21.1,920]],"avituallamientos":[{"name":"Fuente","km":7.5}],
+            "coords":[[-4.0,40.8],[-3.9,40.85],[-3.8,40.8]],"perfil":[[0,900],[10,950],[21.1,920]],"avituallamientos":[{"name":"Fuente","km":7.5}],
             "subidas":[{"n":1,"inicio":3.2,"fin":5.2,"desnivel_m":120,"largo_km":2.0,"pendiente":6.0}]}""")
         assertEquals("Hoces", d.nombre); assertEquals(3, d.perfil.size); assertEquals(950.0, d.perfil[1][1], 0.0)
         assertEquals("Fuente", d.avits[0].first); assertEquals(7.5, d.avits[0].second, 0.0)
+        // con el recorrido se dibuja como una carrera; sin él, no se cae
+        assertEquals(21.1, d.plan!!.km.last(), 0.001); assertEquals("Fuente", d.plan!!.avituallamientos[0].second)
+        assertEquals(null, Rutas.parseDetalle("""{"id":"a"}""").plan)
         assertEquals(1, d.subidas[0].n); assertEquals(120, d.subidas[0].desnivel); assertEquals(6.0, d.subidas[0].pendiente, 0.0)
     }
 

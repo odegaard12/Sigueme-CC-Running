@@ -284,7 +284,7 @@ function arrancarMapa(d) {
     style: { version: 8, sources: { sat: { type: 'raster', tileSize: 256, maxzoom: 18, attribution: 'Esri, Maxar, Earthstar Geographics',
       tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'] } },
       layers: [{ id: 'sat', type: 'raster', source: 'sat' }] },
-    bounds: [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], fitBoundsOptions: { padding: 40 } });
+    bounds: [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], fitBoundsOptions: { padding: window.HUECO_BOTONES } });
   mapa.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
   // 3D: el mismo satélite sobre el relieve real (AWS Terrain Tiles); 2D lo deja plano otra vez
   const ctrl = document.createElement('div'); ctrl.className = 'mapa-ctrl';

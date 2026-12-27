@@ -72,7 +72,7 @@ function dibujarMapa(r) {
       style: { version: 8, sources: { sat: { type: 'raster', tileSize: 256, maxzoom: 18, attribution: 'Esri, Maxar, Earthstar Geographics',
         tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'] } },
         layers: [{ id: 'sat', type: 'raster', source: 'sat' }] },
-      bounds: [[r.bbox[0], r.bbox[1]], [r.bbox[2], r.bbox[3]]], fitBoundsOptions: { padding: 40 }
+      bounds: [[r.bbox[0], r.bbox[1]], [r.bbox[2], r.bbox[3]]], fitBoundsOptions: { padding: window.HUECO_BOTONES }
     });
     tapa.mapa(map);
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');

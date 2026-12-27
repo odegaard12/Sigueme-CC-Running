@@ -52,7 +52,7 @@
   footer.pie { max-width: 680px; margin: 0 auto; padding: 24px 16px calc(24px + env(safe-area-inset-bottom)); font-size: .85rem; color: var(--suave); } .msg.ok { color: var(--accent); } .msg.err { color: #ff8a7a; }
   .ruta-fila { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-top: 1px solid var(--border); }
   .ruta-fila:first-of-type { border-top: 0; }
-  .ruta-fila .dato { flex: 1; min-width: 0; } .ruta-fila b { display: block; overflow-wrap: anywhere; font: 400 1.5rem/1.05 var(--display); text-transform: uppercase; }
+  .ruta-fila .dato { flex: 1; min-width: 0; } .ruta-fila b { display: block; overflow-wrap: anywhere; font: 400 1.5rem/1.14 var(--display); text-transform: uppercase; }
   .paso { display: flex; gap: 12px; margin: 0 0 12px; } .paso .n { flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--accent);
     color: var(--tinta); font: 400 1.1rem/30px var(--display); text-align: center; }
   .avit { display: grid; grid-template-columns: 1fr 92px 44px; gap: 8px; margin-top: 8px; align-items: center; }
@@ -69,7 +69,7 @@
   .boton.claro { background: transparent; color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
   .nota-dir { color: var(--muted); font-size: .9rem; margin: 8px 0 0; } .listo-dir { margin: 12px 0 0; font-weight: 700; }
   .dir-item { padding: 14px 0; border-top: 1px solid var(--border); } .dir-item:first-of-type { border-top: 0; }
-  .dir-item b { display: block; font: 400 1.5rem/1.05 var(--display); text-transform: uppercase; overflow-wrap: anywhere; }
+  .dir-item b { display: block; font: 400 1.5rem/1.14 var(--display); text-transform: uppercase; overflow-wrap: anywhere; }
   .dir-item .listo-cab { color: var(--accent); font: 400 1.2rem/1 var(--display); text-transform: uppercase; margin: 0 0 6px; }
   /* pestañas del panel del invitado: las mismas que el del dueño */
   .pest-panel { display: flex; gap: 4px; padding: 4px; margin: 0 0 16px; background: var(--sup); border-radius: 14px; }
@@ -88,7 +88,7 @@
   @keyframes entra { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
   @media (prefers-reduced-motion: reduce) { .entra { animation: none; } .btn { transition: none; } }
 </style>
-<link rel="stylesheet" href="/cartel-panel.css?v=22">
+<link rel="stylesheet" href="/cartel-panel.css?v=23">
 <link rel="stylesheet" href="/menu.css?v=4">
 <style>.ver-clave{display:flex;gap:8px;align-items:center;margin:8px 0 4px;font-size:.95rem;color:var(--suave,#aab)}.ver-clave input{width:20px;height:20px;margin:0}.nota-acceso{margin:18px 0 0;font-size:.85rem;opacity:.7}</style>
 </head>
@@ -233,7 +233,7 @@
 <script src="/avisos-movil.js?v=5"></script>
 <script src="/directo-movil.js?v=8"></script>
 <script src="/foto-corredor.js?v=3"></script>
-<script src="/marca-usuario.js?v=21"></script>
+<script src="/marca-usuario.js?v=22"></script>
 <script src="/mis-rutas.js?v=41"></script>
 </body>
 </html>

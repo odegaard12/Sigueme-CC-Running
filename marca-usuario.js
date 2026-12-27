@@ -124,25 +124,26 @@ window.marcaUsuario();
 // El recorrido dibujado mientras llega el mapa, en el mismo sitio y con el mismo trazo que tendrá en él (Mercator, norte arriba):
 // el satélite aparece debajo y la línea no se mueve. «coords» en [lon, lat]; arriba y abajo, lo que tapan los botones y el perfil.
 window.croquisMapa = function (caja, coords, o) {
-  o = Object.assign({ margen: 40, arriba: 0, abajo: 0 }, o);
+  o = Object.assign({ margen: 40, arriba: 0, abajo: 0, derecha: 0 }, o);
   const mer = la => Math.log(Math.tan(Math.PI / 4 + la * Math.PI / 360)) * 180 / Math.PI, xs = coords.map(p => p[0]), ys = coords.map(p => mer(p[1]));
   const x0 = Math.min(...xs), y1 = Math.max(...ys), W = Math.max(...xs) - x0 || 1e-6, H = y1 - Math.min(...ys) || 1e-6;
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('class', 'croquis'); svg.setAttribute('aria-hidden', 'true');
   svg.innerHTML = '<path class="borde"/><path pathLength="1"/>'; caja.prepend(svg);
   let w = 0, h = 0, k = 1;
-  const c = { svg, punto: p => [w / 2 + (p[0] - x0 - W / 2) * k, (o.arriba + h - o.abajo) / 2 + (y1 - mer(p[1]) - H / 2) * k], alCambiar: null };
+  const c = { svg, punto: p => [(w - o.derecha) / 2 + (p[0] - x0 - W / 2) * k, (o.arriba + h - o.abajo) / 2 + (y1 - mer(p[1]) - H / 2) * k], alCambiar: null };
   const dibuja = () => {
     w = caja.clientWidth; h = caja.clientHeight; if (!w || !h) return;
-    k = Math.max(1e-6, Math.min((w - 2 * o.margen) / W, (h - o.arriba - o.abajo - 2 * o.margen) / H));
+    k = Math.max(1e-6, Math.min((w - o.derecha - 2 * o.margen) / W, (h - o.arriba - o.abajo - 2 * o.margen) / H));
     const d = 'M' + coords.map(p => c.punto(p).map(v => v.toFixed(1))).join('L'); svg.querySelectorAll('path').forEach(p => p.setAttribute('d', d));
     if (c.alCambiar) c.alCambiar();
   };
   dibuja(); if (window.ResizeObserver) new ResizeObserver(dibuja).observe(caja);
   return c;
 };
+window.HUECO_BOTONES = { top: 40, bottom: 40, left: 40, right: 64 };      // el recorrido no pasa por debajo de + y −
 // lo mismo, como tapa de un mapa: se va al tener las fotos (o a los 8 s, o en cuanto lo mueven). Sin mapa, se queda de plano fijo.
 window.tapaMapa = function (cont, coords) {
-  const el = document.createElement('div'); el.className = 'tapa-mapa'; cont.prepend(el); window.croquisMapa(el, coords);
+  const el = document.createElement('div'); el.className = 'tapa-mapa'; cont.prepend(el); window.croquisMapa(el, coords, { derecha: 24 });
   const txt = document.createElement('span'); txt.textContent = 'Cargando el mapa…'; el.append(txt);
   const fuera = () => { el.classList.add('fuera'); setTimeout(() => el.remove(), 700); };
   return {
