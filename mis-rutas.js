@@ -27,7 +27,8 @@ function ver(vista) {
   if (vista === 'login') { const g = $('btn-guia'); if (g) g.hidden = true; }
   if (!yaEstaba) window.scrollTo(0, 0);      // al guardar no se salta arriba: el «Guardado» quedaba fuera de la vista
 }
-function fecha(iso) { const [a, m, d] = iso.split('-'); return d + '/' + m + '/' + a; }
+const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+function fecha(iso) { const [a, m, d] = iso.split('-'); return Number(d) + ' ' + MESES[m - 1] + ' ' + a; }
 
 async function api(ruta, opciones = {}) {
   let res;
@@ -126,7 +127,8 @@ async function cargarDirectos(abierta) {
   }
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt) e.textContent = txt; return e; };
   const peso = x => x.estado === 'en_directo' ? 0 : x.estado === 'terminada' ? 2 : 1;
-  d.directos.sort((a, b) => peso(a) - peso(b));
+  const cuando = x => x.fecha + x.hora_salida;      // próximas: la que antes sale; terminadas: la última corrida
+  d.directos.sort((a, b) => peso(a) - peso(b) || (peso(a) === 2 ? cuando(b).localeCompare(cuando(a)) : cuando(a).localeCompare(cuando(b))));
   for (const c of d.directos) {
     if (c.ident) { try { localStorage.setItem('directo.' + c.id, c.ident); localStorage.setItem('directo.' + c.id + '.cuenta', acceso.usuario); localStorage.removeItem('directo.' + c.id + '.anonimo'); } catch (e) { /* da igual */ } }
     const item = el('div', 'dir-item');
@@ -254,7 +256,7 @@ async function cargarAbiertas() {
   for (const c of d.abiertas) {
     const item = el('div', 'dir-item');
     item.append(el('b', '', c.nombre), el('span', 'sub', fecha(c.fecha) + ' · salida ' + c.hora_salida + (c.corredores.length ? ' · ' + window.nombres(c.corredores) : '')));
-    const nom = el('input'); nom.type = 'text'; nom.maxLength = 30; nom.placeholder = 'Tu nombre en el mapa'; nom.value = nombreGuardado; nom.setAttribute('aria-label', 'Tu nombre en el mapa');
+    const nom = el('input'); nom.type = 'text'; nom.maxLength = 30; nom.placeholder = 'Tu nombre en el mapa'; nom.value = nombreGuardado || acceso.nombre || ''; nom.setAttribute('aria-label', 'Tu nombre en el mapa');
     const ap = el('button', 'btn principal', 'Apuntarme'); ap.type = 'button';
     const msg = el('div', 'msg');
     ap.addEventListener('click', async () => {

@@ -131,7 +131,7 @@ with sync_playwright() as p:
     # nadie la cerró: al día siguiente
     vivo = json.load(open(W / 'live.json')); atras = 26 * 3600
     v2 = dict(vivo, started_at=(datetime.fromisoformat(vivo['started_at']) - timedelta(seconds=atras)).isoformat(), data_at=(datetime.fromisoformat(vivo['data_at']) - timedelta(seconds=atras)).isoformat(), gps_t=vivo['gps_t'] - atras)
-    json.dump(v2, open(W / 'live.json', 'w')); w.goto(U + '/index.html', wait_until='domcontentloaded'); hasta(lambda: 'Sin llegada registrada' in w.inner_text('body')); t = w.inner_text('body')
+    w.goto('about:blank'); json.dump(v2, open(W / 'live.json', 'w')); w.goto(U + '/index.html', wait_until='domcontentloaded'); hasta(lambda: 'Sin llegada registrada' in w.inner_text('body')); t = w.inner_text('body')
     ok('Sin llegada registrada' in t and 'estará ahora' not in t and 'Meta ~' not in t, 'la carrera de ayer que nadie cerró dice «Sin llegada registrada», sin crono ni previsiones')
     json.dump(vivo, open(W / 'live.json', 'w'))
     # se fue a casa en coche sin cerrar

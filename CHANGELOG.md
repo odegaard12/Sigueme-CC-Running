@@ -4,6 +4,18 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.20.0
+
+**Lo que viene, claro y por orden**
+
+- Cuánto falta para la salida se dice igual en la portada, en «Mi panel» y en el directo de una carrera próxima, que no lo decía. Desde dos días, se cuentan los del calendario: del 27 por la noche al 30 son tres.
+- Portada: las carreras próximas van antes que las ya corridas, y las demás no se llaman también «Próxima carrera».
+- «Mis carreras»: las próximas, por fecha, con el día encima del nombre en el móvil; «Ver» ya no ocupa toda la fila.
+- Una carrera sin recorrido subido lo dice y enseña sus kilómetros oficiales. Antes salía un mapa de otra parte, huecos vacíos y un botón para bajar un GPX que no existía. Al subirlo, aparece solo.
+- Un resultado sin hora de llegada ya no enseña «Invalid Date».
+- La página del mapa también dice cuánto falta, con la hora de la carrera y no la de quien mira.
+- Invitados: en «Mis carreras» sale primero la que antes empieza (salía la más lejana), con las fechas escritas como en el resto de la web, y al apuntarse a una carrera el nombre ya viene puesto.
+
 ## v2.19.0
 
 **Encontrar una carrera y moverse con el teclado**

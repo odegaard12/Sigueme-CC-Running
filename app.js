@@ -42,6 +42,11 @@ function diaCarrera() {
   const d = new Date(CARRERA.fecha + 'T12:00:00');
   return isNaN(d) ? '' : d.toLocaleDateString('es-ES', { weekday: 'long', day: '2-digit', month: '2-digit', ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) }).replace(',', '');
 }
+// lo que falta para la salida, con la hora de la carrera y no la de quien mira
+function msHastaSalida() {
+  const t = Date.parse(CARRERA.fecha + 'T' + CARRERA.hora_salida + ':00Z');
+  return isNaN(t) ? 0 : t + t - Date.parse(new Date(t).toLocaleString('sv-SE', { timeZone: CARRERA.zona_horaria }).replace(' ', 'T') + 'Z') - Date.now();
+}
 function pintarCarrera() {
   const c = CARRERA, corredor = c.corredor || {};
   const sl = document.getElementById('stat-limite');
@@ -655,12 +660,22 @@ precargado('carrera.json', () => jsonConReintento('carrera.json'))
 
 // la ruta y el perfil son imprescindibles: si fallan (404/5xx, sin red) se reintentan solos, cada vez más espaciados
 function jsonConReintento(url, intento = 0) {
-  return fetchConTiempo(url, 30000).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+  return fetchConTiempo(url, 30000).then(r => { if (r.status === 404 && url === 'route.geojson') sinRuta(true); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
     .catch(() => new Promise(ok => setTimeout(ok, Math.min(30000, 2000 * 2 ** intento))).then(() => jsonConReintento(url, intento + 1)));
 }
 
+// carrera puesta pero sin GPX todavía: salía un mapa de otra parte y «— km». Se dice, y al subirla aparece sola
+const NO_GUARDADO = 'Esta carrera no tiene el recorrido guardado.';
+function sinRuta(si) {
+  const caja = document.querySelector('.map-wrap'); let p = document.getElementById('sin-ruta');
+  if (!si) { if (p) { p.remove(); caja.classList.remove('sin-ruta'); document.getElementById('stat-gain').parentNode.hidden = false; } return; }
+  if (!p) { p = document.createElement('p'); p.id = 'sin-ruta'; p.textContent = resultado ? NO_GUARDADO : 'El recorrido aún no está subido. Cuando lo esté, sale aquí solo.'; caja.append(p); caja.classList.add('sin-ruta'); }
+  const pon = (id, v) => { const b = document.getElementById(id); if (!b.dataset.real) { b.textContent = v || '—'; b.parentNode.hidden = !v; } };
+  pon('stat-dist', CARRERA.distancia_km && numKm(CARRERA.distancia_km)); pon('stat-gain', CARRERA.desnivel_m && miles(CARRERA.desnivel_m));
+}
 precargado('route.geojson', () => jsonConReintento('route.geojson'))
   .then(geojson => {
+    sinRuta(false); document.getElementById('stat-dist').parentNode.hidden = false;
     routeGeojson = geojson;
     const props = geojson.features[0].properties;
     if (!document.getElementById('stat-dist').dataset.real) document.getElementById('stat-dist').textContent = numKm(props.distance_km);
@@ -1691,7 +1706,7 @@ function pollLive() {
           ponerTexto('estado-carrera', 'Salida a las ' + hora + ' · aún no ha llegado ninguna señal de su móvil');
           estado.classList.add('previo');
         } else if (!haArrancado) {
-          ponerTexto('estado-carrera', 'Sale a las ' + hora + (diaCarrera() ? ' · ' + diaCarrera() : '') + ' · esta página se actualiza sola');
+          ponerTexto('estado-carrera', 'Sale a las ' + hora + (diaCarrera() ? ' · ' + diaCarrera() : '') + (msHastaSalida() > 0 ? ' · ' + window.faltan(msHastaSalida()).toLowerCase() : '') + '. Esta página se actualiza sola.');
           estado.classList.add('previo');
         } else {
           const pr = previsiones(doneKm, data.data_at);
@@ -1813,9 +1828,10 @@ function cabeceraReal(r) {
 }
 
 function pintarResultado() {
-  const r = resultado;
+  const r = resultado; if (!r.distancia_km) r.distancia_km = CARRERA.distancia_km;      // sin la medida del reloj, la oficial
+  const falta = document.getElementById('sin-ruta'); if (falta) falta.textContent = NO_GUARDADO;
   ['speed', 'hr', 'grad', 'left'].forEach(n => verCasilla(n, false));
-  ['dist', 'time', 'speed-avg'].forEach(n => verCasilla(n, true));
+  ['dist', 'time'].forEach(n => verCasilla(n, true)); verCasilla('speed-avg', !!r.velocidad_media_mov);
   // pulso y cadencia solo si el FIT los trae (si no, salían casillas con «—»)
   verCasilla('hr-avg', r.pulso_medio != null);
   verCasilla('cad', r.cadencia_media != null);
@@ -1843,7 +1859,7 @@ function pintarResultado() {
   ponerTexto('aviso-titulo', 'Terminada en ' + fmtHM(r.tiempo_oficial_s));
   // corto a propósito: en el móvil pequeño partía en dos líneas (el "de 12 h"
   // ya sale en la cabecera)
-  ponerTexto('aviso-sub', num(r.distancia_km) + ' km · llegada a las ' + horaCarrera(r.llegada));
+  ponerTexto('aviso-sub', [r.distancia_km ? num(r.distancia_km) + ' km' : '', r.llegada ? 'llegada a las ' + horaCarrera(r.llegada) : ''].filter(Boolean).join(' · '));
   document.getElementById('aviso-resultado').hidden = false;
   ponerTexto('sec-ahora', 'Resultado');
   ponerTexto('stat-limite', fmtHM(r.tiempo_oficial_s)); document.getElementById('stat-limite').parentElement.hidden = false;

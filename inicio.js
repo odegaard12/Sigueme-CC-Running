@@ -34,7 +34,7 @@ function fila(href, nombre, sub, puntos, c1, c2, i) {
   const a = document.createElement('a'); a.className = 'fila entra'; a.href = href; a.style.setProperty('--i', Math.min(i, 12));
   const n = document.createElement('div'); n.className = 'nombre'; n.textContent = nombre;
   if (sub) { const s = document.createElement('small'); s.textContent = sub; n.append(s); }
-  const t = document.createElement('div'); t.className = 'traza'; t.append(traza(puntos));
+  const t = document.createElement('div'); t.className = 'traza'; t.append(traza(puntos)); t.hidden = !(puntos && puntos.length > 1);      // sin recorrido no se deja un hueco gris
   a.append(n, t, cifra(...c1), cifra(...c2));
   return a;
 }
@@ -42,6 +42,7 @@ function fila(href, nombre, sub, puntos, c1, c2, i) {
 // la fila entera es un enlace: el GPX va debajo, en su propia línea
 function conGpx(f, href) {
   const d = document.createElement('div'); d.className = 'item-gpx';
+  if (!href) { d.append(f); return d; }
   const a = document.createElement('a'); a.className = 'mini-gpx'; a.href = href; a.textContent = 'Bajar el GPX'; a.setAttribute('download', '');
   d.append(f, a); return d;
 }
@@ -136,16 +137,14 @@ async function json(url) { try { const r = await Promise.race([fetch(url), new P
     : ultima ? (tiempo(ultima.tiempo_s) ? 'Terminada en ' + tiempo(ultima.tiempo_s) + '. Mírala entera en un minuto, con el mapa y el perfil.' : 'Terminada. Mira el recorrido, con el mapa y el perfil.')
     : estado ? 'El día de la carrera verás aquí su posición, su km y a qué hora llega.' : 'Todavía no hay carreras.';
   // cuenta atrás hasta la salida (hora de la web: la del que mira; vale para saber cuánto falta, no al segundo)
-  const salida = datos && !datos.en_marcha && datos.proxima && datos.proxima.fecha && datos.proxima.hora_salida
-    ? new Date(datos.proxima.salida_ts ? datos.proxima.salida_ts * 1000 : datos.proxima.fecha + 'T' + datos.proxima.hora_salida + ':00') : null;
-  if (salida && !isNaN(salida) && !heroDir && !ultima) {
+  const prox = estado !== 'Próxima carrera' ? null : heroDir || datos.proxima;
+  const salida = prox && prox.fecha && prox.hora_salida ? new Date(prox.salida_ts ? prox.salida_ts * 1000 : prox.fecha + 'T' + prox.hora_salida + ':00') : null;
+  if (salida && !isNaN(salida)) {
     const cuenta = $('hero-cuenta'); let recargada = Date.now() >= +salida;
     const pinta = () => {
       const m = Math.floor((salida - Date.now()) / 60000);
       if (m <= 0) { cuenta.hidden = true; if (Date.now() >= +salida && !recargada) { recargada = true; setTimeout(() => location.reload(), 70000); } return; }      // ya sale: a los 70 s (lo que dura la copia) la portada pasa a «En directo»
-      const d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60), mi = m % 60;
-      cuenta.textContent = 'Faltan ' + (d ? d + (d === 1 ? ' día' : ' días') + (h ? ' y ' + h + ' h' : '')
-        : h ? h + ' h' + (mi ? ' ' + mi + ' min' : '') : mi + ' min');
+      cuenta.textContent = window.faltan(salida - Date.now());
       cuenta.hidden = false;
     };
     pinta(); setInterval(pinta, 30000);
@@ -154,7 +153,7 @@ async function json(url) { try { const r = await Promise.race([fetch(url), new P
   if (cifras.length) { $('hero-cifras').append(...cifras.map(c => cifra(...c))); $('hero-cifras').hidden = false; }
   if (puntos && puntos.length > 1) { $('hero-traza').append(traza(puntos)); $('hero-traza').hidden = false; }
   if (texto) { boton.textContent = texto; boton.href = href; boton.hidden = false; }
-  if (gpx) { $('hero-gpx').href = gpx; $('hero-gpx').hidden = false; }
+  if (gpx && puntos && puntos.length > 1) { $('hero-gpx').href = gpx; $('hero-gpx').hidden = false; }
 
   const resto = lista.filter(c => c !== ultima);
   if (resto.length) {
@@ -163,30 +162,27 @@ async function json(url) { try { const r = await Promise.race([fetch(url), new P
       const f = fila('/' + c.slug + '/', c.nombre || c.slug, [fecha(c.fecha), c.lugar].filter(Boolean).join(' · '), c.traza,
         [c.distancia_km ? km(c.distancia_km) : '–', 'KM'], [tiempo(c.tiempo_s) || '–', tiempo(c.tiempo_s) ? 'TIEMPO' : ''], i);
       f.classList.add('carrera'); f.children[2].classList.add('km'); f.children[3].classList.add('t');
-      $('carreras').append(conGpx(f, '/' + c.slug + '/ruta-carrera.gpx'));
+      $('carreras').append(conGpx(f, c.traza && c.traza.length > 1 ? '/' + c.slug + '/ruta-carrera.gpx' : ''));
     });
   }
   // carreras en directo de varios corredores (v1.54): en directo, próximas y terminadas
-  const ESTADO = { en_directo: 'En directo', proxima: 'Próxima', terminada: 'Terminada' };
   const dirs = dirsTodas.filter(c => c !== heroDir && c.estado !== 'terminada');      // las terminadas ya están en «Carreras»
   if (dirs.length) {
     $('directos-sec').hidden = false;
     const vivas = copia ? 0 : dirs.filter(c => c.estado === 'en_directo').length, tit = $('directos-sec').querySelector('.sec-tit');
-    if (tit) tit.textContent = copia ? 'Carreras' : vivas === dirs.length ? 'En directo ahora' : vivas ? 'En directo y próximas' : dirs.length === 1 ? 'Próxima carrera' : 'Próximas carreras';
+    if (tit) tit.textContent = copia ? 'Carreras' : vivas === dirs.length ? 'En directo ahora' : vivas ? 'En directo y próximas' : estado === 'Próxima carrera' ? (dirs.length === 1 ? 'Otra carrera próxima' : 'Otras carreras próximas') : dirs.length === 1 ? 'Próxima carrera' : 'Próximas carreras';
     dirs.slice(0, 6).forEach((c, i) => {
       const mejor = c.corredores.filter(x => x.tiempo_s).sort((a, b) => a.tiempo_s - b.tiempo_s)[0];
-      const f = fila('/d/' + c.id, c.nombre, [copia || c.estado === 'en_directo' ? '' : ESTADO[c.estado], fecha(c.fecha) + ' · ' + c.hora_salida, window.nombres(c.corredores.map(x => x.nombre + (x.tiempo_s ? ' ' + tiempo(x.tiempo_s) : '')).filter(Boolean))].filter(Boolean).join(' · '),
+      const f = fila('/d/' + c.id, c.nombre, [vivas && c.estado === 'proxima' ? 'Próxima' : '', fecha(c.fecha) + ' · ' + c.hora_salida, window.nombres(c.corredores.map(x => x.nombre + (x.tiempo_s ? ' ' + tiempo(x.tiempo_s) : '')).filter(Boolean))].filter(Boolean).join(' · '),
         c.traza, [c.distancia_km ? km(c.distancia_km) : '–', 'KM'], mejor ? [tiempo(mejor.tiempo_s), 'MEJOR'] : [String(c.corredores.length), c.corredores.length === 1 ? 'CORREDOR' : 'CORREDORES'], i);
       if (c.estado === 'en_directo' && !copia) {           // la misma pastilla «● En directo» que en la página de la carrera
         const pl = document.createElement('span'); pl.className = 'pill-hero vivo'; pl.textContent = sinSalir(c) ? 'A punto de salir' : 'En directo';
         const n = f.querySelector('.nombre'); n.prepend(pl, document.createElement('br'));
       }
-      $('directos').append(c.estado === 'terminada' ? conGpx(f, '/d/' + c.id + '/ruta.gpx') : f);
+      $('directos').append(f);
     });
-    // con una carrera en directo, esa sección sube justo debajo del título para que se vea lo primero
-    if (vivas) {
-      const sec = $('directos-sec'), car = $('carreras-sec'); if (car) car.parentNode.insertBefore(sec, car);
-    }
+    // lo que se corre ahora o está por correr, antes que lo ya corrido
+    $('carreras-sec').before($('directos-sec'));
   }
   listo();
   const rutas = ((await pub) || {}).rutas || [];

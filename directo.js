@@ -76,7 +76,7 @@ function pintar(d) {
   // terminada: ya no hay directo que compartir ni salidas/llegadas que avisar
   $('compartir').textContent = d.estado === 'terminada' ? 'Compartir la carrera' : 'Compartir el directo';
   const av = document.getElementById('btn-avisos'); if (av) av.hidden = d.estado === 'terminada';
-  const e = $('estado'); e.textContent = d.estado === 'en_directo' && ahora() < d.salida_ts * 1000 ? 'A punto de salir' : ESTADO[d.estado] || ''; e.hidden = false; e.classList.toggle('vivo', d.estado === 'en_directo');
+  const e = $('estado'); e.textContent = d.estado === 'en_directo' && ahora() < d.salida_ts * 1000 ? 'A punto de salir' : (ESTADO[d.estado] || '') + (d.estado === 'proxima' && d.salida_ts * 1000 > ahora() ? ' · ' + window.faltan(d.salida_ts * 1000 - ahora()).toLowerCase() : ''); e.hidden = false; e.classList.toggle('vivo', d.estado === 'en_directo');
   $('linea').textContent = [fecha(d.fecha) + ' · salida ' + d.hora_salida, d.distancia_km ? km(d.distancia_km) + '\u00a0km' : '',
     d.desnivel_m ? '+' + miles(d.desnivel_m) + '\u00a0m' : ''].filter(Boolean).join(' · ');
   $('sec-clas').hidden = d.estado === 'proxima';      // antes de salir no hay clasificación: quién corre ya sale arriba
@@ -152,7 +152,7 @@ function verEnMapa(cid) {
   mapa.flyTo({ center: m.getLngLat(), zoom: Math.max(mapa.getZoom(), 14.5) });
   Object.keys(marcas).forEach(k => { if (k !== cid && marcas[k].getPopup().isOpen()) marcas[k].togglePopup(); });   // solo el del elegido
   const p = m.getPopup(); if (p && !p.isOpen()) m.togglePopup();
-  document.getElementById('mapa').scrollIntoView({ block: 'center', behavior: 'smooth' });
+  document.getElementById('mapa').scrollIntoView({ block: 'center', behavior: QUIETO ? 'auto' : 'smooth' });
 }
 
 const ABANICO = [[0, 0], [28, 0], [-28, 0], [0, -28], [0, 28], [28, -28], [-28, -28], [28, 28], [-28, 28]];

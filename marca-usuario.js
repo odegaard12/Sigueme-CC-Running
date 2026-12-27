@@ -37,6 +37,13 @@ window.compartirEnlace = async function (titulo, url, b, hecho) {
 // Los nombres de una carrera de varios: con treinta apuntados era un muro de texto
 window.nombres = l => l.length > 5 ? l.slice(0, 4).join(', ') + ' y ' + (l.length - 4) + ' más' : l.join(', ');
 // Hora a la que se espera a alguien; si es otro día lo dice: en un ultra, «13:59» parecía dentro de un rato y era mañana
+// lo que falta para la salida, igual en todas las páginas: desde dos días, los del calendario (del 27 por la noche al 30 son 3)
+window.cuantoFalta = ms => {
+  const m = Math.floor(ms / 60000), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60), mi = m % 60;
+  const dia = t => Date.parse(new Date(t).toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' })), ya = Date.now();
+  return d > 1 ? (dia(ya + ms) - dia(ya)) / 86400000 + ' días' : d ? '1 día' + (h ? ' y ' + h + ' h' : '') : h ? h + ' h' + (mi ? ' ' + mi + ' min' : '') : Math.max(1, mi) + ' min';
+};
+window.faltan = ms => { const c = window.cuantoFalta(ms); return (/^1 \S+$/.test(c) ? 'Falta ' : 'Faltan ') + c; };
 window.horaPrevista = (t, ahora, zona = 'Europe/Madrid') => {
   const con = (ms, o) => new Date(ms).toLocaleString('es-ES', { ...o, timeZone: zona }), dia = { year: 'numeric', month: 'numeric', day: 'numeric' };
   return con(t, { hour: '2-digit', minute: '2-digit' }) + (con(t, dia) === con(ahora, dia) ? '' : ' (' + con(t, { weekday: 'short' }).replace('.', '') + ')');
