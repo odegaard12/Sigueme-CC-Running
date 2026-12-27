@@ -233,7 +233,7 @@ $('m-amazfit-copiar').onclick = () => $('m-copiar').click();
 $('m-copiar').onclick = async () => { try { await navigator.clipboard.writeText($('m-qr').dataset.url || ''); toast('Enlace copiado'); } catch (e) { toast('No se pudo copiar', true); } };
 
 // ---------- CARRERA: datos, ruta y avituallamientos, con un solo «Guardar» ----------
-let vistaCarrera = 'lista', DIRS = [], ARCH = [];
+let vistaCarrera = 'lista', DIRS = [], ARCH = [], faltaLista = false;
 // lo escrito y aún sin guardar: la ficha se vuelve a pintar tras cada acción (subir el GPX, la foto…) y se perdía
 let BORRADOR = {}, avitTocado = false;
 const sinGuardar = () => avitTocado || Object.keys(BORRADOR).length > 0;
@@ -251,8 +251,9 @@ async function cargarCarrera() {
   if (!CFG) s.innerHTML = '<p class="sub">Cargando…</p>';
   try {
     const [cfg, dir, arch] = await Promise.all([api({ action: 'config' }),
-      fetch('/api/invitado/directos', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : {}).catch(() => ({})),
-      fetch('/api/carreras').then(r => r.ok ? r.json() : {}).catch(() => ({}))]);
+      fetch('/api/invitado/directos', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).catch(() => null),
+      fetch('/api/carreras').then(r => r.ok ? r.json() : null).catch(() => null)]);
+    faltaLista = !dir || !arch;
     CFG = cfg; DIRS = (dir && dir.directos) || []; ARCH = (arch && arch.carreras) || [];
   } catch (e) {
     if ($('c-guardar')) { toast(e.message, true); return; }      // con la ficha abierta no se borra lo que hay en pantalla
@@ -276,6 +277,7 @@ function pintarListaCarreras() {
   const dirFin = DIRS.filter(d => d.estado === 'terminada' && !(d.ident && ARCH.some(a => a.fecha === d.fecha && a.hora_salida === d.hora_salida)));
   const term = ARCH.concat(dirFin.map(d => ({ ...d, dir: true }))).sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
   $('sec-carrera').innerHTML = `<div class="tit"><h1>Mis carreras</h1><button class="btn p" type="button" id="c-nueva">+ Nueva carrera</button></div>
+    ${faltaLista ? '<div class="aviso" role="status"><b>Faltan carreras en esta lista</b>No se han podido cargar todas. <button class="btn t" type="button" id="c-otra">Reintentar</button></div>' : ''}
     <div class="caja" id="c-prox"><h2>Próximas</h2>${prox.length ? prox.map(x => x[1]).join('') : '<p class="sub">Ninguna. Para una nueva: abre una ruta en «Mis rutas» y ponle día y hora.</p>'}</div>
     <div class="caja" id="c-term"><h2>Terminadas</h2>${term.length ? term.map(a => `<div class="fila"><span class="km">${a.tiempo_s ? hm(a.tiempo_s) : ''}</span><div><b>${esc(a.nombre || a.slug)}</b><br><small>${esc([diaCorto(a.fecha), a.distancia_km ? km(a.distancia_km) + ' km' : '', a.dir ? window.nombres(a.corredores) : ''].filter(Boolean).join(' · '))}</small>${a.dir ? deMia(a, false) : ''}</div><a class="btn t" href="${a.dir ? '/d/' + encodeURIComponent(a.id) : '/' + encodeURIComponent(a.slug) + '/'}">Ver</a></div>`).join('') : '<p class="sub">Ninguna todavía.</p>'}</div>`;
   window.buscador($('c-term'), '.fila', 'carrera');
@@ -298,6 +300,7 @@ function pintarListaCarreras() {
     if (!confirm('¿Borrar «' + d.nombre + '» del ' + fechaEs(d.fecha) + '? Se borra para todos los apuntados y no se puede deshacer.')) return;
     await api({ action: 'directo_borrar', id: d.id }); toast('Borrada'); await cargarCarrera();
   }); });
+  if ($('c-otra')) $('c-otra').onclick = e => ocupado(e.currentTarget, cargarCarrera);
   $('c-nueva').onclick = () => { location.hash = 'rutas'; toast('Abre una ruta y ponle día y hora'); };
   $('sec-carrera').querySelectorAll('[data-abrir]').forEach(b => { b.onclick = () => { vistaCarrera = 'detalle'; pintarCarrera(); window.scrollTo(0, 0); }; });
 }
@@ -355,6 +358,7 @@ function pintarCarrera() {
   $('n-add').onclick = () => {
     const n = $('n-nombre').value.trim(), k = parseFloat($('n-km').value.replace(',', '.'));
     if (!n || !(k >= 0)) { toast('Pon el nombre y el km', true); return; }
+    const meta = parseFloat($('c-dist').value.replace(',', '.')); if (meta && k > meta) { toast('El km ' + km(k) + ' queda más allá de la meta (' + km(meta) + ' km)', true); $('n-km').focus(); return; }
     AVIT.push({ name: n, km: k }); AVIT.sort((a, b) => a.km - b.km);
     $('n-nombre').value = ''; $('n-km').value = ''; $('c-nuevo').hidden = true; $('c-anadir').hidden = false; avitTocado = true;
     pintarAvit(); toast('Añadido: pulsa «Guardar» para que quede');

@@ -102,9 +102,9 @@ window.marcaUsuario = function () {
             .then(r => r.ok ? r.json() : null).then(g => {
               const P = g && g.preparacion, L = (g && g.live) || {};
               if (!P || L.started_at || P.archivada) return;
-              const falta = !(P.nombre && P.fecha && P.hora_salida) || !P.ruta_km || (P.ruta_km && !P.avisos) || !P.id_largo || !(L.gps_t || P.app_at) || P.resultado_pendiente;
+              const falta = !(P.nombre && P.fecha && P.hora_salida) || !P.ruta_km || (P.ruta_km && !P.avisos && !P.sin_altitud) || !P.id_largo || !(L.gps_t || P.app_at || L.igpsport_at) || P.resultado_pendiente;
               if (!falta) return;
-              const d = document.createElement('span'); d.title = 'Falta algo por preparar';
+              const d = document.createElement('span'); d.title = 'Falta algo por preparar'; d.setAttribute('role', 'img'); d.setAttribute('aria-label', d.title);
               d.style.cssText = 'display:inline-block;width:8px;height:8px;border-radius:50%;background:#ff5a4e;margin-left:6px;vertical-align:2px';
               a.append(d);
             }).catch(() => {});

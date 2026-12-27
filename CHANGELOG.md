@@ -4,6 +4,16 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.21.0
+
+**Seguir a un corredor, de verdad**
+
+- Directo de varios: al tocar a un corredor el mapa va con él durante toda la carrera. Antes iba una vez y se le escapaba. Moverlo con el dedo lo suelta.
+- El ritmo por km ya no promete «sale en cuanto lleve el primer kilómetro» a quien ya terminó, ni cuando lo que falla es el servidor.
+- «Mis carreras»: si no se han podido cargar todas, lo dice y deja reintentar. Antes salía «Ninguna».
+- Un avituallamiento con el km pasado de la meta avisa al añadirlo, no al guardar.
+- El punto rojo de «Mi panel» cuenta lo mismo que «Hoy»: con una ruta sin altitud, o siguiendo con iGPSPORT, se quedaba puesto.
+
 ## v2.20.0
 
 **Lo que viene, claro y por orden**

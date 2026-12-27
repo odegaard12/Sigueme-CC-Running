@@ -124,7 +124,15 @@ function pintar(d) {
   if (elegido) verParciales();
 }
 
-function elegir(cid) { elegido = elegido === cid ? null : cid; pintar(datos); if (elegido) verEnMapa(cid); else verParciales(); }
+// al elegir a un corredor el mapa va a él y ya no lo suelta: si se acerca al borde, se vuelve a centrar. Mover el mapa a mano lo suelta
+let siguiendo = null;
+function seguir() {
+  const g = siguiendo && datos.corredores.find(x => x.cid === siguiendo);
+  if (!g || g.lat == null || g.lejos || mapa.isMoving()) return;
+  const pos = sitio(g).pos, p = mapa.project(pos), c = mapa.getContainer(), x = p.x / c.clientWidth, y = p.y / c.clientHeight;
+  if (x < 0.2 || x > 0.8 || y < 0.2 || y > 0.8) mapa.easeTo({ center: pos, duration: QUIETO ? 0 : 1500 });
+}
+function elegir(cid) { siguiendo = null; elegido = elegido === cid ? null : cid; pintar(datos); if (elegido) verEnMapa(cid); else verParciales(); }
 
 // las barras del ritmo de cada km del corredor elegido (se piden al servidor solo al elegirlo y al refrescar)
 async function verParciales() {
@@ -132,11 +140,12 @@ async function verParciales() {
   if (!g) { caja.hidden = true; return; }
   try {
     const r = await fetch('/api/directo/parciales?id=' + encodeURIComponent(ID) + '&cid=' + encodeURIComponent(g.cid));
-    const p = r.ok ? (await r.json()).parciales : [];
+    if (!r.ok) return;                                       // un fallo del servidor no es «aún no lleva un kilómetro»
+    const p = (await r.json()).parciales;
     if (elegido !== g.cid) return;
     caja.hidden = false;
     const barras = $('barras-km'); barras.textContent = '';
-    if (!p || !p.length) { $('parc-tit').textContent = g.nombre + ': su ritmo por km sale en cuanto lleve el primer kilómetro.'; barras.hidden = true; $('parc-pie').hidden = true; return; }
+    if (!p || !p.length) { $('parc-tit').textContent = g.nombre + (acabada() || g.situacion === 'en_meta' || g.situacion === 'retirado' ? ': no hay ritmo por km guardado.' : ': su ritmo por km sale en cuanto lleve el primer kilómetro.'); barras.hidden = true; $('parc-pie').hidden = true; return; }
     const mm = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
     const max = Math.max(...p), min = Math.min(...p);
     $('parc-tit').textContent = g.nombre + ' · ritmo por km (más rápido ' + mm(min) + ', más lento ' + mm(max) + ' min/km)';
@@ -149,6 +158,7 @@ async function verParciales() {
 function verEnMapa(cid) {
   const m = marcas[cid];
   if (!mapa || !m) { $('aviso-posicion').hidden = false; return; }       // aún sin posición: no hay dónde ir
+  siguiendo = cid;
   mapa.flyTo({ center: m.getLngLat(), zoom: Math.max(mapa.getZoom(), 14.5) });
   Object.keys(marcas).forEach(k => { if (k !== cid && marcas[k].getPopup().isOpen()) marcas[k].togglePopup(); });   // solo el del elegido
   const p = m.getPopup(); if (p && !p.isOpen()) m.togglePopup();
@@ -265,7 +275,7 @@ function pintarMarcas() {
     if (!g.foto && e2.classList.contains('con-foto')) { e2.classList.remove('con-foto'); e2.style.backgroundImage = ''; e2.textContent = iniciales(g.nombre); }      // la quitó: fuera también de quien ya miraba
     if (g.foto) { e2.classList.add('con-foto'); e2.style.backgroundImage = 'url(/d/' + ID + '/foto/' + g.cid + '.png?v=' + g.foto + ')'; e2.textContent = ''; }
   }
-  desolapar();
+  desolapar(); seguir();
 }
 
 // la línea del recorrido; si con mala cobertura no llegó a ponerse al cargar, se pone en la siguiente actualización
@@ -306,6 +316,7 @@ function arrancarMapa(d) {
   // ⚠️ 'style.load' y no 'load' ni isStyleLoaded(): esos esperan a las fotos del satélite, y con mala cobertura el mapa
   // se quedaba sin el recorrido (en una carrera terminada, para siempre: ya no se refresca)
   mapa.on('style.load', () => { estiloListo = true; ponerRuta(datos); pintarMarcas(); });
+  mapa.on('dragstart', () => { siguiendo = null; });
   mapa.on('zoomend', desolapar); mapa.on('rotateend', desolapar); mapa.on('pitchend', desolapar);
   // Safari: si el mapa termina de pintarse fuera de la pantalla, al bajar hasta él sale en negro (lo del 1/11)
   if ('IntersectionObserver' in window) new IntersectionObserver(es => { if (es.some(x => x.isIntersecting)) mapa.triggerRepaint(); }).observe($('mapa'));
