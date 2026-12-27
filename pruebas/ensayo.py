@@ -192,9 +192,11 @@ try:
     ok(st == 200 and b'Ensayo 2027' in html, 'la carrera archivada se ve en su dirección')
     st, html, _ = pedir('/carreras/', panel=False)
     ok(st == 200 and b'Ensayo 2027' in html, 'sale en el índice de carreras')
-    for f in ('resultado.json', 'carrera.json', 'route.geojson', 'rider.png', 'avisos.json'):
+    for f in ('resultado.json', 'carrera.json', 'route.geojson', 'rider.png'):
         st, _, _ = pedir('/2027-ensayo/' + f, panel=False)
         ok(st == 200, f'archivo: /2027-ensayo/{f}')
+    st, _, _ = pedir('/2027-ensayo/avisos.json', panel=False)
+    ok(st == 404, 'archivo: el plan de avisos no se sirve')
     # nombre con HTML en el índice: escapado
     c = json.loads((W / 'carreras/2027-ensayo/carrera.json').read_text(encoding='utf-8'))
     c['nombre'] = '<img src=x onerror=alert(1)>'
