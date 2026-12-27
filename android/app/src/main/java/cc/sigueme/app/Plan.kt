@@ -167,13 +167,26 @@ class Plan(json: String) {
          *  y «rampa»/«quedan» en la última línea. Antes el título era siempre
          *  «Sígueme CC» y todo iba en una línea que la pulsera cortaba. */
         fun notificacion(texto: String): Pair<String, String> {
-            val trozos = texto.split(" · ").map { espacios(it.trim()) }.filter { it.isNotEmpty() }
-            if (trozos.isEmpty()) return "Sígueme CC" to ""
+            val todos = separar(texto)
+            val trozos = todos.firstOrNull() ?: return "Sígueme CC" to ""
             val titulo = frase(trozos[0])
             val (finales, resto) = trozos.drop(1).partition { it.startsWith("rampa", true) || it.startsWith("quedan +", true) }
-            val lineas = resto.chunked(2).map { it.joinToString(" · ") { t -> frase(t) } } + finales.map { frase(it) }
+            val lineas = resto.chunked(2).map { it.joinToString(" · ") { t -> frase(t) } } + finales.map { frase(it) } + todos.drop(1).map { enLinea(it) }
             return titulo to lineas.joinToString("\n")
         }
+
+        /** Para la pantalla: cada aviso en su línea. */
+        fun renglones(texto: String) = separar(texto).joinToString("\n") { enLinea(it) }
+
+        /** El plan junta en un texto dos avisos que caen casi en el mismo sitio («AVITUALLAMIENTO en 250m · Fuente · ÚLTIMO KM · ¡a por ello!»):
+         *  el segundo empieza donde vuelve a haber una palabra del plan en mayúsculas. */
+        private val empieza = Regex("""^(ÚLTIM[AO]|SUBIDA|CORTA DURA|RAMPA|MITAD|CIMA|AVITUALLAMIENTO)\b.*""")
+        private fun separar(texto: String): List<List<String>> {
+            val avisos = mutableListOf<MutableList<String>>()
+            texto.split(" · ").map { espacios(it.trim()) }.filter { it.isNotEmpty() }.forEach { if (avisos.isEmpty() || empieza.matches(it)) avisos.add(mutableListOf(it)) else avisos.last().add(it) }
+            return avisos
+        }
+        private fun enLinea(t: List<String>) = t.joinToString(" · ") { frase(it) }
 
         /** «1,2km» → «1,2 km». */
         fun suelto(t: String) = espacios(t)

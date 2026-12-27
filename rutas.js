@@ -66,6 +66,7 @@ async function json(url) { try { const r = await Promise.race([fetch(url), new P
   const rs = (rutas && rutas.rutas) || [];
   const lista = $('rutas');
   rs.forEach((r, i) => lista.append(ficha(r, i)));
+  window.buscador(lista, 'article', 'ruta');
   $('sin-rutas').hidden = rs.length > 0;
   if (rutas === null) {
     $('sin-rutas').hidden = false;

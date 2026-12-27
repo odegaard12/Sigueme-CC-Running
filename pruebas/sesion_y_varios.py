@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from comun import RAIZ, carpeta, gpx_inventado, puerto_libre
+from comun import RAIZ, carpeta, gpx_inventado, puerto_libre, terminar
 import shutil
 W = carpeta('sesion', ('carrera.json', 'route.geojson', 'aid_stations.json', 'elevation.json'))
 for f in [*RAIZ.glob('*.html'), *RAIZ.glob('*.js'), *RAIZ.glob('*.css'), *RAIZ.glob('*.png')]:
@@ -74,6 +74,4 @@ with sync_playwright() as p:
     g.context.clear_cookies(); g.wait_for_url('**/mis-rutas.html*'); clave(g); g.wait_for_selector('#c-lugar')
     ok(g.input_value('#c-lugar') == 'Escrito a medias' and 'Fuente' in g.inner_text('#c-avit'), 'la sesión caduca a medio escribir: al volver a entrar, lo escrito sigue ahí')
     ok(not err, f'sin errores en las páginas {err[:3]}')
-    b.close()
-print('\n' + ('TODO BIEN' if not malos else f'FALLOS: {len(malos)}'))
-sys.exit(1 if malos else 0)
+    terminar(malos)

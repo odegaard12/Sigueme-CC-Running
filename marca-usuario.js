@@ -49,6 +49,35 @@ window.avisosVivos = async function () {
     return !!(reg && await reg.pushManager.getSubscription());
   } catch (e) { return false; }
 };
+// Buscar en una lista larga (carreras, rutas): por el principio de las palabras, sin tildes ni mayúsculas y sin contar los botones. Con pocas no sale: estorba.
+// «filas» es el selector de lo que se enseña u oculta; «que», cómo se llaman. Lo escrito se guarda si la lista se vuelve a pintar.
+const buscado = {}, llano = s => ' ' + s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ');
+const textoDe = f => { const w = document.createTreeWalker(f, NodeFilter.SHOW_TEXT); let s = ''; while (w.nextNode()) if (!w.currentNode.parentElement.closest('.hero-botones, .acciones, button, .btn')) s += ' ' + w.currentNode.data; return llano(s); };
+window.buscador = function (cont, filas, que, minimo = 6) {
+  const F = [...cont.querySelectorAll(filas)];
+  if (F.length < minimo) return;
+  const caja = document.createElement('div'), l = document.createElement('label'), t = document.createElement('span'), q = document.createElement('input'), n = document.createElement('p');
+  caja.className = 'filtro'; t.textContent = 'Buscar ' + que; q.type = 'search'; q.autocomplete = 'off'; q.spellcheck = false; q.enterKeyHint = 'search';
+  n.className = 'filtro-n'; n.setAttribute('role', 'status'); l.append(t, q); caja.append(l, n);
+  const tit = cont.querySelector(':scope > h2:not(.sec-tit)'); if (tit) tit.after(caja); else cont.prepend(caja);
+  const textos = F.map(textoDe), titulos = [...cont.querySelectorAll('.sec-tit')];
+  const pinta = () => {
+    const p = llano(q.value).split(' ').filter(Boolean); buscado[que] = q.value;
+    let hay = 0; F.forEach((f, i) => { const si = p.every(x => textos[i].includes(' ' + x)); f.classList.toggle('filtro-fuera', !si); hay += si; });
+    titulos.forEach(x => x.classList.toggle('filtro-fuera', p.length > 0));
+    n.textContent = !p.length ? '' : hay ? hay + ' de ' + F.length : 'Nada con «' + q.value.trim() + '»';
+  };
+  q.value = buscado[que] || ''; q.addEventListener('input', pinta); if (q.value) pinta();
+};
+document.querySelectorAll('[data-buscar]').forEach(c => window.buscador(c, 'article', c.dataset.buscar));
+
+// Con el teclado o un lector de pantalla: lo primero de cada página es saltarse el menú
+(function () {
+  const m = document.querySelector('main'); if (!m || window.parent !== window) return;
+  const a = document.createElement('a'); a.className = 'salto'; a.href = '#'; a.textContent = 'Saltar al contenido';
+  a.addEventListener('click', e => { e.preventDefault(); m.tabIndex = -1; m.focus(); }); document.body.prepend(a);
+})();
+
 window.marcaUsuario = function () {
   fetch('/api/invitado/yo', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : {}).then(d => {
     const entrar = document.querySelector('.cuenta a[href="/mis-rutas.html"], .cd-entrar-w a[href="/mis-rutas.html"]');

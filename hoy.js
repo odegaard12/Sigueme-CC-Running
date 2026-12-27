@@ -149,7 +149,7 @@ function pintarHoy(d) {
     let cuanto = '';
     if (P.fecha && P.hora_salida) {
       const f = (P.salida_ts ? P.salida_ts * 1000 : new Date(P.fecha + 'T' + P.hora_salida + ':00').getTime()) - ahora;
-      if (f > 0) { const m = Math.floor(f / 60000), dd = Math.floor(m / 1440), hh = Math.floor(m % 1440 / 60); cuanto = 'Sale en ' + (dd ? dd + ' d ' : '') + hh + ' h ' + (m % 60) + ' min. '; }
+      if (f > 0) { const m = Math.floor(f / 60000), dd = Math.floor(m / 1440), hh = Math.floor(m % 1440 / 60); cuanto = 'Sale en ' + (dd > 1 ? dd + ' días' : (dd ? '1 día y ' : '') + hh + ' h' + (dd ? '' : ' ' + (m % 60) + ' min')) + '. '; }
     }
     h = cab + `<p class="sub">${cuanto}${falta.length ? 'Te ' + (falta.length === 1 ? 'falta 1 cosa' : 'faltan ' + falta.length + ' cosas') + ' para dejarla lista.' : 'Todo listo.'}</p>` + red +
       (falta.length ? '<div class="caja">' + falta.map(([t, s, b], i) => `<div class="falta"><span class="ico">!</span><div><b>${t}</b><span>${s}</span></div><button class="btn p" type="button" data-a="${i}">${b}</button></div>`).join('') + '</div>' : '') +
@@ -276,7 +276,8 @@ function pintarListaCarreras() {
   const term = ARCH.concat(dirFin.map(d => ({ ...d, dir: true }))).sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
   $('sec-carrera').innerHTML = `<div class="tit"><h1>Mis carreras</h1><button class="btn p" type="button" id="c-nueva">+ Nueva carrera</button></div>
     <div class="caja"><h2>Próximas</h2>${prox.length ? prox.join('') : '<p class="sub">Ninguna. Para una nueva: abre una ruta en «Mis rutas» y ponle día y hora.</p>'}</div>
-    <div class="caja"><h2>Terminadas</h2>${term.length ? term.map(a => `<div class="fila"><span class="km">${a.tiempo_s ? hm(a.tiempo_s) : ''}</span><div><b>${esc(a.nombre || a.slug)}</b><br><small>${esc([diaCorto(a.fecha), a.distancia_km ? km(a.distancia_km) + ' km' : '', a.dir ? window.nombres(a.corredores) : ''].filter(Boolean).join(' · '))}</small>${a.dir ? deMia(a, false) : ''}</div><a class="btn t" href="${a.dir ? '/d/' + encodeURIComponent(a.id) : '/' + encodeURIComponent(a.slug) + '/'}">Ver</a></div>`).join('') : '<p class="sub">Ninguna todavía.</p>'}</div>`;
+    <div class="caja" id="c-term"><h2>Terminadas</h2>${term.length ? term.map(a => `<div class="fila"><span class="km">${a.tiempo_s ? hm(a.tiempo_s) : ''}</span><div><b>${esc(a.nombre || a.slug)}</b><br><small>${esc([diaCorto(a.fecha), a.distancia_km ? km(a.distancia_km) + ' km' : '', a.dir ? window.nombres(a.corredores) : ''].filter(Boolean).join(' · '))}</small>${a.dir ? deMia(a, false) : ''}</div><a class="btn t" href="${a.dir ? '/d/' + encodeURIComponent(a.id) : '/' + encodeURIComponent(a.slug) + '/'}">Ver</a></div>`).join('') : '<p class="sub">Ninguna todavía.</p>'}</div>`;
+  window.buscador($('c-term'), '.fila', 'carrera');
   $('sec-carrera').querySelectorAll('[data-invitar]').forEach(b => { b.onclick = () => { const d = DIRS.find(x => x.id === b.dataset.invitar); window.compartirEnlace(d.nombre + ' · apúntate', location.origin + '/d/' + d.id + '#unirse=' + d.invitacion, b, 'Invitación copiada'); }; });
   // cambiar el día o la hora: los enlaces mandados y los apuntados siguen valiendo
   $('sec-carrera').querySelectorAll('[data-mover]').forEach(b => { b.onclick = () => {

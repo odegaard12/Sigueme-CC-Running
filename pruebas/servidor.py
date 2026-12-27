@@ -117,7 +117,7 @@ try:
     ok(d['preparacion'].get('app_at'), '  el panel ve que la app bajó el plan')
     publico = urllib.request.urlopen(U + '/live.json').read().decode()
     ok('app_at' not in publico, '  y no sale en live.json público')
-    for ruta in ('/herramientas/plan_avisos.py', '/.carrera.json.tmp', '/gps.clave'):
+    for ruta in ('/herramientas/plan_avisos.py', '/.carrera.json.tmp', '/gps.clave', '/avisos.json', '/AVISOS.json'):
         try:
             urllib.request.urlopen(U + ruta); ok(False, f'{ruta} se sirve')
         except urllib.error.HTTPError as e:
@@ -304,6 +304,7 @@ try:
             urllib.request.build_opener(_Quieto).open(U + crudo_); ok(False, f'{crudo_}: sin redirigir')
         except urllib.error.HTTPError as e:
             ok(e.code == 301 and e.headers.get('Location') == va, f'{crudo_} lleva a {va}')
+    ok(urllib.request.urlopen(U + '/inicio').headers.get('Cross-Origin-Opener-Policy') == 'same-origin', '  y otra web que nos abra no puede tocar la ventana')
     ok(b'>Admin<' not in html, '/inicio: sin «Admin» en el menú público')
     # el service worker se sirve como JavaScript y no es una puerta a nada más
     r = urllib.request.urlopen(U + '/sw.js')

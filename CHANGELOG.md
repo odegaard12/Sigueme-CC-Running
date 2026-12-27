@@ -4,6 +4,16 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.19.0
+
+**Encontrar una carrera y moverse con el teclado**
+
+- Con seis carreras o rutas, o más, sale un buscador arriba de la lista: por nombre, sitio, corredor o fecha, sin importar tildes ni mayúsculas. También en «Mis carreras».
+- La primera parada del teclado en cada página es «Saltar al contenido», para no pasar por el menú cada vez.
+- «Mi panel»: con una carrera lejana dice «Sale en 139 días», sin horas ni minutos.
+- App: cuando dos avisos caen casi en el mismo sitio, cada uno va en su línea, en la pantalla y en la pulsera. Al llegar a meta ya no se queda puesto el último.
+- El plan de avisos de la carrera ya no se puede bajar desde la web; la app lo sigue pidiendo con su identificador. Una web que abra esta ya no puede tocar su ventana, y la página del panel antiguo no admite ningún código.
+
 ## v2.18.0
 
 **Títulos, botones y tarjetas, en su sitio**

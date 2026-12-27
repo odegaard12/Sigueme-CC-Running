@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from comun import RAIZ, carpeta, gpx_inventado, puerto_libre
+from comun import RAIZ, carpeta, gpx_inventado, puerto_libre, terminar
 W = carpeta('botones')
 for f in [*RAIZ.glob('*.html'), *RAIZ.glob('*.js'), *RAIZ.glob('*.css'), *RAIZ.glob('*.png')]:
     shutil.copy(f, W / f.name)
@@ -145,6 +145,4 @@ with sync_playwright() as p:
     f = json.load(open(W / 'live.json')).get('finished_at')
     ok(f and datetime.fromisoformat(f).astimezone(Z).strftime('%H:%M') == hora, f'«Terminada» guarda la hora que se escribe ({hora})')
     ok(not err, 'sin errores de JavaScript ' + ' '.join(err))
-    b.close()
-print('\n' + ('TODO BIEN' if not malos else f'FALLOS: {len(malos)}\n- ' + '\n- '.join(malos)))
-sys.exit(1 if malos else 0)
+    terminar(malos)

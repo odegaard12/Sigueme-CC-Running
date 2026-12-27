@@ -1,6 +1,6 @@
 """Lo común de las pruebas: una carpeta limpia con la web del repo y un GPX
 inventado (nunca una ruta real: el repo es público)."""
-import atexit, base64, math, pathlib, shutil, socket, tempfile
+import atexit, base64, math, os, pathlib, shutil, socket, sys, tempfile
 
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
 WEB = ('server.py', 'index.html', 'app.js', 'sw.js', 'admin.html', 'robots.txt', 'rider.png',
@@ -39,6 +39,13 @@ def gpx_inventado(km=100, lat0=40.6, lon0=-4.2):
                    f'<ele>{ele:.1f}</ele></trkpt>')
     return ('<?xml version="1.0"?><gpx xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg>'
             + ''.join(pts) + '</trkseg></trk></gpx>').encode()
+
+
+def terminar(malos):
+    """Fin de una prueba con navegador, sin cerrarlo: con el PC cargado, cerrarlo tardaba minutos y tapaba el resultado."""
+    print('\n' + ('TODO BIEN' if not malos else f'FALLOS: {len(malos)}\n- ' + '\n- '.join(malos))); sys.stdout.flush()
+    atexit._run_exitfuncs()                 # para el servidor y borra la carpeta de la prueba
+    os._exit(1 if malos else 0)
 
 
 def puerto_libre():

@@ -543,7 +543,8 @@ class MainActivity : Activity() {
             siguienteFila.vista.visibility = if (sig != null && meta == 0L) View.VISIBLE else View.GONE
             if (sig != null) { fijar(siguienteFila.texto, sig.first); fijar(siguienteFila.cifra, Plan.suelto(Plan.kmTxt(sig.second))) }
             val ultimo = prefs.getString("ultimo_aviso", null)
-            fijar(ultimoFila.texto, ultimo?.let { Plan.notificacion(it).let { (t, c) -> t + (if (c.isEmpty()) "" else " · " + c.replace('\n', ' ')) } } ?: "Esperando el primero…")
+            fijar(ultimoFila.texto, ultimo?.let { Plan.renglones(it) } ?: "Esperando el primero…")
+            ultimoFila.vista.visibility = if (meta == 0L) View.VISIBLE else View.GONE      // en meta seguía «Avituallamiento en 250 m»
             fijar(ultimoFila.cifra, if (ultimo != null && prefs.contains("aviso_km")) "km " + String.format(Locale("es", "ES"), "%.1f", prefs.getFloat("aviso_km", 0f)) else "")
         }
 

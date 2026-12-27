@@ -99,6 +99,11 @@ class PlanTest {
         assertEquals("Subida larga" to "1,2 km · 7 %\n+84 m\nRampa 19 %", Plan.notificacion("SUBIDA LARGA · 1,2km · 7% · +84m · rampa 19%"))
         assertEquals("Cima" to "Bajada 2,9 km · −215 m\nQuedan +185 m", Plan.notificacion("CIMA · bajada 2,9km · -215m · quedan +185m"))
         assertEquals("Avituallamiento en 300 m" to "Fuente del Pinar", Plan.notificacion("AVITUALLAMIENTO en 300m · Fuente del Pinar"))
+        // dos avisos juntos: cada uno en su línea, en la pulsera y en la pantalla
+        val dos = "AVITUALLAMIENTO en 250m · Fuente · ÚLTIMO KM · ¡a por ello!"
+        assertEquals("Avituallamiento en 250 m" to "Fuente\nÚltimo km · ¡a por ello!", Plan.notificacion(dos))
+        assertEquals("Avituallamiento en 250 m · Fuente\nÚltimo km · ¡a por ello!", Plan.renglones(dos))
+        assertEquals("Cima · Bajada 1,2 km · −40 m · Quedan +90 m\nAvituallamiento aquí", Plan.renglones("CIMA · bajada 1,2km · -40m · quedan +90m · AVITUALLAMIENTO AQUÍ"))
         assertEquals("Último km" to "¡a por ello!", Plan.notificacion("ÚLTIMO KM · ¡a por ello!"))
         assertEquals("Prueba de Sígueme CC" to "Si lo ves en la pulsera · Los avisos funcionan",
             Plan.notificacion("Prueba de Sígueme CC · si lo ves en la pulsera · los avisos funcionan"))

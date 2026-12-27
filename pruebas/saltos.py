@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from comun import RAIZ, carpeta, gpx_inventado, puerto_libre
+from comun import RAIZ, carpeta, gpx_inventado, puerto_libre, terminar
 W = carpeta('saltos', ('carrera.json', 'route.geojson', 'aid_stations.json', 'elevation.json'))
 for f in [*RAIZ.glob('*.html'), *RAIZ.glob('*.js'), *RAIZ.glob('*.css'), *RAIZ.glob('*.png')]:
     shutil.copy(f, W / f.name)
@@ -50,6 +50,4 @@ with sync_playwright() as p:
             nom = g.eval_on_selector_all('.aid-pin', 'e => e.map(x => x.getAttribute("aria-label"))')
             ok(nom and 'Map marker' not in nom and all(nom), f'   las marcas del mapa dicen qué son: {nom[:3]}')
         x.close()
-    b.close()
-print('\n' + ('TODO BIEN' if not malos else f'FALLOS: {len(malos)}'))
-sys.exit(1 if malos else 0)
+    terminar(malos)
