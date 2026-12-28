@@ -2288,7 +2288,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                   f'<div class="bajo"><p>{texto} <small>(error {code})</small></p></div></div>'
                   '<main><section class="oscuro"><div class="hero-botones" style="margin-top:18px"><a class="boton-hero" href="/inicio">Ir al inicio</a>'
                   '<a class="boton-hero claro" href="/carreras/">Ver las carreras</a></div></section></main>'
-                  '<script src="/marca-usuario.js?v=26" defer></script></body></html>').encode()
+                  '<script src="/marca-usuario.js?v=27" defer></script></body></html>').encode()
         self.send_response(code, titulo)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(cuerpo)))
@@ -2686,7 +2686,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         todas_dir = [p for p in (dm.publico(ROOT, i) for i in dm._ids(ROOT) if not repetida(i)) if p]
         terminadas = [p for p in todas_dir if p["estado"] == "terminada"]
         espejo = directo_espejo() if en_marcha else None          # la misma carrera: ya sale en el aviso de arriba
-        en_marcha += "".join(f'<a class="aviso" href="/d/{esc(p["id"])}">En directo: {esc(p["nombre"])}<small>Sigue la carrera</small></a>'
+        # con el móvil ya encendido en la salida cuenta como directo, pero aún no corre nadie (lo mismo que dice la portada)
+        en_marcha += "".join(f'<a class="aviso" href="/d/{esc(p["id"])}">'
+                             + (f'A punto de salir: {esc(p["nombre"])}<small>Sale a las {esc(p["hora_salida"])}</small></a>' if time.time() < p["salida_ts"]
+                                else f'En directo: {esc(p["nombre"])}<small>Sigue la carrera</small></a>')
                              for p in todas_dir if p["estado"] == "en_directo" and p["id"] != espejo)
         for p in sorted(terminadas, key=lambda x: -x["salida_ts"]):
             f = str(p.get("fecha") or "")
@@ -2723,7 +2726,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 f'<div class="bajo"><p>{bajo}</p></div></div>'
                 f'<main>{en_marcha}<section class="oscuro" aria-label="Todas las carreras" data-buscar="carrera">'
                 f'{"".join(filas) or "<p class=vacio>Todavía no hay carreras archivadas.</p>"}</section></main>'
-                f'<footer class="pie"></footer><script src="/marca-usuario.js?v=26" defer></script></body></html>').encode("utf-8")
+                f'<footer class="pie"></footer><script src="/marca-usuario.js?v=27" defer></script></body></html>').encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(html)))
@@ -2743,8 +2746,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             except (OSError, ValueError):
                 c = {}
             nombre = c.get("nombre") or r.get("carrera") or "la carrera"
-            dist = f"{round(float(r.get('distancia_km') or 0), 1):g}".replace(".", ",")
-            desc = f"{nombre}: terminada en {_hm(r.get('tiempo_oficial_s'))} · {dist} km"
+            dist = c.get("distancia_km") or r.get("distancia_km")      # la oficial, como en «Carreras»: por WhatsApp salía la del reloj
+            hechos = [f"terminada en {_hm(r['tiempo_oficial_s'])}" if r.get("tiempo_oficial_s") else "terminada"]
+            hechos += [f"{round(float(dist), 1):g} km".replace(".", ",")] if dist else []
+            desc = f"{nombre}: {' · '.join(hechos)}"
             with open(os.path.join(ROOT, "index.html"), encoding="utf-8") as f:
                 html = f.read()
             titulo = f"Resultado · {nombre}"

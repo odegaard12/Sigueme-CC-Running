@@ -352,8 +352,9 @@ function mapaListo(d) {
   if (mapa || !(d.ruta.length > 1)) return;
   // un móvil sin gráficos 3D no puede con el mapa: sin él se sigue igual (antes salía «Sin cobertura» en cada refresco)
   const arranca = () => { if (mapa) return; try { arrancarMapa(datos); tapa.mapa(mapa); } catch (e) { mapa = null; pidiendoMapa = true; tapa.sinMapa(); } };
-  if (pidiendoMapa) return;
   if (!tapa) tapa = window.tapaMapa($('mapa'), d.ruta);
+  tapa.gente(d.corredores.filter(g => g.lat != null && !g.lejos).reverse().map(g => ({ pos: sitio(g).pos, color: color(g), ini: iniciales(g.nombre) })));      // el primero, encima
+  if (pidiendoMapa) return;
   if (window.maplibregl) return arranca();
   pidiendoMapa = true;
   const s = document.createElement('script'); s.src = '/lib/maplibre-gl-4.7.1.js';

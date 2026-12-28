@@ -4,6 +4,18 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.28.0
+
+**Mientras carga el mapa**
+
+- Directo: el dibujo del recorrido enseña en azul lo que ya lleva hecho, hasta el corredor. Con el punto solo no se sabía por dónde había salido.
+- Carreras de varios: en el dibujo salen los corredores, cada uno con su color. En un móvil que no puede con el mapa quedaba el recorrido vacío.
+
+**Carreras**
+
+- Si alguien ya ha encendido el móvil pero aún no es la hora, pone «A punto de salir» y a qué hora sale, como en la portada. Ponía «En directo».
+- Al compartir un resultado, la vista previa lleva los km oficiales, no los que midió el reloj.
+
 ## v2.27.0
 
 **Mala cobertura**

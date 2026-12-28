@@ -1,6 +1,7 @@
 """Cómo entra el mapa: el recorrido dibujado sale enseguida, coincide al píxel con la línea del mapa y se va solo.
 python pruebas/mapa_carga.py [ancho] [carpeta de capturas] [varios|ruta|carrera]     (fotos del satélite simuladas)"""
-import pathlib, struct, sys, time, zlib
+import json, pathlib, struct, sys, time, urllib.request, zlib
+from datetime import datetime, timezone
 ANCHO = int(sys.argv[1]) if len(sys.argv) > 1 else 390; FOTOS = pathlib.Path(sys.argv[2]) if len(sys.argv) > 2 else None
 SOLO = sys.argv[3:4]; sys.argv = sys.argv[:1]; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from datos_extremos import U, c, ids, sync_playwright
@@ -26,6 +27,11 @@ with sync_playwright() as p:
         if SOLO and n not in SOLO: continue
         g = b.new_context(viewport={'width': ANCHO, 'height': 800}, locale='es-ES', is_mobile=ANCHO < 700, has_touch=ANCHO < 700, service_workers='block').new_page(); err = []
         suelta = False; retenidas.clear(); g.on('pageerror', lambda e: err.append(str(e)[:200])); g.route('**/World_Imagery/**', fotos); g.route('**/elevation-tiles-prod/**', fotos)
+        if n == 'carrera':      # alguien corriendo, a mitad de ruta
+            f = json.load(urllib.request.urlopen(U + '/route.geojson'))['features'][0]; q = f['geometry']['coordinates']; q = q[len(q) // 2]
+            iso = lambda s: datetime.fromtimestamp(time.time() - s, timezone.utc).isoformat()
+            vivo = json.dumps({'status_label': 'En carrera', 'en_marcha': True, 'started_at': iso(3600), 'lat': q[1], 'lon': q[0], 'dist_km': f['properties']['distance_km'] / 2, 'data_at': iso(5), 'fuente_posicion': 'movil'})
+            g.route('**/live.json*', lambda r: r.fulfill(status=200, content_type='application/json', body=vivo))
         g.goto(U + u, wait_until='domcontentloaded', timeout=30000)
         g.wait_for_selector(caja + ' .croquis', state='attached', timeout=15000); ok(True, f'{n}: el recorrido, dibujado antes que el mapa')
         if FOTOS: g.evaluate("s => (document.querySelector(s).closest('.mapa,.map-wrap')).scrollIntoView({ block: 'center', behavior: 'instant' })", caja); g.wait_for_timeout(500); g.screenshot(path=str(FOTOS / f'{n}{ANCHO}-0.png'))
@@ -38,6 +44,10 @@ with sync_playwright() as p:
             d = g.evaluate(DESVIO, [m, caja]) if d else 'no se llegó a ver tapado'
         except Exception as e: d = repr(e)[:200]
         ok(isinstance(d, (int, float)) and d < 2, f'{n}: la línea del mapa cae justo encima del dibujo', d)
+        if n == 'carrera':      # mientras carga se ve por dónde va y lo que lleva hecho: el azul acaba en el corredor
+            x = g.evaluate('''() => { const s = croquis.svg, h = s.querySelector('.hecho').getAttribute('d') || '', f = h.split('L').pop().split(',').map(Number), c = s.querySelector('circle');
+              return [currentKm, h.split('L').length, Math.hypot(f[0] - c.getAttribute('cx'), f[1] - c.getAttribute('cy'))]; }''')
+            ok(x[0] > 0 and x[1] > 1 and x[2] < 25, 'carrera: el dibujo enseña lo recorrido, hasta el corredor', x)
         suelta = True
         for r in retenidas: sirve(r)
         for k in range(1, 6):
@@ -57,6 +67,8 @@ with sync_playwright() as p:
         # sin la librería del mapa, el recorrido se queda
         if n != 'carrera':
             g = b.new_context(viewport={'width': ANCHO, 'height': 800}, service_workers='block').new_page(); g.route('**/maplibre-gl*.js', lambda r: r.abort()); g.goto(U + u, wait_until='domcontentloaded'); g.wait_for_timeout(2500)
-            ok(g.is_visible('.tapa-mapa .croquis'), f'{n}: sin mapa, queda el recorrido'); g.context.close()
+            ok(g.is_visible('.tapa-mapa .croquis'), f'{n}: sin mapa, queda el recorrido')
+            if n == 'varios': x = g.evaluate("[document.querySelectorAll('.croquis g').length, datos.corredores.filter(q => q.lat != null && !q.lejos).length]"); ok(x[0] == x[1] > 0, 'varios: sin mapa, se ve por dónde va cada uno', x); FOTOS and g.locator('#mapa').screenshot(path=str(FOTOS / f'sinmapa{ANCHO}.png'))
+            g.context.close()
     b.close()
 print('\n' + ('TODO BIEN' if not malos else f'FALLOS: {malos}')); sys.exit(1 if malos else 0)

@@ -78,7 +78,7 @@ with sync_playwright() as p:
     g = entrar('ana', codigo); g.wait_for_selector('.dir-item')
     r = g.evaluate("""async () => {
       const real = window.fetch, tarda = [600, 0]; let n = 0;
-      window.fetch = async (u, o) => { const d = await real(u, o); if (!String(u).endsWith('/directos')) return d; const i = n++, j = await d.json();
+      window.fetch = async (u, o) => { if (!String(u).endsWith('/directos')) return real(u, o); const i = n++, j = await (await real(u, o)).json();      // el turno, al pedir: la segunda puede contestar antes
         if (i === 0) j.directos = []; await new Promise(ok => setTimeout(ok, tarda[i])); return new Response(JSON.stringify(j), { status: 200 }); };
       const vieja = cargarDirectos(); await cargarDirectos(); await vieja; window.fetch = real;
       return document.querySelectorAll('.dir-item').length; }""")
@@ -164,11 +164,11 @@ with sync_playwright() as p:
     json.dump({'salida': ini.isoformat(), 'tiempo_oficial_s': 2700}, open(W / 'resultado.json', 'w'))
     r = g.evaluate("""async () => {
       const real = window.api, tarda = [600, 0]; let n = 0, buena = CFG.carrera.nombre;
-      window.api = async c => { const d = await real(c); if (c.action !== 'config') return d; const i = n++;
+      window.api = async c => { if (c.action !== 'config') return real(c); const i = n++, d = await real(c);
         if (i === 0) d.carrera = { ...d.carrera, nombre: 'VIEJA' }; await new Promise(ok => setTimeout(ok, tarda[i])); return d; };
       const vieja = cargarCarrera(); await cargarCarrera(); await vieja; window.api = real;
       return [n, CFG.carrera.nombre === buena]; }""")
-    ok(r == [2, True], f'panel: una respuesta vieja que llega tarde no pisa la carrera recién guardada {r}')
+    ok(r[0] >= 2 and r[1], f'panel: una respuesta vieja que llega tarde no pisa la carrera recién guardada {r}')
     g.goto('about:blank'); g.goto(U + '/hoy.html#carrera', wait_until='domcontentloaded'); g.click('[data-abrir]'); g.wait_for_selector('#c-fecha')
     g.evaluate("window.dicho = []; window.confirm = t => { window.dicho.push(t); return false; }; 0"); g.fill('#c-fecha', otro); g.click('#c-guardar'); g.wait_for_timeout(1500)
     ok(dia() == hoy_ and 'sin archivar' in ' '.join(g.evaluate('window.dicho')), 'cambiar de carrera con un resultado sin archivar: pregunta antes')

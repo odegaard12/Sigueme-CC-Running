@@ -100,6 +100,7 @@ body:has(#sin-ruta) #btn-repeticion, body:has(#sin-ruta) section:has(> #lista-av
   background: #131c18; color: var(--suave); font-size: 0.85rem; transition: opacity 0.4s; }
 .cargando.fuera { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity .6s, visibility 0s linear .6s; }   /* fuera de verdad (antes solo transparente: seguía en el texto de la página) */
 .cargando.con-croquis span { position: absolute; top: 24px; left: 0; right: 0; text-align: center; }
+.croquis .hecho { stroke: #5cc2e8; stroke-width: 6; stroke-dasharray: none; animation: asomar .4s .9s backwards; }      /* cuando ya se ha dibujado el recorrido */
 .cargando circle { fill: #5cc2e8; stroke: #f3f6f2; stroke-width: 2.5; }
 .cargando circle[hidden], .con-croquis .rueda { display: none; }
 .rueda { width: 34px; height: 34px; border: 3px solid var(--linea); border-top-color: var(--acento); border-radius: 50%; animation: girar 0.9s linear infinite; }

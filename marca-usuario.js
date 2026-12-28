@@ -189,13 +189,18 @@ window.croquisMapa = function (caja, coords, o) {
 window.HUECO_BOTONES = { top: 40, bottom: 40, left: 40, right: 64 };      // el recorrido no pasa por debajo de + y −
 // lo mismo, como tapa de un mapa: se va al tener las fotos (o a los 8 s, o en cuanto lo mueven). Sin mapa, se queda de plano fijo.
 window.tapaMapa = function (cont, coords) {
-  const el = document.createElement('div'); el.className = 'tapa-mapa'; cont.prepend(el); window.croquisMapa(el, coords, { derecha: 24 });
+  const el = document.createElement('div'); el.className = 'tapa-mapa'; cont.prepend(el); const cr = window.croquisMapa(el, coords, { derecha: 24 }); let gente = [];
+  const pintar = () => { cr.svg.querySelectorAll('g').forEach(g => g.remove()); for (const q of gente) {
+    const [x, y] = cr.punto(q.pos), nodo = t => document.createElementNS('http://www.w3.org/2000/svg', t), g = nodo('g'), c = nodo('circle'), t = nodo('text');
+    g.setAttribute('transform', 'translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ')'); c.setAttribute('r', 13); c.style.fill = q.color; t.textContent = q.ini; g.append(c, t); cr.svg.append(g); } };
+  cr.alCambiar = pintar;
   const txt = document.createElement('span'); txt.textContent = 'Cargando el mapa…'; el.append(txt);
   const fuera = () => { el.classList.add('fuera'); setTimeout(() => el.remove(), 700); };
   return {
     mapa(m) { m.once('idle', fuera); m.once('zoomstart', fuera); m.once('dragstart', fuera); setTimeout(fuera, 8000);
       m.on('load', () => { const t = setInterval(() => { if (!el.isConnected || m.areTilesLoaded()) { clearInterval(t); fuera(); } }, 250); }); },
-    sinMapa() { txt.textContent = 'Sin mapa: solo el recorrido'; el.classList.add('quieta'); }
+    gente(l) { gente = l; pintar(); },      // quién va por dónde: con el móvil que no puede con el mapa, quedaba el recorrido sin nadie
+    sinMapa() { txt.textContent = gente.length ? 'Sin mapa: el recorrido y por dónde van' : 'Sin mapa: solo el recorrido'; el.classList.add('quieta'); }
   };
 };
 

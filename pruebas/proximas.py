@@ -1,5 +1,6 @@
 """Lo que falta para la salida, igual en la portada, el panel y el directo, y las próximas por orden. Necesita Playwright (no corre en la CI)."""
 import atexit, hashlib, json, os, pathlib, shutil, subprocess, sys, time, urllib.request
+from datetime import datetime, timedelta
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -66,6 +67,10 @@ with sync_playwright() as p:
         ok(bt['width'] < fi['width'] / 2 and bt['height'] >= 44 and not g.evaluate(MIDE), f"panel a {w}: «Ver» no ocupa toda la fila ({bt['width']:.0f} de {fi['width']:.0f})"); foto(g, f'panel{w}')
     g = pag(390); g.goto(U + '/mis-rutas.html'); g.fill('#usuario', 'ana'); g.fill('#codigo', clave_ana); g.press('#codigo', 'Enter'); g.wait_for_selector('.dir-item', state='attached')
     ok(g.locator('#directos .dir-item > b').all_text_contents() == ['Trail cercano', 'Cresta de enero'], 'invitada: primero la que antes sale'); g.locator('#pest-panel [data-p="carreras"]').click(); foto(g, 'invitada')
+    ya = datetime.now() + timedelta(minutes=30); pronto, _ = dm.crear(str(W), 'ana', 'Ana', dict(r, nombre='Vuelta temprana'), ya.date().isoformat(), ya.strftime('%H:%M'), pa.calcular)
+    lon, lat = r['coords'][0][:2]; dm.recibir(str(W), pronto['corredores'][0]['ident'], [{'t': time.time() - 5, 'lat': lat, 'lon': lon, 'kmh': 0, 'precision': 5, 'bateria': 90, 'hr': None, 'origen': 'app'}])
+    g.goto(U + '/carreras/'); t = g.locator('a.aviso').all_inner_texts(); ok(len(t) == 1 and 'a punto de salir' in t[0].lower() and ya.strftime('%H:%M') in t[0], f'«Carreras»: con el móvil encendido en la salida, aún no corre nadie {t}')
+    g.goto(U + '/2026-vieja/', wait_until='domcontentloaded'); t = g.get_attribute('meta[property="og:description"]', 'content'); ok(t == 'Media de la Peña: terminada en 1h 45m · 21,1 km', 'por WhatsApp, los km oficiales: ' + t)
     ok(not fallos, f'sin errores de JavaScript {fallos}')
     print('PROXIMAS_OK' if not malos else 'FALLAN: ' + '; '.join(malos)); sys.stdout.flush()
     srv.terminate(); terminar(malos)

@@ -36,6 +36,8 @@
 /* el recorrido dibujado mientras llega el mapa: se traza una vez y el mapa aparece debajo */
 .croquis { position: absolute; inset: 0; width: 100%; height: 100%; }
 .croquis path { fill: none; stroke: var(--acento); stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 1; animation: trazar 1.1s cubic-bezier(.4, 0, .2, 1) backwards; }
+.tapa-mapa circle { stroke: #0c0f0e; stroke-width: 2.5; }
+.tapa-mapa text { fill: #0c0f0e; font: 800 11px var(--cuerpo); text-anchor: middle; dominant-baseline: central; }
 .croquis .borde { stroke: #0c0f0e; stroke-width: 8; stroke-dasharray: none; animation: none; }
 @keyframes trazar { from { stroke-dashoffset: 1; } }
 .tapa-mapa { position: absolute; inset: 0; z-index: 3; background: #131c18; transition: opacity .6s; }

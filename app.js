@@ -304,7 +304,8 @@ function pintarCroquis() {
   if (!tapa || tapa.classList.contains('fuera') || routeLatLon.length < 2) return;
   if (!croquis) {
     croquis = window.croquisMapa(tapa, routeLatLon.map(p => [p[1], p[0]]), { margen: 30, arriba: HUECO_MAPA().top, abajo: HUECO_MAPA().bottom });
-    const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle'); c.setAttribute('r', 9); c.setAttribute('hidden', ''); croquis.svg.append(c);
+    const nuevo = t => document.createElementNS('http://www.w3.org/2000/svg', t), hecho = nuevo('path'), c = nuevo('circle');
+    hecho.setAttribute('class', 'hecho'); c.setAttribute('r', 9); c.setAttribute('hidden', ''); croquis.svg.append(hecho, c);
     croquis.alCambiar = pintarCroquis;
     tapa.classList.add('con-croquis');
   }
@@ -312,6 +313,9 @@ function pintarCroquis() {
     const [x, y] = croquis.punto([riderMarkerPos[1], riderMarkerPos[0]]), c = croquis.svg.lastChild;
     c.setAttribute('cx', x.toFixed(1)); c.setAttribute('cy', y.toFixed(1)); c.removeAttribute('hidden');
   }
+  // lo recorrido, ya en azul como en el mapa: con el punto solo no se sabía por dónde había salido
+  const hechos = currentKm > 0 ? routeLatLon.slice(0, traveledIndex(currentKm / (factorKm || 1)) + 1) : [];
+  croquis.svg.querySelector('.hecho').setAttribute('d', hechos.length > 1 ? 'M' + hechos.map(p => croquis.punto([p[1], p[0]]).map(v => v.toFixed(1))).join('L') : '');
 }
 
 const tapado = () => { const t = document.getElementById('cargando'); return !!t && !t.classList.contains('fuera'); };
@@ -948,7 +952,8 @@ riderMarkerPos = null;
 
 function placeRiderMarker(lat, lon) {
   riderMarkerPos = [lat, lon];
-  if (!mapReady) { pintarCroquis(); return; }
+  pintarCroquis();      // (si ya no está, no hace nada; con el mapa listo pero aún tapado se quedaba parado)
+  if (!mapReady) return;
   if (!riderMarkerEl) {
     const el = document.createElement('div');
     el.className = 'map3d-rider';
