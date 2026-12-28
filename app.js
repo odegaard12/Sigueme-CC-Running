@@ -616,7 +616,7 @@ function onMapReady() {
   const bandera = (pos, tipo, km) => {
     const el = document.createElement('div');
     el.className = 'aid-pin';
-    el.innerHTML = aidPinSVG('#f3f6f2', 'M');
+    el.innerHTML = aidPinSVG('#f3f6f2', tipo === 'Salida' ? 'S' : 'M');
     pulsarAbrePopup(
       new maplibregl.Marker({ element: el, anchor: 'bottom', opacityWhenCovered: '0.99' })
         .setLngLat([pos[1], pos[0]])

@@ -60,8 +60,8 @@ if __name__ == '__main__':
         if nombre == 'directo':
             t = g.inner_text('body'); x = 'aún no ha llegado ninguna señal' in t and 'Antes de salir' not in t; malos += not x; print('OK ' if x else 'MAL', 'pasada la hora y sin señal, lo dice')
         if nombre == 'varios':
-            dia = 'dom lun mar mié jue vie sáb'.split()[int((ahora + timedelta(days=1)).strftime('%w'))]
-            x = f'({dia})' in g.inner_text('body'); malos += not x; print('OK ' if x else 'MAL', 'si llega mañana, lo dice')
+            dias = ['(' + 'dom lun mar mié jue vie sáb'.split()[int((ahora + timedelta(days=n)).strftime('%w'))] + ')' for n in (1, 2)]      # de noche, a unas 25 h, ya es pasado mañana
+            t = g.inner_text('body'); x = any(d in t for d in dias); malos += not x; print('OK ' if x else 'MAL', 'si no llega hoy, dice qué día', [d for d in dias if d in t])
             # fichas que se pisan en el mapa: en fila por el camino y en su orden (juntas, dos grupos que chocan, en la salida, en la meta, 30 a la vez y sueltas)
             casos = [[3.29, 3.09, 2.9, 2.64, 2.4], [5, 4.9, 3.6, 3.5], [0, 0.01, 0.02], [20, 19.99], [10 + i / 100 for i in range(30)], [2, 9]]
             r = g.evaluate('c => c.map(k => enFila(k, 1, 20))', casos); x = r[5] == [2, 9]

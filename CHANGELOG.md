@@ -13,6 +13,11 @@ release en GitHub.
 - iPhone: con dos avisos en el mismo sitio (un cruce y una subida), llegan los dos. Llegaba solo el último.
 - Una distancia de casi 1 km se lee «1,0km» y no «1000m».
 
+**Mapa y rutas**
+
+- Con la salida y la meta en sitios distintos, la chincheta de la salida lleva una «S». Las dos llevaban una «M».
+- Mis rutas: una ruta totalmente llana ya no dice que el GPX no trae altitud.
+
 ## v2.29.0
 
 **En directo**

@@ -366,7 +366,7 @@ function pintarRuta(r) {
   actual = r; sucio = false;
   $('r-titulo').textContent = r.nombre;
   $('r-nombre').value = r.nombre;
-  $('r-datos').textContent = km(r.distancia_km) + ' km' + (r.desnivel_m ? ' · +' + miles(r.desnivel_m) + ' m de desnivel' : ' · el GPX no trae altitud');
+  $('r-datos').textContent = km(r.distancia_km) + ' km' + ((r.perfil || []).length > 1 ? ' · +' + miles(r.desnivel_m || 0) + ' m de desnivel' : ' · el GPX no trae altitud');
   perfilSvg(r.perfil, r.avituallamientos);
   const av = $('avits'); av.textContent = '';
   for (const a of r.avituallamientos) av.append(filaAvit(a));

@@ -33,6 +33,9 @@ publica = __import__('json').load(urllib.request.urlopen(U + '/api/rutas-publica
 
 MIDE = '''() => { window.__c = 0; window.__s = []; new PerformanceObserver(l => { for (const e of l.getEntries()) if (!e.hadRecentInput) { __c += e.value;
   __s.push(e.sources.slice(0, 2).map(s => s.node ? s.node.nodeName + '.' + (s.node.className || s.node.id || (s.node.parentElement || {}).id) + ' ' + Math.round(s.previousRect.y) + '→' + Math.round(s.currentRect.y) + ' alto ' + Math.round(s.previousRect.height) + '→' + Math.round(s.currentRect.height) : '?').join(',')); } }).observe({ type: 'layout-shift', buffered: true }); }'''
+def media_ruta(r):      # la muestra es circular: hasta la mitad, la salida y la meta quedan en sitios distintos
+    q = r.fetch(); d = q.json(); g = d['features'][0]['geometry']; g['coordinates'] = g['coordinates'][:len(g['coordinates']) // 2]
+    r.fulfill(response=q, json=d)
 with sync_playwright() as p:
     b = p.chromium.launch(); solo = sys.argv[1] if len(sys.argv) > 1 else ''
     for ruta, señal in (('/inicio', '#hero-boton'), ('/rutas', '#rutas article'), ('/r/' + publica, '#cifras'), ('/d/' + c['id'], '.corredor, #tira button'), ('/index.html?previa', '#map3d canvas')):
@@ -40,6 +43,7 @@ with sync_playwright() as p:
         x = b.new_context(viewport={'width': 390, 'height': 844}, locale='es-ES', is_mobile=True, has_touch=True, service_workers='block'); g = x.new_page(); err = []
         g.on('pageerror', lambda e: err.append(str(e)[:120])); g.add_init_script('(' + MIDE + ')()')
         n = x.new_cdp_session(g); n.send('Network.enable'); n.send('Network.emulateNetworkConditions', {'offline': False, 'latency': 200, 'downloadThroughput': 200000, 'uploadThroughput': 90000})
+        if 'previa' in ruta: g.route('**/route.geojson*', media_ruta)
         g.goto(U + ruta, wait_until='domcontentloaded', timeout=60000); g.wait_for_selector(señal, timeout=40000); g.wait_for_timeout(1800)
         s, de = g.evaluate('() => [__c, __s]')
         ok(s < 0.1 and not err and not g.locator('.esperando').count(), f'{ruta.split("?")[0][:12]}: sin saltos al cargar ({s:.3f}) {de[:3] if s >= .1 else ""} {err}')
@@ -48,6 +52,8 @@ with sync_playwright() as p:
         if 'previa' in ruta:
             g.wait_for_selector('.aid-pin', timeout=30000, state='attached')
             nom = g.eval_on_selector_all('.aid-pin', 'e => e.map(x => x.getAttribute("aria-label"))')
+            letras = g.eval_on_selector_all('.aid-pin', 'e => Object.fromEntries(e.map(x => [x.getAttribute("aria-label"), x.textContent.trim()]))')
+            ok(letras.get('Salida') == 'S' and letras.get('Meta') == 'M', f"   la salida lleva una S y la meta una M: {letras.get('Salida')} y {letras.get('Meta')}")
             ok(nom and 'Map marker' not in nom and all(nom), f'   las marcas del mapa dicen qué son: {nom[:3]}')
         x.close()
     terminar(malos)
