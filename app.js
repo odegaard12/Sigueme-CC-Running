@@ -103,7 +103,8 @@ function precargado(nombre, respaldo) {
     // ⚠️ esa petición no tiene tiempo límite: si al abrir la web la conexión
     // se quedaba colgada, el primer poll no acababa nunca y, con el cerrojo
     // puesto, ya no se pedía nada más (web congelada y sin aviso)
-    const tope = new Promise(r => setTimeout(() => r(null), 10000));
+    // los 10 s cuentan desde que se abrió la página, que es cuando se pidió
+    const tope = new Promise(r => setTimeout(() => r(null), Math.max(2000, 10000 - performance.now())));
     return Promise.race([p, tope]).then(v => v || respaldo());
   }
   return respaldo();
@@ -566,7 +567,7 @@ function rehacerMapa(motivo) {
   if (lienzoActual) lienzoActual.removeEventListener('webglcontextlost', alPerderContexto);
   try { map3d.remove(); } catch (e) {}
   mapReady = false;
-  chinchetasPuestas = false;
+  chinchetasPuestas = avitPuestos = false;
   marcadoresConPopup.length = 0;
   riderMarkerEl = null;
   fantasmaEl = null;
@@ -596,7 +597,6 @@ function onMapReady() {
     if (riderMarkerPos) placeRiderMarker(riderMarkerPos[0], riderMarkerPos[1]);
     return;
   }
-  if (!avitusCargados) return;      // hasta saber si hay avituallamientos
   chinchetasPuestas = true;
 
   map3d.setPadding(HUECO_MAPA());      // el centro es el del trozo que se ve: ni botones ni perfil encima
@@ -626,6 +626,17 @@ function onMapReady() {
   if (startPos) bandera(startPos, circular ? 'Salida y meta' : 'Salida', circular ? 'km 0 · km ' + num(totalRouteKm) : 'km 0');
   if (endPos && !circular) bandera(endPos, 'Meta', 'km ' + num(totalRouteKm));
 
+  chinchetasAvit();
+
+  if (riderMarkerPos) placeRiderMarker(riderMarkerPos[0], riderMarkerPos[1]);
+  idxRecorridoPintado = -1;
+  drawTraveledLine(currentKm || 0);
+}
+
+let avitPuestos = false;
+function chinchetasAvit() {
+  if (!chinchetasPuestas || avitPuestos || !aidStations.length) return;
+  avitPuestos = true;
   // avituallamientos como chinchetas numeradas: verde normal, naranja el
   // principal (comida caliente), azul los talleres MTB, igual que la guía
   aidStations.forEach((s, i) => {
@@ -649,10 +660,6 @@ function onMapReady() {
         .addTo(map3d),
       el, tipo + ': ' + s.name + ', km ' + num(s.km));
   });
-
-  if (riderMarkerPos) placeRiderMarker(riderMarkerPos[0], riderMarkerPos[1]);
-  idxRecorridoPintado = -1;
-  drawTraveledLine(currentKm || 0);
 }
 
 precargado('carrera.json', () => jsonConReintento('carrera.json'))
@@ -660,7 +667,7 @@ precargado('carrera.json', () => jsonConReintento('carrera.json'))
 
 // la ruta y el perfil son imprescindibles: si fallan (404/5xx, sin red) se reintentan solos, cada vez más espaciados
 function jsonConReintento(url, intento = 0) {
-  return fetchConTiempo(url, 30000).then(r => { if (r.status === 404 && url === 'route.geojson') sinRuta(true); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+  return fetchConTiempo(url, 30000).then(r => { if (r.status === 404 && url === 'route.geojson') sinRuta(true); if (r.status === 404 && url === 'aid_stations.json') return []; if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
     .catch(() => new Promise(ok => setTimeout(ok, Math.min(30000, 2000 * 2 ** intento))).then(() => jsonConReintento(url, intento + 1)));
 }
 
@@ -712,22 +719,19 @@ precargado('route.geojson', () => jsonConReintento('route.geojson'))
 
 // Se editan a mano en aid_stations.json ([{ "name": "...", "km": 0 }, ...]) —
 // no hay forma de sacarlos del GPX, así que se rellenan antes de la carrera.
-let avitusCargados = false;
 function loadAidStations() {
-  precargado('aid_stations.json', () => fetch('aid_stations.json').then(r => r.ok ? r.json() : []))
+  precargado('aid_stations.json', () => jsonConReintento('aid_stations.json'))
     .then(stations => {
       aidStations = stations || [];
-      avitusCargados = true;
       document.querySelector('.leyenda').hidden = !aidStations.some(s => s.principal || s.taller);      // con un solo tipo sobra: van numerados y en la lista
       const hay = { normal: aidStations.some(s => !s.principal && !s.taller), principal: aidStations.some(s => s.principal),
                     taller: aidStations.some(s => s.taller) };
       document.querySelectorAll('.leyenda [data-tipo]').forEach(el => { el.hidden = !hay[el.dataset.tipo]; });
       drawElevationMarkers();
-      onMapReady();
+      chinchetasAvit();
       const vacia = document.getElementById('lista-avit-cd');
       if (vacia && !vacia.children.length) pintarListaAvit({}, null, false, false);     // sin carrera en curso (terminada o aún no): la lista con sus km
-    })
-    .catch(() => { avitusCargados = true; onMapReady(); });
+    });
 }
 
 // ---------- Perfil de altimetría ----------
@@ -1160,6 +1164,12 @@ function pintarListaAvit(data, km, haArrancado, enMeta) {
 // ---------- tarjeta de ritmo: ritmo medio, llegada prevista y ritmo de cada km ----------
 const mmss = s => { s = Math.round(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const ritmoTxt = sKm => enBici() ? num(3600 / sKm) + ' km/h' : mmss(sKm) + ' /km';
+// Lo que se fía uno de la llegada prevista, medido con carreras de verdad: a pie se va hasta un 20-25 % del tiempo que queda (decía un 10);
+// en bici, hasta las tres cuartas partes de la ruta, se llegó SIEMPRE bastante más tarde (paradas, cansancio): un ± ahí engañaba
+function notaLlegada(km, total, sKm, bici) {
+  if (bici && km < 0.75 * total) return 'Con su media hasta ahora. En bici suele ser más tarde: faltan las paradas y el cansancio.';
+  return 'Si mantiene este ritmo · margen aprox. ±' + Math.max(2, Math.ceil(Math.max(0, total - km) * sKm / 60 * 0.2)) + ' min';
+}
 function pintarRitmo(data, km, haArrancado, enMeta) {
   const caja = document.getElementById('ritmo');
   if (!caja) return;
@@ -1176,8 +1186,7 @@ function pintarRitmo(data, km, haArrancado, enMeta) {
   ponerTexto('r-llegada', enMeta ? 'En meta' : pr ? pr.horaMeta : '—');
   let nota = '';
   if (pr && totalRouteKm) {
-    const margen = Math.max(2, Math.ceil(Math.max(0, totalRouteKm - km) * sKm / 60 * 0.1));
-    nota = 'Si mantiene este ritmo · margen aprox. ±' + margen + ' min';
+    nota = notaLlegada(km, totalRouteKm, sKm, enBici());
   }
   ponerTexto('r-nota', nota);
   // ritmo de cada km completo (el servidor apunta a qué hora se cruza cada uno)
@@ -2025,6 +2034,8 @@ precargado('resultado.json', pedirResultado)
 })();
 
 pollLive();
+// la red se queda muda nada más abrir: sin esto tardaba más de medio minuto en decir algo
+setTimeout(() => { if (!yaPintado && !document.hidden) avisoConexion(true); }, 12000);
 // con resultado (carrera terminada) basta con mirar cada minuto si empieza otra
 ritmoSondeo(5000);
 // al desbloquear el móvil o volver a la pestaña, datos al momento (antes había

@@ -250,16 +250,19 @@ const hm = s => { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
 // el año, solo si no es este: «vie, 22 oct» podía ser el que viene
 function otroAno(iso) { return String(iso).slice(0, 4) === String(new Date().getFullYear()) ? {} : { year: 'numeric' }; }
 const diaCorto = iso => iso ? new Date(String(iso).slice(0, 10) + 'T12:00:00').toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', ...otroAno(iso) }) : '';
+let turnoCarrera = 0;
 async function cargarCarrera() {
-  const s = $('sec-carrera');
+  const s = $('sec-carrera'), yo = ++turnoCarrera;      // la contestación vieja no puede pisar a la nueva
   if (!CFG) s.innerHTML = '<p class="sub">Cargando…</p>';
   try {
     const [cfg, dir, arch] = await Promise.all([api({ action: 'config' }),
       fetch('/api/invitado/directos', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).catch(() => null),
       fetch('/api/carreras').then(r => r.ok ? r.json() : null).catch(() => null)]);
+    if (yo !== turnoCarrera) return;
     faltaLista = !dir || !arch;
     CFG = cfg; DIRS = (dir && dir.directos) || []; ARCH = (arch && arch.carreras) || [];
   } catch (e) {
+    if (yo !== turnoCarrera) return;
     if ($('c-guardar')) { toast(e.message, true); return; }      // con la ficha abierta no se borra lo que hay en pantalla
     s.innerHTML = '<div class="aviso"><b>No se pudo cargar</b>' + esc(e.message) + '<br><button class="btn t" type="button" id="c-otra" style="margin-top:10px">Reintentar</button></div>';
     $('c-otra').onclick = () => cargarCarrera(); return;

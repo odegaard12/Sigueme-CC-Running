@@ -79,6 +79,11 @@ with sync_playwright() as p:
     g.click('#pest-panel button[data-p=rutas]'); g.click('#lista .btn'); g.wait_for_selector('#vista-ruta', state='visible')
     g.fill('#r-nombre', 'Con otro nombre'); g.click('#publicar'); g.wait_for_selector('#msg-pub.ok')
     ok(inv._leer_ruta(str(W), 'ana', det['id'])['nombre'] == 'Con otro nombre', 'publicar guarda antes lo escrito')
+    r = g.evaluate("""async () => { const real = window.fetch, n = document.getElementById('r-nombre');
+      window.fetch = async (u, o) => { if (String(u).endsWith('/ruta')) await new Promise(ok => setTimeout(ok, 500)); return real(u, o); };
+      document.getElementById('guardar').click(); n.value = 'Escrito mientras guardaba'; n.dispatchEvent(new Event('input', { bubbles: true }));
+      await new Promise(ok => setTimeout(ok, 2500)); window.fetch = real; return [n.value, sucio]; }""")
+    ok(r == ['Escrito mientras guardaba', True], f'lo escrito mientras se guarda no se pierde ni se da por guardado {r}')
     avisos.clear(); g.fill('#r-nombre', 'Sin guardar'); g.click('#volver'); g.wait_for_selector('#vista-lista', state='visible')
     ok(any('sin guardar' in a for a in avisos), 'volver con cambios sin guardar: pregunta')
     # salir: sin red no se finge; con red se va lo de la cuenta y se queda lo de quien se apuntó sin ella

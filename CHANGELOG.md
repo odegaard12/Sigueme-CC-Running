@@ -4,6 +4,20 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.27.0
+
+**Mala cobertura**
+
+- «Mis carreras» y el panel: si una respuesta vieja llegaba después de la nueva, tapaba lo recién hecho (una carrera creada, borrada o retirada volvía a verse como antes). Ahora se descarta.
+- Editor de rutas: lo que se escribe mientras se está guardando ya no se borra ni se da por guardado.
+- «Retirarme» dice «Un momento…» mientras se manda y no se puede pulsar dos veces.
+- Directo: si solo fallaban los avituallamientos al abrirlo, no salían en toda la carrera. Ahora se vuelven a pedir, y el mapa no los espera.
+- Directo: si la red no contesta nada más abrirlo, lo dice a los 12 segundos (tardaba más de medio minuto).
+
+**Llegada prevista**
+
+- El margen era demasiado optimista, comprobado con carreras reales: a pie pasa del 10 al 20 % del tiempo que queda. En bici, hasta los tres cuartos de la ruta, avisa de que suele ser más tarde en vez de dar un margen.
+
 ## v2.26.0
 
 **Avisos**

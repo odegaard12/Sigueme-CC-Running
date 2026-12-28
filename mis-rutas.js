@@ -115,8 +115,10 @@ async function lista() {
 }
 
 // ---- carreras en directo (v1.54): las tuyas y en las que corres; «Tu móvil» se configura de un toque
+let pedida = 0;
 async function cargarDirectos(abierta) {
-  const d = await api('/directos');
+  const esta = ++pedida, d = await api('/directos');
+  if (esta !== pedida) return;      // con mala red, una respuesta vieja llegaba después y tapaba lo recién hecho
   const cont = $('directos'); cont.textContent = '';
   hayDirectos = d.directos.length > 0; if (typeof plegarPropias === "function") plegarPropias();
   $('card-directos').hidden = false;
@@ -192,10 +194,11 @@ async function cargarDirectos(abierta) {
       const rmsg = el('div', 'msg');
       ret.addEventListener('click', async () => {
         if (!confirm('¿Retirarte de «' + c.nombre + '»? Dejarás de salir en el mapa y tu móvil ya no contará. Podrás volver mientras la carrera no termine.')) return;
+        ret.disabled = true; rmsg.textContent = 'Un momento…'; rmsg.className = 'msg';
         try {
           await post('/retirarme', { ident: c.ident });
           await cargarDirectos();
-        } catch (err) { rmsg.textContent = err.message; rmsg.className = 'msg err'; }
+        } catch (err) { ret.disabled = false; rmsg.textContent = err.message; rmsg.className = 'msg err'; }
       });
       menos.append(ret); item.append(rmsg);
     }
@@ -348,8 +351,9 @@ window.addEventListener('beforeunload', e => { if (sucio && !$('vista-ruta').hid
 async function guardarRuta() {
   const filas = [...document.querySelectorAll('#avits .avit')].map(f => { const [n, k] = f.querySelectorAll('input'); return { name: n.value.trim(), km: k.value }; })
     .filter(a => a.name || a.km !== '');
-  actual = (await post('/ruta', { id: actual.id, nombre: $('r-nombre').value, avituallamientos: filas })).ruta;
-  sucio = false; $('r-titulo').textContent = actual.nombre;
+  sucio = false;      // antes de mandar: lo que se escriba mientras se guarda sigue «sin guardar»
+  try { actual = (await post('/ruta', { id: actual.id, nombre: $('r-nombre').value, avituallamientos: filas })).ruta; } catch (e) { sucio = true; throw e; }
+  $('r-titulo').textContent = actual.nombre;
   return actual;
 }
 $('bajar').addEventListener('click', async e => {
@@ -418,7 +422,9 @@ $('guardar').addEventListener('click', async () => {
   try {
     // lo elegido en «Publicar» y aún sin publicar no se toca: volvía a «300 m» y se publicaba con menos metros ocultos de los elegidos
     const oculta = $('pub-ocultar').value, firma = $('pub-autor').value;
-    pintarRuta(await guardarRuta());
+    const r = await guardarRuta();
+    if (sucio) { aviso('msg-ruta', 'Guardado. Lo que has escrito después, aún no.', 'ok'); return; }      // repintar lo borraría
+    pintarRuta(r);
     $('pub-ocultar').value = oculta; $('pub-autor').value = firma;
     aviso('msg-ruta', 'Guardado. Ya puedes descargar el GPX.', 'ok');
   } catch (err) { if (err.message !== 'sesion') aviso('msg-ruta', err.message, 'err'); }

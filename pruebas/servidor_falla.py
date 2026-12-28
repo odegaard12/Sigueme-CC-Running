@@ -45,5 +45,19 @@ with sync_playwright() as p:
     for x in ctx: x.unroute_all(behavior='ignoreErrors')
     for n, g, f, mal, bien in hojas:
         g.bring_to_front(); ok(espera(g, bien, 34, mal), f'{n}: se arregla sola', g.inner_text('body')[:300])
+    # solo fallan los avituallamientos: el mapa no los espera, y al volver salen (se daban por «no hay» toda la carrera)
+    g = inv.new_page(); corta = lambda r: r.abort(); g.route('**/aid_stations.json*', corta); g.goto(U + '/', wait_until='domcontentloaded')
+    def listo(x, s):
+        fin = time.time() + s
+        while time.time() < fin and not g.evaluate(x): g.wait_for_timeout(300)
+        return g.evaluate(x)
+    ok(listo('chinchetasPuestas', 20) and not g.evaluate('aidStations.length'), 'directo sin avituallamientos: el mapa sale igual')
+    g.unroute('**/aid_stations.json*', corta)
+    ok(listo("aidStations.length > 0 && document.querySelectorAll('.aid-pin').length > aidStations.length", 40), 'y al volver, salen con sus chinchetas', g.evaluate("[aidStations.length, document.querySelectorAll('.aid-pin').length]"))
+    n = g.evaluate('[notaLlegada(10, 20, 360, false), notaLlegada(30, 100, 200, true), notaLlegada(90, 100, 200, true)]')
+    ok('±12 min' in n[0] and '±' not in n[1] and 'más tarde' in n[1] and '±7 min' in n[2], 'la llegada prevista dice lo que se puede fiar uno', n); g.close()
+    if MODO == 'mudo':
+        g = inv.new_page(); g.route(DATOS, averia); g.goto(U + '/', wait_until='domcontentloaded')
+        ok(espera(g, 'No llegan datos', 15), 'directo mudo desde el principio: a los 12 s lo dice', g.inner_text('body')[:200]); g.unroute_all(behavior='ignoreErrors')
     b.close()
 print('\n' + ('TODO BIEN' if not malos else f'FALLOS: {malos}')); sys.exit(1 if malos else 0)
