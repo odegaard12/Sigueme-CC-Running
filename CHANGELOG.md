@@ -15,9 +15,11 @@ release en GitHub.
 
 - Con dos avituallamientos casi juntos, el aviso dice a qué distancia está cada uno. Ponía la del primero en los dos.
 
+- App de Android: si llevas más de minuto y medio a más de 150 m de la ruta, te avisa en el móvil y en la pulsera. Una vez por salida; al volver al recorrido, la notificación se quita sola.
+
 **Rutas y panel**
 
-- Un GPX sin altitud ya no sale con «0 D+», como si fuera llano.
+- Un GPX sin altitud ya no sale con «0 D+», como si fuera llano, ni con el hueco del perfil vacío.
 - Al compartir una ruta, la vista previa pone los km con coma.
 - Al quitar a un invitado, sus rutas y carreras desaparecen también de la lista de abajo.
 - Después de subir el FIT, el panel avisa si vas a cambiar el día sin haber archivado el resultado.

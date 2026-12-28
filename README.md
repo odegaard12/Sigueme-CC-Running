@@ -100,7 +100,7 @@ La guía con capturas: **[Preparar una carrera, paso a paso](docs/GUIA-CARRERA.m
 2. **Ruta:** subes el GPX y salen el trazado y el perfil.
 3. **Avituallamientos:** nombre y km de cada uno.
 4. **Avisos a la pulsera:** salen solos del perfil (subidas, cimas,
-   avituallamientos, lo que queda); los revisas y cambias los textos.
+   avituallamientos, lo que queda); los revisas y cambias los textos. La app avisa también si te sales de la ruta.
 5. **App del móvil:** escaneas el código QR y baja todo para ir sin cobertura.
 6. **La ruta en el reloj (opcional):** un botón descarga el GPX con altitudes y, como
    puntos de control, los avituallamientos y las subidas, para importarlo en Huawei Health,

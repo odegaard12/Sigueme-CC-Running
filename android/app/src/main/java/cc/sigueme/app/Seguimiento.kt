@@ -42,6 +42,7 @@ class Seguimiento : Service(), LocationListener {
     private var ultimaFija = 0L
     private var sinEncajar = 0            // lecturas seguidas sin sitio en la ruta
     private var avisadoSinGps = false
+    private val salida = Plan.Salida()
     private var antesDelSalto = -1.0      // km de antes de un salto grande hacia delante, por si no era de verdad
     private var salto = 0.0
     private var desfase = 0L              // lo que va mal la hora del móvil respecto a la del GPS (puesta a mano): sin esto, ni km ni avisos
@@ -153,6 +154,7 @@ class Seguimiento : Service(), LocationListener {
     override fun onDestroy() {
         corriendo = false
         vigia.removeCallbacks(mirarGps)
+        nm().cancel(FUERA)
         nm().cancel(SIN_GPS)                  // parado: «Sin señal GPS» se quedaba en las notificaciones
         // PARAR: la web ya no se pone en marcha. ⚠️ Salvo que haya posiciones sin mandar: corrida entera sin cobertura, llegaban sin el
         // «empezar» y la web se quedaba en «Sin iniciar»
@@ -201,6 +203,15 @@ class Seguimiento : Service(), LocationListener {
             }
             sinEncajar = if (k == null) sinEncajar + 1 else 0
             texto = if (k == null) "Fuera de la ruta (más de 150 m)" else String.format(Locale("es", "ES"), "Km %.1f de %.1f km", k, pl.distancia)
+            // solo si ya iba por la ruta (de camino a la salida no) y sin meta ni retirada
+            if (p.getLong("km_t", 0) > 0 && p.getLong("meta_t", 0) == 0L && !p.getBoolean("retirado", false)) {
+                val lejos = if (k != null) 0.0 else pl.lejos(l.latitude, l.longitude)
+                val antes = salida.avisada
+                if (salida.mirar(ahora, lejos)) {
+                    ultimoAviso = ahora
+                    avisar(this, "TE HAS SALIDO DE LA RUTA · a ${Plan.kmTxt(lejos)} · vuelve al recorrido", id = FUERA)
+                } else if (antes && !salida.avisada) nm().cancel(FUERA)
+            }
             if (k != null) {
                 e.putFloat("km", k.toFloat()).putLong("km_t", ahora)
                 val toca = pl.avisoQueToca(k, p.getInt("aviso", 0))
@@ -266,6 +277,7 @@ class Seguimiento : Service(), LocationListener {
     companion object {
         const val FIJA = 1
         const val SIN_GPS = 2
+        const val FUERA = 3
         const val CANAL_FIJO = "seguimiento"
         const val CANAL_AVISOS = "avisos"
         private val cola = Any()

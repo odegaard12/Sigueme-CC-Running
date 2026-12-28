@@ -113,6 +113,28 @@ class Plan(json: String) {
      *  vuelve a encajar, se busca otra vez desde el km de antes, sin llegar al del salto. */
     fun kmTrasSalto(la: Double, lo: Double, antes: Double, salto: Double): Double? = kmEnRuta(la, lo, antes, salto - 0.2)
 
+    /** A cuántos km está del punto más cercano de TODA la ruta. */
+    fun lejos(la: Double, lo: Double): Double = lat.indices.minOfOrNull { kmEntre(la, lo, lat[it], lon[it]) } ?: 0.0
+
+    /** «Te has salido»: minuto y medio seguido a más de 150 m de la ruta. Una vez por salida; al volver a ella, se rearma.
+     *  Un corte del GPS no cuenta como estar fuera: hacen falta varias lecturas, sin huecos de más de 30 s. */
+    class Salida {
+        private var desde = 0L
+        private var ultima = 0L
+        private var lecturas = 0
+        var avisada = false; private set
+
+        /** true si toca avisar ahora. */
+        fun mirar(ahora: Long, lejosKm: Double): Boolean {
+            if (lejosKm <= 0.15) { lecturas = 0; avisada = false; return false }
+            if (lecturas == 0 || ahora - ultima > 30_000 || ahora < ultima) { desde = ahora; lecturas = 0 }
+            ultima = ahora; lecturas++
+            if (avisada || lecturas < 6 || ahora - desde < 90_000) return false
+            avisada = true
+            return true
+        }
+    }
+
     /** El último aviso hasta ese km. Al cambiar el plan en marcha los avisos se renumeran: por el número se perdían o se repetían. */
     fun avisoHasta(k: Double): Int = avisos.lastOrNull { it.km <= k + 0.01 }?.id ?: 0
 

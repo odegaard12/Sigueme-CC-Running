@@ -158,6 +158,21 @@ class PlanTest {
         assertEquals("Meta" to 0.0, p.siguiente(10.4))
     }
 
+    @Test fun seSaleDeLaRuta() {
+        assertEquals(0.0, plan.lejos(punto(4.0), -4.0), 0.001)
+        assertEquals(0.85, plan.lejos(punto(4.0), -3.99), 0.01)
+        val s = Plan.Salida()
+        fun van(desde: Int, hasta: Int, lejos: Double) = (desde..hasta step 5).filter { s.mirar(it * 1000L, lejos) }
+        assertEquals(emptyList<Int>(), van(0, 85, 0.4))          // menos de minuto y medio
+        assertEquals(emptyList<Int>(), van(90, 90, 0.05))        // vuelve: a cero
+        assertEquals(listOf(185), van(95, 600, 0.4))             // una sola vez, a los 90 s
+        assertEquals(emptyList<Int>(), van(605, 605, 0.0))
+        assertEquals(listOf(700), van(610, 900, 0.4))            // se sale otra vez: avisa otra vez
+        val corte = Plan.Salida()                                // dos lecturas sueltas con el GPS perdido en medio
+        assertEquals(false, corte.mirar(0, 0.4)); assertEquals(false, corte.mirar(600_000, 0.4))
+        assertEquals("Te has salido de la ruta" to "A 250 m · Vuelve al recorrido", Plan.notificacion("TE HAS SALIDO DE LA RUTA · a 250m · vuelve al recorrido"))
+    }
+
     @Test fun textos() {
         assertEquals("250m", Plan.kmTxt(0.26))
         assertEquals("2,3km", Plan.kmTxt(2.34))
