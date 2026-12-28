@@ -2533,7 +2533,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             q = leer_json("privacidad.json")             # quién responde y cómo escribirle: de cada instalación, no del repositorio
             q = q if isinstance(q, dict) else {}
             return self._pagina("privacidad.html", {"RESPONSABLE": str(q.get("responsable") or "La persona que lleva esta web")[:120],
-                                                    "CONTACTO": str(q.get("contacto") or "la persona que te pasó el enlace")[:160], "DIAS": DIAS_PUNTOS})
+                                                    "CONTACTO": str(q.get("contacto") or "la persona que te pasó el enlace")[:160], "DIAS": DIAS_PUNTOS}, correo=True)
         if crudo == "/.well-known/security.txt":
             hasta = (datetime.now(timezone.utc) + timedelta(days=180)).strftime("%Y-%m-%dT00:00:00Z")
             cuerpo = (f"Contact: https://github.com/odegaard12/Sigueme-CC-Running/security/advisories/new\nExpires: {hasta}\n"
@@ -3366,7 +3366,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self._send_json(404, {"error": "not found"})
 
     # --- páginas de la web de rutas -------------------------------------------------
-    def _pagina(self, nombre, reemplazos=None, estado=200):
+    def _pagina(self, nombre, reemplazos=None, estado=200, correo=False):
         """Una página de la web con og:url y og:image del dominio de quien la sirve y, si trae
         {{TOKENS}}, sus valores ya escapados."""
         from html import escape
@@ -3378,7 +3378,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             html = re.sub(r'(<meta property="og:image" content=")[^"]*', lambda m: m.group(1) + f"https://{host}/og.jpg", html, count=1)
         sitio = os.environ.get("SIGUEME_SITIO") or nombre_sitio(re.sub(r":\d+$", "", host))
         for k, v in dict({"SITIO": sitio}, **(reemplazos or {})).items():
-            html = html.replace("{{" + k + "}}", escape(str(v), quote=True))
+            v = escape(str(v), quote=True)
+            if correo and k == "CONTACTO" and re.fullmatch(r"[\w.+-]+@[\w.-]+\.\w+", v):
+                v = f'<a href="mailto:{v}">{v}</a>'
+            html = html.replace("{{" + k + "}}", v)
         cuerpo = html.encode("utf-8")
         self.send_response(estado)
         self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -3668,7 +3671,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             "gps_dist_km": None, "gps_ult": None, "igpsport_at": None,
             "fuente_posicion": None, "igpsport_aviso": None, "igps_huella": None, "igps_ajuste": None, "lejos_de_meta": None,
             "hr_t": None, "hr_at": None, "hr_suma": None, "hr_n": None, "gps_origen": None, "gps_rechazado_at": None, "km_t": None,
-            "ruta_km": None, "aviso_id": None, "aviso_t": None, "aviso_texto": None, "aviso_km": None,
+            "ruta_km": None, "aviso_id": None, "aviso_t": None, "aviso_texto": None, "aviso_km": None, "hora_salida": None,
         })
 
     def _empezar(self, hora, origen="panel", desde=None):

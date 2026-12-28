@@ -444,27 +444,30 @@ def _muestra(lista, n):
 
 
 def _publico(r):
-    """La ruta tal y como se enseña al público: sin los primeros y últimos `ocultar_m` metros
-    (nunca más de un cuarto por lado), con los km, avituallamientos y subidas ajustados."""
+    """La ruta tal y como se enseña al público: empieza y acaba a `ocultar_m` metros de la salida y de la meta en línea recta
+    (nunca se quita más de un cuarto por lado), con los km, avituallamientos y subidas ajustados. ⚠️ Contando metros recorridos,
+    quien sale dando la vuelta a su manzana enseñaba un principio a 50 m de casa con 300 ocultos."""
     coords, perfil = r["coords"], r["perfil"]
     total = perfil[-1][0] if perfil else r["distancia_km"]
-    a = max(0.0, min(r["ocultar_m"] / 1000, total / 4))
+    d = max(0.0, r["ocultar_m"] / 1000)
     km = [0.0]
     for p, q in zip(coords, coords[1:]):
         km.append(km[-1] + _km(p, q))
     esc = (total / km[-1]) if km[-1] else 1
     km = [x * esc for x in km]
-    if a > 0:
+    if d > 0:
+        a = min(next((k for k, p in zip(km, coords) if k >= d and _km(p, coords[0]) >= d), total), total / 4)
+        b = max(next((k for k, p in zip(reversed(km), reversed(coords)) if total - k >= d and _km(p, coords[-1]) >= d), 0.0), total * 3 / 4)
         i0 = bisect.bisect_left(km, a)
-        i1 = max(bisect.bisect_right(km, total - a) - 1, i0 + 1)
+        i1 = max(bisect.bisect_right(km, b) - 1, i0 + 1)
         coords = coords[i0:i1 + 1]
-        perfil = [[round(d - a, 3), e] for d, e in perfil if a <= d <= total - a]
-        avit = [dict(x, km=round(x["km"] - a, 2)) for x in r["avituallamientos"] if a <= x["km"] <= total - a]
+        perfil = [[round(d - a, 3), e] for d, e in perfil if a <= d <= b]
+        avit = [dict(x, km=round(x["km"] - a, 2)) for x in r["avituallamientos"] if a <= x["km"] <= b]
         subidas = [dict(s, inicio=round(s["inicio"] - a, 2), fin=round(s["fin"] - a, 2))
-                   for s in r["subidas"] if s["inicio"] >= a and s["fin"] <= total - a]
+                   for s in r["subidas"] if s["inicio"] >= a and s["fin"] <= b]
         for n, s in enumerate(subidas, 1):
             s["n"] = n
-        distancia, desnivel = round(total - 2 * a, 2), _desnivel(perfil)
+        distancia, desnivel = round(b - a, 2), _desnivel(perfil)
     else:
         avit, subidas, distancia, desnivel = r["avituallamientos"], r["subidas"], r["distancia_km"], r["desnivel_m"]
     return {"id": r["id"], "nombre": r["nombre"], "autor": r["autor"], "publicada": r["publicada"],

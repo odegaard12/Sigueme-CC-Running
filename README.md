@@ -142,7 +142,7 @@ un GPX, pone sus avituallamientos y descarga el GPX para el reloj. No hay
 seguimiento ni se guarda su GPX original (solo la ruta simplificada y su perfil);
 al día siguiente de caducar se borra todo lo suyo (usuario y rutas). Máximo 20 invitados y 5 rutas
 cada uno. Cada ruta es **privada hasta que su dueño la publica**: lo público se ve
-recortado (al publicar puede ocultar los primeros y últimos metros, donde suele estar su casa; por defecto no se recorta nada) y
+recortado (por defecto empieza y acaba a 300 m de la salida y de la meta, donde suele estar su casa; al publicar se cambia) y
 deja de verse en cuanto caduca el acceso. Tú, desde **Mis rutas** → Invitados,
 ves todo lo publicado y puedes quitarlo.
 

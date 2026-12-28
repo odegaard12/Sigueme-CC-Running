@@ -173,13 +173,13 @@ try:
     r0 = d['rutas'][0] if d['rutas'] else {}
     ok(st == 200 and len(d['rutas']) == 1 and 'u' not in r0 and '"ana"' not in json.dumps(d) and 'public' in h.get('Cache-Control', ''),
        'sale en la lista pública, sin decir quién es el usuario y con caché')
-    ok(abs(r0['distancia_km'] - (km0 - 0.6)) < 0.05 and r0['traza'] and r0['perfil'] and r0['traza'][0] != [round(ini0[0], 4), round(ini0[1], 4)],
+    ok(-0.15 < r0['distancia_km'] - (km0 - 0.6) < 0.02 and r0['traza'] and r0['perfil'] and r0['traza'][0] != [round(ini0[0], 4), round(ini0[1], 4)],
        f"lo público va recortado: {r0['distancia_km']} km de {km0}, y no empieza donde la ruta privada")
     st, p, h = http('GET', f'/api/ruta-publica?id={rid}')
     ok(st == 200 and p['autor'] == 'Ana' and len(p['coords']) > 50 and p['bbox'] and 'u' not in p and 'usuario' not in p,
        'la página pública trae su ruta, perfil y bbox')
-    ok(p['coords'][0] != ini0 and abs(p['distancia_km'] - (km0 - 0.6)) < 0.05 and [a['km'] for a in p['avituallamientos']] == [9.7],
-       f"  recortada, con el avituallamiento a 9,7 y sin la meta (cae en lo oculto): {p['avituallamientos']}")
+    ok(p['coords'][0] != ini0 and -0.15 < p['distancia_km'] - (km0 - 0.6) < 0.02 and len(p['avituallamientos']) == 1 and 9.6 <= p['avituallamientos'][0]['km'] <= 9.7,
+       f"  recortada, con el avituallamiento en su sitio y sin la meta (cae en lo oculto): {p['avituallamientos']}")
     st, cuerpo, h = http('GET', f'/api/ruta-publica/reloj.gpx?id={rid}')
     raiz_p = ET.fromstring(cuerpo)
     ok(st == 200 and 'attachment' in h['Content-Disposition'] and len(raiz_p.findall('g:wpt', ns)) == 1 + 2 * len(p['subidas']),
@@ -188,6 +188,18 @@ try:
     st, p0, _ = http('GET', f'/api/ruta-publica?id={rid}')
     ok(p0['distancia_km'] == km0 and len(p0['avituallamientos']) == 2 and p0['coords'][0] == ini0, 'con 0 m ocultos sale entera')
     st, d, _ = http('POST', '/api/invitado/ruta', {'id': rid, 'ocultar_m': 300}, ana)
+    # quien sale dando la vuelta a su manzana: 300 m recorridos eran 50 m de casa
+    sys.path.insert(0, str(W / 'herramientas')); import invitados as inv_m
+    m = 1 / 111320; pts = [(0, 0), (75, 0), (75, 75), (0, 75), (0, 5)] + [(x, 5) for x in range(50, 6000, 50)]; pts += pts[::-1]
+    co = [[-8.7 + x * m * 1.36, 42.6 + y * m] for x, y in pts]
+    q = inv_m._publico(inv_m._norm({'id': 'a' * 12, 'nombre': 'x', 'coords': co, 'perfil': [], 'distancia_km': 12.6, 'avituallamientos': [], 'subidas': [], 'desnivel_m': 0, 'ocultar_m': 300}))['coords']
+    lejos = [round(1000 * inv_m._km(co[0], z)) for z in (q[0], q[-1])]
+    ok(min(lejos) >= 300 and max(lejos) < 400, f'ocultar 300 m es a 300 m de casa de verdad, aunque se dé la vuelta a la manzana: {lejos}')
+    # el correo de contacto de la página de privacidad, como enlace (y solo si es un correo)
+    pag = []
+    for con in ('contacto@ejemplo.org', '<b>x@y.z</b>'):
+        (W / 'privacidad.json').write_text(json.dumps({'responsable': 'Ana', 'contacto': con}), encoding='utf-8'); pag.append(str(http('GET', '/privacidad')[1]))
+    ok('mailto:contacto@ejemplo.org' in pag[0] and 'mailto:' not in pag[1] and '<b>x@' not in pag[1], 'el contacto de privacidad es un enlace de correo, sin colar HTML')
     # el dueño ve todo y modera
     st, d, _ = http('POST', '/api/live', {'action': 'rutas_todas'}, admin)
     ok(st == 200 and [x['usuario'] for x in d['rutas'] if x['publica']] == ['ana'] and d['invitados'], 'el panel lista lo publicado')

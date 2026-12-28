@@ -4,6 +4,13 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.24.0
+
+**Privacidad**
+
+- Rutas publicadas: «ocultar 300 m» contaba metros recorridos; quien sale dando la vuelta a su manzana enseñaba un principio a 50 m de casa. Ahora la ruta empieza y acaba a esa distancia en línea recta.
+- El correo de contacto de la página de privacidad es un enlace.
+
 ## v2.23.0
 
 **Carreras y rutas de ida y vuelta**
