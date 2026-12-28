@@ -4,6 +4,12 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.31.0
+
+**Mis carreras**
+
+- Una carrera de varios que salió antes de medianoche y de la que aún no llega señal ya no desaparece de la lista a las 00:00. Sale como «sin señal todavía».
+
 ## v2.30.0
 
 **Avisos de la carrera**

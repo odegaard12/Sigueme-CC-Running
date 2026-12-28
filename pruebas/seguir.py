@@ -65,7 +65,10 @@ with sync_playwright() as p:
     g = pag(); g.route('**/api/directo?*', directo); estado['fin'] = False; g.route('**/api/directo/parciales*', lambda route: route.fulfill(status=503, json={'error': 'x'}))
     g.goto(U + '/d/' + c['id'], wait_until='domcontentloaded'); g.wait_for_selector('.cara'); g.locator('.cara').first.click(); g.wait_for_timeout(700)
     ok(g.locator('#parciales').is_hidden(), 'si el servidor falla, no dice que le falte el primer kilómetro')
-    # el panel
+    # el panel, mirado al día siguiente: la que ya salió y aún no tiene señal sigue en la lista (desaparecía a medianoche)
+    g = pag(390); g.clock.install(time=sale + timedelta(days=1)); g.goto(U + '/mis-rutas.html'); g.fill('#usuario', 'prueba'); g.fill('#codigo', 'clave'); g.press('#codigo', 'Enter'); g.wait_for_url('**/hoy.html*', timeout=20000)
+    g.evaluate("() => { location.hash = 'carrera'; }"); g.wait_for_selector('#c-prox')
+    t = g.inner_text('#c-prox').lower(); ok('ruta' in t and 'sin señal todavía' in t, 'panel: pasada la medianoche, la carrera que espera señal sigue en «Próximas» y lo dice')
     g = pag(390); g.goto(U + '/mis-rutas.html'); g.fill('#usuario', 'prueba'); g.fill('#codigo', 'clave'); g.press('#codigo', 'Enter'); g.wait_for_url('**/hoy.html*', timeout=20000)
     g.route('**/api/invitado/directos', lambda route: route.fulfill(status=500, json={'error': 'x'}))
     g.evaluate("() => { location.hash = 'carrera'; }"); g.wait_for_selector('#c-prox')
