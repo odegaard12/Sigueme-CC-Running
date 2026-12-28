@@ -135,7 +135,13 @@ def eventos(live, avit, nombre):
 def pendientes(live, avit, nombre, estado):
     """Lo nuevo desde el último aviso. Si se juntan varios (servicio reiniciado a mitad), solo el último: sin ráfagas."""
     carrera = live.get("started_at") or ""
-    hechos = set(estado.get("enviados", [])) if estado.get("carrera") == carrera else set()
+    hechos = set(estado.get("enviados", []))
+    if estado.get("carrera") != carrera:
+        try:      # solo se ha corregido la hora de salida (ya se había avisado de algo después de ella): a todos les llegaba otra vez «¡En meta!»
+            misma = estado["t"] > datetime.fromisoformat(carrera).timestamp() and ("meta" not in hechos or live.get("finished_at"))
+        except (KeyError, TypeError, ValueError):
+            misma = False
+        hechos = hechos if misma else set()
     if "meta" in hechos:      # ya acabó: tocar después los avituallamientos no puede mandar otro aviso
         return carrera, hechos, []
     nuevos = [e for e in eventos(live, avit, nombre) if e[0] not in hechos]
@@ -151,7 +157,7 @@ def revisar(root, live, avit, nombre):
     if not nuevos:
         return
     # se apunta ANTES de enviar: si el envío falla a medias, no se repite en bucle cada 15 s
-    _escribir(root, ESTADO, {"carrera": carrera, "enviados": sorted(hechos | {e[0] for e in eventos(live, avit, nombre)})})
+    _escribir(root, ESTADO, {"carrera": carrera, "t": time.time(), "enviados": sorted(hechos | {e[0] for e in eventos(live, avit, nombre)})})
     subs = _leer(root, SUBS, [])
     if not subs:
         return

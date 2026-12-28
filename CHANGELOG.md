@@ -4,6 +4,14 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.25.0
+
+**Avisos**
+
+- iPhone del corredor: el aviso de avituallamiento llegaba con un «{dist}» sin rellenar; ahora dice lo que falta. El de subida también, como en la app.
+- iPhone del corredor: en una ruta circular, la segunda carrera no avisaba de nada (seguía contando desde la meta de la anterior).
+- Campana: corregir la hora de salida volvía a mandar el último aviso, incluso «¡En meta!», a todos los que siguen la carrera.
+
 ## v2.24.0
 
 **Privacidad**

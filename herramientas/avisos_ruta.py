@@ -9,8 +9,10 @@ de salida, avituallamientos y meta a todos los seguidores.
 Ficheros ocultos (no se sirven; la réplica los lleva a la otra Pi): .push_corredor.json ({identificador: [suscripciones]})
 y .push_corredor_estado.json (por identificador: carrera, avisos ya enviados y último km). Los envíos los hace avisos_web."""
 import json, time
+from datetime import datetime
 
 from directos import FUERA_LIBRE, _elegir_km, _km      # el mismo km que enseña la web
+from plan_avisos import km_txt
 
 SUBS, ESTADO = ".push_corredor.json", ".push_corredor_estado.json"
 MAX_IDENT, MAX_POR_IDENT = 100, 3
@@ -95,11 +97,11 @@ def _id(a):
     return str(a.get("id") if a.get("id") is not None else f"{a.get('tipo')}{a.get('km')}")
 
 
-def _aviso_si_toca(estado, ident, clave_carrera, avisos, km_ahora):
+def _aviso_si_toca(estado, ident, clave_carrera, plan, km_ahora):
     """El aviso que toca mandar a ese corredor (o nada). De los del plan a los que ya ha llegado, el último que sigue vigente; los de
     antes se dan por pasados."""
     est = estado.get(ident) if (estado.get(ident) or {}).get("carrera") == clave_carrera else {"carrera": clave_carrera, "enviados": []}
-    hechos = set(est.get("enviados", []))
+    hechos, avisos = set(est.get("enviados", [])), (plan or {}).get("avisos", [])
     llegados = [a for a in avisos if isinstance(a.get("km"), (int, float)) and a["km"] <= km_ahora]
     vigentes = [a for a in llegados if km_ahora <= a.get("valido_hasta", a["km"] + 0.5) and _id(a) not in hechos]
     est["enviados"] = sorted(hechos | {_id(a) for a in llegados})
@@ -108,7 +110,12 @@ def _aviso_si_toca(estado, ident, clave_carrera, avisos, km_ahora):
     if not vigentes:
         return []
     a = sorted(vigentes, key=lambda x: x["km"])[-1]
-    texto = str(a.get("texto") or "").strip()
+    falta = (a.get("objetivo_km") or km_ahora) - km_ahora      # como en la app: sin esto llegaba «{dist}» tal cual
+    texto = str(a.get("texto") or "").strip().replace("{dist}", "en " + km_txt(falta) if falta > 0.05 else "AQUÍ")
+    if a.get("tipo") == "subida":      # «SUBIDA en 300m · 2,1km»: sin decirlo, parece que ya ha empezado
+        hasta = next((s["inicio"] for s in plan.get("subidas", []) if s["inicio"] >= a["km"] - 0.05), km_ahora) - km_ahora
+        if hasta > 0.05:
+            texto = texto.replace(" · ", f" en {km_txt(hasta)} · ", 1) if " · " in texto else f"{texto} en {km_txt(hasta)}"
     return [(ident, {"title": "Sígueme CC", "body": texto, "tag": "subida-" + _id(a), "url": "/"})] if texto else []
 
 
@@ -129,12 +136,18 @@ def revisar(root, av, live, plan, ruta, clave_dueno, dm, ahora=None):
         except (KeyError, IndexError, TypeError):
             coords = []
         if len(coords) > 1:
-            prev = estado.get(clave_dueno) or {}
+            esta, prev = "dueno:" + str(live.get("started_at")), estado.get(clave_dueno) or {}
+            if prev.get("carrera") != esta:      # la de otro día acabó en su meta: en una circular, la nueva empezaba en ese km y no avisaba de nada
+                try:      # solo se ha corregido la hora de salida: es la misma, sigue donde iba
+                    misma = prev["tg"] > datetime.fromisoformat(live["started_at"]).timestamp()
+                except (KeyError, TypeError, ValueError):
+                    misma = False
+                prev = estado[clave_dueno] = {**prev, "carrera": esta} if misma else {"carrera": esta, "enviados": []}
             dt = ult[2] - prev["tg"] if prev.get("tg") and ult[2] > prev["tg"] else 30
             k = km_en_ruta(coords, ult[0], ult[1], prev.get("km", 0.0), dt, prev.get("fuera", 0) >= FUERA_LIBRE)
             fuera = 0 if k is not None else prev.get("fuera", 0) + 1
             if k is not None:
-                envios += _aviso_si_toca(estado, clave_dueno, "dueno:" + str(live.get("started_at")), (plan or {}).get("avisos", []), k)
+                envios += _aviso_si_toca(estado, clave_dueno, esta, plan, k)
             e = estado.setdefault(clave_dueno, {})
             e["tg"], e["fuera"] = ult[2], fuera
     # las carreras en directo de varios corredores: el km de cada uno ya lo lleva su estado
@@ -146,7 +159,7 @@ def revisar(root, av, live, plan, ruta, clave_dueno, dm, ahora=None):
             st = dm.estado(root, id_, co["cid"])
             u = st.get("ult") or []
             if st.get("salida_real") and not st.get("llegada") and not st.get("retirado") and len(u) == 3 and ahora - u[2] < FRESCO_S:
-                envios += _aviso_si_toca(estado, co["ident"], "dir:" + id_, (c.get("plan") or {}).get("avisos", []), st.get("km", 0.0))
+                envios += _aviso_si_toca(estado, co["ident"], "dir:" + id_, c.get("plan"), st.get("km", 0.0))
     if json.dumps(estado, sort_keys=True) != antes:
         av._escribir(root, ESTADO, estado)      # antes de mandar: si no se puede apuntar, no se manda (se repetiría cada 15 s)
     for ident, aviso in envios:

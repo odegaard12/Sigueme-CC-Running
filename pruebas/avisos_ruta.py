@@ -124,6 +124,44 @@ aw.enviar = enviar_original
 quedan = [s['endpoint'] for s in aw._leer(raiz8, dm.SEGUIDORES, {}).get(c8['id'], [])]
 ok(quedan == [SUB2['endpoint']], f'quien se apunta mientras se mandan los avisos no se pierde (quedan {len(quedan)})')
 
+# ---- v2.25: el hueco de la distancia se rellena, y la carrera nueva no arrastra el km de la anterior
+PLAN_AV = {'avisos': [{'id': 1, 'km': 2.0, 'valido_hasta': 2.6, 'texto': 'AVITUALLAMIENTO {dist} · Agua', 'tipo': 'avituallamiento', 'objetivo_km': 2.3}]}
+for donde, espera in ((2.1, 'AVITUALLAMIENTO en 200m · Agua'), (2.29, 'AVITUALLAMIENTO AQUÍ · Agua')):
+    r_av = tempfile.mkdtemp(prefix='avruta-d-'); ar.alta(r_av, aw, CLAVE, SUB); ar.revisar(r_av, aw, en_km(1.5, T0), PLAN_AV, ruta, CLAVE, None, T0)
+    ar.revisar(r_av, aw, en_km(donde, T0 + 300), PLAN_AV, ruta, CLAVE, None, T0 + 300)
+    ok(enviados[-1][1] == espera, f'a {donde} km dice lo que falta ({enviados[-1][1]})')
+PLAN_SUB = {'avisos': [{'id': 1, 'km': 2.0, 'valido_hasta': 2.6, 'texto': 'SUBIDA LARGA · 2,1km · 8%', 'tipo': 'subida'}], 'subidas': [{'n': 1, 'inicio': 2.3, 'fin': 4.4}]}
+for donde, espera in ((2.1, 'SUBIDA LARGA en 200m · 2,1km · 8%'), (2.4, 'SUBIDA LARGA · 2,1km · 8%')):
+    r_s = tempfile.mkdtemp(prefix='avruta-s-'); ar.alta(r_s, aw, CLAVE, SUB); ar.revisar(r_s, aw, en_km(1.5, T0), PLAN_SUB, ruta, CLAVE, None, T0)
+    ar.revisar(r_s, aw, en_km(donde, T0 + 300), PLAN_SUB, ruta, CLAVE, None, T0 + 300)
+    ok(enviados[-1][1] == espera, f'subida desde el km {donde}, igual que en la app ({enviados[-1][1]})')
+IDA = [[-8.0 + i * 0.0001, LAT] for i in range(600)]; circular = {'features': [{'geometry': {'coordinates': IDA + IDA[::-1]}}]}      # sale y acaba en el mismo sitio
+r_c = tempfile.mkdtemp(prefix='avruta-c-'); ar.alta(r_c, aw, CLAVE, SUB)
+for i in range(1, 34): ar.revisar(r_c, aw, en_km(min(i * .3, 9.9 - i * .3), T0 + i * 100), plan, circular, CLAVE, None, T0 + i * 100)      # la hace entera
+n = len(enviados); T1 = T0 + 7 * 86400
+for i in range(1, 9): ar.revisar(r_c, aw, dict(en_km(i * .3, T1 + i * 100), started_at='otro día'), plan, circular, CLAVE, None, T1 + i * 100)
+ok([e[1] for e in enviados[n:]] == ['SUBIDA 1'], f'circular, a la semana siguiente: vuelve a avisar desde el principio ({[e[1] for e in enviados[n:]]})')
+
+from datetime import datetime, timezone
+ISO = lambda t: datetime.fromtimestamp(t, timezone.utc).isoformat()
+r_h = tempfile.mkdtemp(prefix='avruta-h-'); ar.alta(r_h, aw, CLAVE, SUB); n = len(enviados)
+for i in range(1, 9): ar.revisar(r_h, aw, dict(en_km(i * .3, T0 + i * 100), started_at=ISO(T0)), plan, ruta, CLAVE, None, T0 + i * 100)
+for i in range(9, 18): ar.revisar(r_h, aw, dict(en_km(i * .3, T0 + i * 100), started_at=ISO(T0 - 120)), plan, ruta, CLAVE, None, T0 + i * 100)
+ok([e[1] for e in enviados[n:]] == ['SUBIDA 1', 'CIMA'], f'corregir la hora a mitad: sigue donde iba, sin repetir ni perder avisos ({[e[1] for e in enviados[n:]]})')
+
+# la campana de los seguidores: corregir la hora de salida no les repite nada, y la carrera siguiente avisa desde el principio
+AV2 = [{'km': 5, 'name': 'Collado'}, {'km': 14}]; r_w = tempfile.mkdtemp(prefix='avruta-w-'); aw.alta(r_w, SUB)
+def campana(live):
+    n = len(enviados); aw.revisar(r_w, live, AV2, 'X'); return [e[2] for e in enviados[n:]]
+YA = time.time(); S1, S2, S3 = ISO(YA - 7200), ISO(YA - 7500), ISO(YA + 2)
+ok(campana({'started_at': S1, 'dist_km': 6}) == ['carrera-avit5'], 'campana: pasa por el primer avituallamiento')
+ok(campana({'started_at': S2, 'dist_km': 7}) == [], 'campana: corregir la hora en marcha no repite el aviso a todos')
+ok(campana({'started_at': S2, 'dist_km': 21, 'finished_at': ISO(YA - 5)}) == ['carrera-meta'], 'campana: la meta')
+ok(campana({'started_at': S1, 'dist_km': 21, 'finished_at': ISO(YA - 5)}) == [], 'campana: corregir la hora ya en meta no la repite')
+ok(campana({'started_at': S1, 'dist_km': 0}) == ['carrera-salida'], 'campana: puesta a cero y vuelta a empezar, avisa otra vez')
+time.sleep(2.2)
+ok(campana({'started_at': S3, 'dist_km': 0}) == ['carrera-salida'], 'campana: otra carrera, otra salida')
+
 # el aviso de un avituallamiento sin nombre propio no repite la palabra («AVITUALLAMIENTO en 300 m · Avituallamiento»)
 import plan_avisos as pa
 perfil = [{'d': i * 0.25, 'ele': 10.0} for i in range(50)]
