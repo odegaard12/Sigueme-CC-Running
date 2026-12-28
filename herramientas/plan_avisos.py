@@ -32,7 +32,8 @@ PEND_MIN = 3.0      # %: por debajo es falso llano, no avisa
 
 
 def km_txt(km):
-    return f"{round(km * 1000 / 50) * 50:.0f}m" if km < 1 else f"{km:.1f}".replace(".", ",") + "km"
+    m = round(km * 1000 / 50) * 50
+    return f"{m}m" if m < 1000 else f"{km:.1f}".replace(".", ",") + "km"
 
 
 def suavizar(perfil, ventana=0.2):

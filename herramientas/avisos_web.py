@@ -168,10 +168,10 @@ def revisar(root, live, avit, nombre):
             _escribir(root, SUBS, [s for s in _leer(root, SUBS, []) if s.get("endpoint") not in caducadas])
 
 
-def enviar(subs, datos):
+def enviar(subs, datos, ttl=3600):
     """Manda el aviso a todos; devuelve los endpoints caducados (el navegador se dio de baja) para borrarlos."""
     try:
-        r = subprocess.run([PY, ENVIAR, PEM], input=json.dumps({"subs": subs, "data": datos}), capture_output=True,
+        r = subprocess.run([PY, ENVIAR, PEM], input=json.dumps({"subs": subs, "data": datos, "ttl": ttl}), capture_output=True,
                            text=True, timeout=120)
         salida = json.loads(r.stdout or "{}")
         print(f"[avisos] enviados {salida.get('ok', 0)} de {len(subs)} · {datos['body'][:60]}", flush=True)

@@ -4,6 +4,15 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.30.0
+
+**Avisos de la carrera**
+
+- iPhone: también avisa si te sales de la ruta más de minuto y medio, en tu carrera y en las de varios. Como los demás avisos del iPhone, solo con cobertura.
+- iPhone: los avisos del corredor caducan a los 3 minutos. Sin cobertura se guardaban una hora y podía llegar «Subida en 300 m» con la subida ya hecha.
+- iPhone: con dos avisos en el mismo sitio (un cruce y una subida), llegan los dos. Llegaba solo el último.
+- Una distancia de casi 1 km se lee «1,0km» y no «1000m».
+
 ## v2.29.0
 
 **En directo**

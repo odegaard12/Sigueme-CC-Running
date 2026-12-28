@@ -166,7 +166,7 @@ una ruta: día y hora de salida, y sale sola en la portada y en `/d/<id>`, con e
 - **Salida real**: el tiempo cuenta desde que el corredor se mueve a más de 5 km/h tres puntos seguidos; la llegada, en el
   punto más cercano a meta.
 - **Avisos de subidas en iPhone**: con la web instalada en la pantalla de inicio, el servidor ve en qué km va el corredor y le
-  manda por notificación cada subida, cima y el último km (la pulsera los repite). Solo con cobertura; en Android los lanza
+  manda por notificación cada subida, cima y el último km, y le avisa si se sale de la ruta (la pulsera los repite). Solo con cobertura; en Android los lanza
   la app sin cobertura. El botón «Enviar un aviso de prueba» sirve para que la app de la pulsera deje pasarlos.
 - **GPX**: cada carrera terminada tiene su botón «Bajar el GPX» en Inicio y en Carreras.
 - **Ficha y fotos**: arriba de la página, la ficha de corredor (uno) o de corredores (varios), con la foto que cada uno sube si quiere

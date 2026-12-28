@@ -18,7 +18,8 @@ def ok(c, t):
 
 raiz = tempfile.mkdtemp(prefix='avruta-')
 enviados, abre = [], []
-aw.enviar = lambda subs, datos: (enviados.append((len(subs), datos['body'], datos['tag'])), abre.append(datos['url']), set())[2]
+cad = []
+aw.enviar = lambda subs, datos, ttl=3600: (cad.append(ttl), enviados.append((len(subs), datos['body'], datos['tag'])), abre.append(datos['url']), set())[3]
 aw.clave_publica = lambda: 'clave-de-prueba'
 # una ruta recta hacia el este de ~10 km (0,0001° de longitud ≈ 8,3 m a esta latitud)
 LAT = 42.0
@@ -177,6 +178,46 @@ ok(tx == ['AVITUALLAMIENTO {dist} · Agua · AVITUALLAMIENTO 300m después · Fr
 
 # la comprobación que avisos_web lleva dentro (se quedó rota meses sin que nadie la ejecutara)
 import subprocess
+# salirse de la ruta: a los 90 s, una vez por salida, y nunca de camino a la salida ni por un corte de cobertura
+def fuera_de(pasos, inicio='hoy', dm_=None):
+    r_f = tempfile.mkdtemp(prefix='avruta-f-'); ar.alta(r_f, aw, CLAVE, SUB); n = len(enviados); cuando = []
+    for t, km_, metros in pasos:
+        ar.revisar(r_f, aw, {'started_at': inicio, 'gps_ult': [LAT + metros / 111195, -8.0 + km_ / m_por_grado, T0 + t]}, {}, ruta, CLAVE, None, T0 + t)
+        if len(enviados) > n: cuando.append((t, enviados[-1][1])); n = len(enviados)
+    return cuando
+van = [(0, 0.1, 0)] + [(t, 0.1, 300) for t in range(15, 400, 15)]
+ok(fuera_de(van) == [(105, 'A 300m · vuelve al recorrido')], f'se sale: un solo aviso, a los 90 s ({fuera_de(van)})')
+ok(len(fuera_de(van + [(405, 0.2, 0)] + [(t, 0.2, 300) for t in range(420, 700, 15)])) == 2, 'vuelve y se sale otra vez: avisa otra vez')
+ok(fuera_de(van[1:]) == [], 'de camino a la salida, sin haber pisado la ruta: nada')
+ok(fuera_de([(0, 0.1, 0), (15, 0.1, 300), (60, 0.1, 300), (75, 0.1, 0), (90, 0.1, 300), (150, 0.1, 300)]) == [], 'un minuto fuera (un baño, un atajo): nada')
+ok(fuera_de([(0, 0.1, 0), (15, 0.1, 300), (600, 0.1, 300), (1200, 0.1, 300)]) == [], 'tres posiciones sueltas con cortes largos: nada')
+ok(ar._lejos([[-8.0, LAT], [-7.9, LAT]], LAT, -7.95) < 0.02, 'un GPX con dos puntos a 8 km: en medio del tramo no está lejos')
+class DmF(Dm):
+    def carrera(s, r, i): return dict(s.c, coords=coords, plan={})
+    def estado(s, r, i, cid): return {'salida_real': T0, 'km': 2.0, 'fuera_n': 3, 'ult': [LAT + 0.004, -7.97, s.t]}
+r_g = tempfile.mkdtemp(prefix='avruta-g-'); ar.alta(r_g, aw, 'dir-uno', SUB); n = len(enviados); dmf = DmF()
+for t in range(0, 300, 15):
+    dmf.t = T0 + t; ar.revisar(r_g, aw, {}, {}, {}, CLAVE, dmf, T0 + t)
+ok([e[1:] for e in enviados[n:]] == [('A 450m · vuelve al recorrido', 'fuera')] and abre[-1] == '/d/abcdef0123', f'directo de varios: también, y una vez ({[e[1:] for e in enviados[n:]]})')
+
+ok(cad[-1] == 180, f'los avisos del corredor caducan a los 3 min: tarde ya no valen ({cad[-1]})')
+import subprocess as _sp
+falso = pathlib.Path(tempfile.mkdtemp(prefix='avruta-p-'))      # pywebpush de mentira: apunta con qué se le llama
+(falso / 'requests.py').write_text('class Session: pass')
+(falso / 'pywebpush.py').write_text('import sys\nclass WebPushException(Exception): pass\ndef webpush(**k): print(k["ttl"], k["headers"]["Urgency"], "ttl" in k["data"], file=sys.stderr)')
+def manda(**k):
+    e = dict(__import__('os').environ, PYTHONPATH=str(falso), PYTHONIOENCODING='utf-8')
+    r_ = _sp.run([sys.executable, aw.ENVIAR, 'x.pem'], input=json.dumps({'subs': [SUB], 'data': {'title': 'a', 'body': 'b'}, **k}), capture_output=True, text=True, env=e)
+    return r_.stderr.strip()
+ok(manda(ttl=180) == '180 high False' and manda() == '3600 normal False', f'la caducidad llega al servicio de avisos ({manda(ttl=180)} · {manda()})')
+
+import avisos_ruta as _ar, plan_avisos as _pa      # noqa: E402
+ok([_pa.km_txt(x) for x in (0.26, 0.98, 1.0, 2.34)] == ['250m', '1,0km', '1,0km', '2,3km'], '980 m no sale como «1000m»')
+JUNTOS = {'avisos': [{'id': 1, 'km': 2, 'tipo': 'propio', 'texto': 'CRUCE PELIGROSO', 'valido_hasta': 2.3},
+                     {'id': 2, 'km': 2.1, 'tipo': 'subida', 'texto': 'SUBIDA · 1,2km', 'valido_hasta': 2.7}], 'subidas': [{'inicio': 2.4}]}
+_e = {}
+tx = [a['body'] for _, a in _ar._aviso_si_toca(_e, 'x', 'c', JUNTOS, 2.12)]
+ok(tx == ['CRUCE PELIGROSO\nSUBIDA en 300m · 1,2km'] and not _ar._aviso_si_toca(_e, 'x', 'c', JUNTOS, 2.2), f'dos avisos a la vez: llegan los dos, juntos y una vez ({tx})')
 r = subprocess.run([sys.executable, aw.__file__], capture_output=True, text=True, encoding='utf-8', env={**__import__('os').environ, 'PYTHONIOENCODING': 'utf-8'})
 ok(r.returncode == 0, 'avisos_web: su propia comprobación pasa ' + r.stderr[-200:])
 

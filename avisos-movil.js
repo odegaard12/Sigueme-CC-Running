@@ -27,7 +27,7 @@ window.avisosMovil = function (cont, ident) {
   } else if (ios && !instalada) {
     dec('En el iPhone los avisos solo llegan con la web instalada: Compartir → «Añadir a pantalla de inicio», ábrela desde el icono y pulsa el botón desde allí.');
   } else {
-    dec(activo ? 'Te avisaremos de cada subida, cima y del último km en este móvil. Solo llegan con cobertura.' : 'Pulsa y acepta las notificaciones. Te avisaremos de cada subida, cima y del último km; tu pulsera los repite. Solo llegan con cobertura.');
+    dec(activo ? 'Te avisaremos de cada subida, cima y del último km, y si te sales de la ruta, en este móvil. Solo llegan con cobertura.' : 'Pulsa y acepta las notificaciones. Te avisaremos de cada subida, cima y del último km, y si te sales de la ruta; tu pulsera los repite. Solo llegan con cobertura.');
   }
   btn.addEventListener('click', async () => {
     if (!puede || (ios && !instalada)) return;
@@ -55,7 +55,7 @@ window.avisosMovil = function (cont, ident) {
       const r = await post('/api/push/mio', { ident, sub: sub.toJSON() });
       if (!r.ok) throw new Error('alta ' + r.status);
       activo = true; try { localStorage.setItem(clave, '1'); } catch (e) { /* da igual */ }
-      pintar(); dec('Listo: en la carrera te avisaremos de cada subida, cima y del último km en este móvil. Solo llegan con cobertura.');
+      pintar(); dec('Listo: en la carrera te avisaremos de cada subida, cima y del último km, y si te sales de la ruta, en este móvil. Solo llegan con cobertura.');
     } catch (e) {
       console.warn('[avisos subidas]', e && e.name, e && e.message);
       dec(activo ? 'No se pudieron quitar los avisos: siguen activados. Comprueba la conexión y vuelve a intentarlo.' : 'No se pudieron activar los avisos. Comprueba la conexión y vuelve a intentarlo.');
