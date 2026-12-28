@@ -55,5 +55,20 @@ with tempfile.TemporaryDirectory() as t:
     ok(3400 <= r['tiempo_movimiento_s'] <= 3700, f"tiempo en movimiento solo de la carrera ({r['tiempo_movimiento_s']} s)")
     ok(r['velocidad_media_mov'] is not None and 9.3 <= r['velocidad_media_mov'] <= 10.7, f"velocidad media en movimiento ≈ 10 km/h ({r['velocidad_media_mov']})")
 
+    # ida y vuelta por la misma carretera (5 km y volver): cada avituallamiento sale en su paso, y calentar 2 km por el recorrido no cuenta
+    media = [[LON, lat_en(k / 10)] for k in range(0, 51)]
+    vuelta = [[LON + 5e-5, c[1]] for c in media[::-1]]
+    (raiz / 'route.geojson').write_text(json.dumps({'type': 'FeatureCollection', 'features': [
+        {'type': 'Feature', 'properties': {}, 'geometry': {'type': 'LineString', 'coordinates': media + vuelta}}]}), encoding='utf-8')
+    (raiz / 'aid_stations.json').write_text(json.dumps([{'name': f'A{k}', 'km': k} for k in (1, 2.5, 4.9, 7.5, 9)]), encoding='utf-8')
+    salida = datetime(2026, 10, 24, 10, 0, tzinfo=timezone.utc)
+    pts = [(salida - timedelta(seconds=1200 - i), 2 - abs(2 - i / 300)) for i in range(0, 1200, 10)]
+    pts += [(salida + timedelta(seconds=i), 5 - abs(5 - i / 360)) for i in range(0, 3601, 10)]
+    r = gr.generar(('<gpx><trk><trkseg>' + ''.join(f'<trkpt lat="{lat_en(k):.6f}" lon="{LON}"><time>{h.strftime("%Y-%m-%dT%H:%M:%SZ")}</time></trkpt>'
+                                                   for h, k in pts) + '</trkseg></trk></gpx>').encode(), raiz)
+    en = {p['km']: round((datetime.fromisoformat(p['hora']) - salida).total_seconds() / 360, 1) for p in r['pasos']}
+    ok(set(en) == {1, 2.5, 4.9, 7.5, 9} and all(abs(k - v) <= 0.1 for k, v in en.items()), f'ida y vuelta: cada paso en su km {en}')
+    ok(abs(r['tiempo_oficial_s'] - 3600) <= 30, f"ida y vuelta con calentamiento: 1 h ({r['tiempo_oficial_s']} s)")
+
 print('\nTODO BIEN' if all(resultados) else f'\nFALLOS: {resultados.count(False)}')
 sys.exit(0 if all(resultados) else 1)

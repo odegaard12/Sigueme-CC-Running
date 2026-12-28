@@ -126,7 +126,7 @@ def eventos(live, avit, nombre):
         except (TypeError, ValueError):
             continue
         if hecho >= k:
-            ev.append((f"avit{i}", nombre, f"Pasa por el avituallamiento {i + 1}" + (f" ({a['name']})" if a.get("name") else "") + f", km {km(k)}."))
+            ev.append((f"avit{k:g}", nombre, f"Pasa por el avituallamiento {i + 1}" + (f" ({a['name']})" if a.get("name") else "") + f", km {km(k)}."))
     if live.get("finished_at"):
         ev.append(("meta", nombre, "¡En meta! Toca para ver el tiempo y la repetición."))
     return ev
@@ -136,6 +136,8 @@ def pendientes(live, avit, nombre, estado):
     """Lo nuevo desde el último aviso. Si se juntan varios (servicio reiniciado a mitad), solo el último: sin ráfagas."""
     carrera = live.get("started_at") or ""
     hechos = set(estado.get("enviados", [])) if estado.get("carrera") == carrera else set()
+    if "meta" in hechos:      # ya acabó: tocar después los avituallamientos no puede mandar otro aviso
+        return carrera, hechos, []
     nuevos = [e for e in eventos(live, avit, nombre) if e[0] not in hechos]
     return carrera, hechos, nuevos[-1:] if len(nuevos) > 1 else nuevos
 
@@ -178,21 +180,24 @@ if __name__ == "__main__":
     T1, T2 = "2026-01-01T10:00:00+00:00", "2026-01-02T10:00:00+00:00"
     av = [{"km": 5, "name": "Collado"}, {"km": 14}]
     assert eventos({}, av, "X") == []
-    assert [e[0] for e in eventos({"started_at": T1, "dist_km": 6}, av, "X")] == ["salida", "avit0"]
+    assert [e[0] for e in eventos({"started_at": T1, "dist_km": 6}, av, "X")] == ["salida", "avit5"]
     c, h, n = pendientes({"started_at": T1, "dist_km": 15}, av, "X", {})
-    assert [e[0] for e in n] == ["avit1"], n                       # tres pendientes de golpe: solo el último
-    c, h, n = pendientes({"started_at": T1, "dist_km": 15}, av, "X", {"carrera": T1, "enviados": ["salida", "avit0"]})
-    assert [e[0] for e in n] == ["avit1"]
-    c, h, n = pendientes({"started_at": T2, "dist_km": 0}, av, "X", {"carrera": T1, "enviados": ["salida", "avit0", "avit1"]})
+    assert [e[0] for e in n] == ["avit14"], n                       # tres pendientes de golpe: solo el último
+    c, h, n = pendientes({"started_at": T1, "dist_km": 15}, av, "X", {"carrera": T1, "enviados": ["salida", "avit5"]})
+    assert [e[0] for e in n] == ["avit14"]
+    c, h, n = pendientes({"started_at": T2, "dist_km": 0}, av, "X", {"carrera": T1, "enviados": ["salida", "avit5", "avit14"]})
     assert [e[0] for e in n] == ["salida"]                          # carrera nueva: empieza de cero
-    assert valida({"endpoint": "https://web.push.apple.com/abc", "keys": {"p256dh": "x", "auth": "y"}})
-    assert not valida({"endpoint": "https://evil.example/abc", "keys": {"p256dh": "x", "auth": "y"}})
-    assert not valida({"endpoint": "http://fcm.googleapis.com/abc", "keys": {"p256dh": "x", "auth": "y"}})
+    assert pendientes({"started_at": T1, "dist_km": 15, "finished_at": T1}, av, "X", {"carrera": T1, "enviados": ["salida", "avit0", "meta"]})[2] == []
+    K = {"p256dh": base64.urlsafe_b64encode(b"\x04" + bytes(64)).decode().rstrip("="), "auth": base64.urlsafe_b64encode(bytes(16)).decode().rstrip("=")}
+    assert valida({"endpoint": "https://web.push.apple.com/abc", "keys": K})
+    assert not valida({"endpoint": "https://web.push.apple.com/abc", "keys": {"p256dh": "x", "auth": "y"}})      # claves inventadas
+    assert not valida({"endpoint": "https://evil.example/abc", "keys": K})
+    assert not valida({"endpoint": "http://fcm.googleapis.com/abc", "keys": K})
     for mala in ("https://otro.sitio\\@fcm.googleapis.com/x", "https://yo@fcm.googleapis.com/x", "https://fcm.googleapis.com:8443/x", "https://fcm.googleapis.com/x y"):
-        assert not valida({"endpoint": mala, "keys": {"p256dh": "x", "auth": "y"}}), mala
+        assert not valida({"endpoint": mala, "keys": K}), mala
     assert eventos({"started_at": "2099-01-01T10:00:00+00:00", "dist_km": 0}, av, "X") == []      # en marcha antes de la hora: aún no ha salido
     d = tempfile.mkdtemp()
-    s = {"endpoint": "https://fcm.googleapis.com/fcm/send/a", "keys": {"p256dh": "x", "auth": "y"}}
+    s = {"endpoint": "https://fcm.googleapis.com/fcm/send/a", "keys": K}
     assert alta(d, s) and alta(d, s) and len(_leer(d, SUBS, [])) == 1   # sin duplicados
     baja(d, s["endpoint"]); assert _leer(d, SUBS, []) == []
     print("avisos_web: TODO BIEN")

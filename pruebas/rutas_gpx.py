@@ -48,5 +48,9 @@ for nombre, cuerpo in (("no es XML", b"hola"), ("sin puntos", gpx([])), ("menos 
         ok(False, f"{nombre}: tenía que rechazarse")
     except ValueError as exc:
         ok(bool(str(exc)), f"{nombre}: rechazado ({exc})")
+# una ida y vuelta dibujada con un punto cada 400 m: la media vuelta no es un salto de GPS
+ida = [(42.6 + i * 0.4 / 111.19, -8.1, None) for i in range(13)]
+r = pr.preparar(gpx(ida + ida[-2::-1], "rtept"))[2]
+ok(abs(r["distancia_km"] - 9.6) < 0.1, f"ida y vuelta con pocos puntos: {r['distancia_km']} km (9,6)")
 print("\nTODO BIEN" if not fallos else f"\nFALLOS: {len(fallos)}")
 sys.exit(1 if fallos else 0)

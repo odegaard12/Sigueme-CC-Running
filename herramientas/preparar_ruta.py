@@ -53,6 +53,9 @@ def quitar_saltos(pts, minimo=0.15):
     En una ruta grabada, cada salto sumaba dos veces la distancia del salto y movía todos los km de detrás."""
     if len(pts) < 3:
         return pts
+    # en una ruta dibujada con pocos puntos, irse y volver es la media vuelta: un salto lo es comparado con lo normal en esa ruta
+    pasos = sorted(km_entre(p, q) for p, q in zip(pts, pts[1:]))
+    minimo = max(minimo, 5 * pasos[len(pasos) // 2])
     limpio = [pts[0]]
     for i in range(1, len(pts) - 1):
         a, b, c = km_entre(limpio[-1], pts[i]), km_entre(pts[i], pts[i + 1]), km_entre(limpio[-1], pts[i + 1])

@@ -197,6 +197,30 @@ try:
         ok(st == 200, f'archivo: /2027-ensayo/{f}')
     st, _, _ = pedir('/2027-ensayo/avisos.json', panel=False)
     ok(st == 404, 'archivo: el plan de avisos no se sirve')
+    # otra carrera el mismo año en el mismo sitio, editando la anterior: ni se da por archivada ni hereda su dirección
+    c0 = json.loads((W / 'carrera.json').read_text(encoding='utf-8')); res0 = (W / 'carreras/2027-ensayo/resultado.json').read_bytes()
+    ok(pedir('/api/live', {'action': 'gps_info'})[1]['preparacion']['archivada'] is True, 'la recién archivada consta como archivada')
+    otra = {**c0, 'nombre': 'Segunda 2027', 'lugar': 'Ensayo', 'fecha': '2027-12-30', 'hora_salida': '10:00', 'slug': '2027-ensayo'}
+    st, d, _ = pedir('/api/live', {'action': 'guardar_carrera', 'carrera': otra})
+    ok(st == 200 and d['preparacion']['archivada'] is False, f'la segunda del año en el mismo sitio no sale como archivada ({st})')
+    ok((json.load(sin_red.open(U + '/api/carreras?_=2')).get('proxima') or {}).get('nombre') == 'Segunda 2027', 'y se anuncia como próxima')
+    (W / 'resultado.json').write_text(json.dumps({**json.loads(res0), 'salida': '2027-12-30T10:00:00+01:00'}), encoding='utf-8')
+    st, d, _ = pedir('/api/live', {'action': 'archivar'})
+    ok(st == 200 and d.get('archivada') == '2027-ensayo-2', f"se archiva con su propia dirección: {d.get('archivada') or d}")
+    (W / 'resultado.json').write_text(json.dumps({**json.loads(res0), 'salida': '2027-12-30T10:00:00+01:00'}), encoding='utf-8')
+    st, d, _ = pedir('/api/live', {'action': 'archivar'})
+    ok(st == 409, f'archivar dos veces la misma: no ({d})')
+    (W / 'resultado.json').unlink(); shutil.rmtree(W / 'carreras/2027-ensayo-2'); (W / 'carrera.json').write_text(json.dumps(c0), encoding='utf-8')
+    # la anterior terminó y no se archivó: al poner los datos de la siguiente, no sale «recién terminada» con el tiempo de la otra
+    antes = json.loads((W / 'live.json').read_text(encoding='utf-8'))
+    (W / 'live.json').write_text(json.dumps({**antes, 'started_at': '2027-03-01T09:00:00+00:00', 'finished_at': '2027-03-01T10:00:00+00:00', 'dist_km': 10.0}), encoding='utf-8')
+    (W / 'resultado.json').write_bytes(res0)
+    pedir('/api/live', {'action': 'guardar_carrera', 'carrera': {**c0, 'nombre': 'Siguiente 2027', 'fecha': '2027-12-30', 'hora_salida': '10:00'}})
+    d = json.load(sin_red.open(U + '/api/carreras?_=3'))
+    ok((d.get('proxima') or {}).get('nombre') == 'Siguiente 2027' and not d.get('recien'), f"la siguiente sale como próxima, no como recién terminada ({d.get('recien')})")
+    st, d, _ = pedir('/api/live', {'action': 'archivar'})
+    ok(st == 400, f'no se archiva con el resultado de otra carrera ({st})')
+    (W / 'resultado.json').unlink(missing_ok=True); (W / 'carrera.json').write_text(json.dumps(c0), encoding='utf-8')
     # nombre con HTML en el índice: escapado
     c = json.loads((W / 'carreras/2027-ensayo/carrera.json').read_text(encoding='utf-8'))
     c['nombre'] = '<img src=x onerror=alert(1)>'

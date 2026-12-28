@@ -4,6 +4,19 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.23.0
+
+**Carreras y rutas de ida y vuelta**
+
+- Dos carreras el mismo año en el mismo sitio: la segunda se daba por archivada. No salía en el panel ni en la portada, y no se podía archivar. Tampoco hereda ya la dirección de la anterior.
+- Preparar la siguiente sin haber archivado la anterior: salía «recién terminada» con el tiempo de la otra, y se podía archivar con su resultado. Ahora se cierra la anterior al cambiar el día.
+- Resultado desde el FIT o GPX del reloj: en una ida y vuelta se perdían pasos por los avituallamientos. Usa el mismo cálculo que el directo, y calentar por el recorrido ya no cuenta.
+- Subir una ruta de ida y vuelta dibujada con pocos puntos: se comía la media vuelta y salía más corta.
+- Avisos a seguidores: cambiar los avituallamientos con la carrera acabada, o a mitad, ya no manda uno repetido.
+- Móvil: con un directo en marcha, la cabecera del resultado queda bien colocada.
+- Portada: el dibujo de una ruta circular se cierra (faltaba el último punto).
+- Mensajes que mandaban pulsar botones que ya no existen.
+
 ## v2.22.0
 
 **Compartir a un corredor**

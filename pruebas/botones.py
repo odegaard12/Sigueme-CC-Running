@@ -149,5 +149,13 @@ with sync_playwright() as p:
     hora = (ini + timedelta(minutes=45)).strftime('%H:%M'); g.evaluate("h => { window.prompt = () => h; }", hora); g.click('#c-terminar'); hasta(lambda: json.load(open(W / 'live.json')).get('finished_at'))
     f = json.load(open(W / 'live.json')).get('finished_at')
     ok(f and datetime.fromisoformat(f).astimezone(Z).strftime('%H:%M') == hora, f'«Terminada» guarda la hora que se escribe ({hora})')
+    # la siguiente carrera encima de una sin archivar: avisa del resultado que se queda fuera; si se acepta, el directo viejo se cierra
+    dia = lambda: json.load(open(W / 'carrera.json', encoding='utf-8'))['fecha']; hoy_ = dia(); otro = (ini + timedelta(days=5)).strftime('%Y-%m-%d')
+    json.dump({'salida': ini.isoformat(), 'tiempo_oficial_s': 2700}, open(W / 'resultado.json', 'w'))
+    g.goto('about:blank'); g.goto(U + '/hoy.html#carrera', wait_until='domcontentloaded'); g.click('[data-abrir]'); g.wait_for_selector('#c-fecha')
+    g.evaluate("window.dicho = []; window.confirm = t => { window.dicho.push(t); return false; }; 0"); g.fill('#c-fecha', otro); g.click('#c-guardar'); g.wait_for_timeout(1500)
+    ok(dia() == hoy_ and 'sin archivar' in ' '.join(g.evaluate('window.dicho')), 'cambiar de carrera con un resultado sin archivar: pregunta antes')
+    g.evaluate("window.confirm = () => true; 0"); g.click('#c-guardar'); hasta(lambda: dia() == otro and not json.load(open(W / 'live.json')).get('finished_at'))
+    ok(dia() == otro and not json.load(open(W / 'live.json')).get('finished_at') and not (W / 'resultado.json').exists() and list(W.glob('.resultado-*.json')), 'al aceptar: directo a cero y el resultado viejo apartado, no borrado')
     ok(not err, 'sin errores de JavaScript ' + ' '.join(err))
     terminar(malos)

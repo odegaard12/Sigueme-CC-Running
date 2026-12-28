@@ -148,7 +148,7 @@ function pintarHoy(d) {
     if (P.ruta_km) { if (P.avisos) listo.push('avisos'); else if (!P.sin_altitud) falta.push(['Crea los avisos para la pulsera', 'Se hacen solos a partir de la ruta.', 'Crear avisos', b => ocupado(b, async () => { await api({ action: 'generar_avisos' }); toast('Avisos creados'); cargar(); })]); }
     if (!P.id_largo) falta.push(['Renueva el identificador del móvil', 'El que hay es viejo o corto.', 'Renovar', b => ocupado(b, async () => { if (!confirm('¿Identificador nuevo? Tendrás que volver a escanear el código en el móvil.')) return; await api({ action: 'rotar_gps' }); await cargar(); abrirMovil(); })]);
     else if (conMovil) listo.push('móvil'); else falta.push(['Conecta el móvil', 'Aún no ha mandado ninguna posición.', 'Conectar', () => abrirMovil()]);
-    if (P.resultado_pendiente) falta.push(['Archiva la carrera anterior', 'Su resultado sigue sin guardar en «Carreras».', 'Archivar', b => ocupado(b, async () => { if (!confirm('¿Archivar la carrera anterior en «Carreras»?')) return; await api({ action: 'archivar' }); toast('Archivada'); cargar(); })]);
+    if (P.resultado_pendiente) falta.push(['Archiva la carrera', 'Su resultado está subido y falta guardarlo en «Carreras».', 'Archivar', b => ocupado(b, async () => { if (!confirm('¿Archivar la carrera en «Carreras»?')) return; await api({ action: 'archivar' }); toast('Archivada'); cargar(); })]);
     ch = conMovil ? chip('Móvil listo') : chip('Móvil sin conectar', 'mal');
     let cuanto = '';
     if (P.fecha && P.hora_salida) {
@@ -376,9 +376,11 @@ function pintarCarrera() {
       if (v === '') return null; const n = f(v); if (!Number.isFinite(n)) throw new Error('«' + $(id).value + '» no es un número'); return n; };      // vacío = quitar el dato
     const dist = num('c-dist', parseFloat), desn = num('c-desn', x => Math.round(parseFloat(x))), lim = num('c-lim', parseFloat);
     Object.assign(c2, { distancia_km: dist, desnivel_m: desn, limite_h: lim });
-    await api({ action: 'guardar_carrera', carrera: c2 });
+    const previa = CFG.carrera || {};
+    if (c2.fecha !== previa.fecha && (CFG.preparacion || {}).resultado_pendiente && !confirm('El resultado de «' + (previa.nombre || 'la carrera anterior') + '» está sin archivar. Si cambias el día, no saldrá en «Carreras».\n\n¿Cambiarlo igualmente?')) return;
+    const g = await api({ action: 'guardar_carrera', carrera: c2 });
     await api({ action: 'guardar_avituallamientos', avituallamientos: AVIT });
-    olvidar(); toast('Guardado'); await cargarCarrera(); cargar();
+    olvidar(); toast(g.anterior_cerrada ? 'Guardado. El directo de la carrera anterior se ha cerrado.' : 'Guardado'); await cargarCarrera(); cargar();
   });
 }
 // ---------- «Más» de una carrera (antes en el panel antiguo) ----------

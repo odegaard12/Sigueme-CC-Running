@@ -5,11 +5,13 @@ de salida, la distancia y el nombre salen de carrera.json.
 
     python herramientas/generar_resultado.py actividad.fit
 
-El panel hace lo mismo al subir el FIT (pestaña «Más»). Necesita fitdecode
+El panel hace lo mismo al subir el FIT («Más», en la carrera). Necesita fitdecode
 (pip install fitdecode)."""
 import io, json, math, pathlib, sys
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
+
+from directos import FUERA_LIBRE, _elegir_km      # el mismo km que enseña el directo
 
 # la web (route.geojson, aid_stations.json, resultado.json) está en la raíz del repo
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
@@ -168,35 +170,29 @@ def generar(fit, raiz=RAIZ):
     if len(recs) < 10:
         raise ValueError('el fichero no trae posiciones GPS con hora')
 
-    # km de ruta de cada punto, siempre hacia delante (como la web), en km oficiales
-    # ventana que solo avanza: antes recorría la ruta entera por cada punto y un
-    # FIT largo tenía el servidor minutos ocupado
-    km, kms, j0 = 0.0, [], 0
-    for _, la, lo in recs:
-        mejor, mk = 1e9, km
-        while j0 < len(ruta) - 1 and cum[j0] < km - 0.5:
-            j0 += 1
-        for j in range(j0, len(ruta)):
-            if cum[j] > km + 8:
-                break
-            dd = hav((la, lo), ruta[j])
-            if dd < mejor:
-                mejor, mk = dd, cum[j]
-        if mejor < 0.15:
-            km = max(km, mk)
+    # salida: primer punto desde la hora oficial de salida
+    i0 = next((i for i, (t, la, lo) in enumerate(recs) if t >= salida_oficial), None)
+    if i0 is None:
+        raise ValueError(f'el fichero termina antes de la salida oficial ({salida_oficial:%d/%m %H:%M}): ¿es de otra carrera?')
+    # km de ruta de cada punto, en km oficiales, con el mismo cálculo que el directo: con «el más cercano hasta 8 km por delante»,
+    # en una ida y vuelta saltaba al otro sentido y se perdían pasos por los avituallamientos. Desde la salida: calentar por el
+    # recorrido no cuenta
+    coords = [(lo, la) for la, lo in ruta]
+    km, fuera, antes, kms = 0.0, 0, None, [0.0] * i0
+    for t, la, lo in recs[i0:]:
+        k = _elegir_km(cum, coords, la, lo, km, (t - antes).total_seconds() if antes else None, fuera >= FUERA_LIBRE)
+        fuera = 0 if k is not None else fuera + 1
+        if k is not None:
+            km, antes = max(km, k), t
         kms.append(km)
     kms = [k * total_oficial / cum[-1] for k in kms]
 
     meta_pt = ruta[-1]
-    # salida: primer punto desde la hora oficial de salida
-    i0 = next((i for i, (t, la, lo) in enumerate(recs) if t >= salida_oficial), None)
-    if i0 is None:
-        raise ValueError(f'el FIT termina antes de la salida oficial ({salida_oficial:%d/%m %H:%M}): ¿es de otra carrera?')
     # meta: punto más cercano a meta en el último tramo (últimos 3,5 km de ruta)
     # ⚠️ y con el 80 % hecho: en un circuito corto con salida y meta juntas, los 3,5 km eran la carrera entera (tiempo 0)
     finales = [i for i in range(i0, len(recs)) if kms[i] > max(total_oficial - 3.5, total_oficial * 0.8)]
     if not finales:
-        raise ValueError(f'el FIT no llega a meta (se queda en el km {kms[-1]:.1f} de {total_oficial:g})')
+        raise ValueError(f'el fichero no llega a meta (se queda en el km {kms[-1]:.1f} de {total_oficial:g})')
     # la PRIMERA vez que llega: si después vuelve a pasar por el arco sin parar el reloj, esa vuelta no cuenta
     i1 = min(finales, key=lambda i: hav(recs[i][1:], meta_pt))
     primera = next((i for i in finales if kms[i] >= total_oficial - 0.3 and hav(recs[i][1:], meta_pt) < 0.1), None)
@@ -228,7 +224,8 @@ def generar(fit, raiz=RAIZ):
         candidatos = [i for i in range(desde, i1 + 1) if abs(kms[i] - s['km']) < 3]
         if not candidatos:
             continue
-        i = min(candidatos, key=lambda k: hav(recs[k][1:], pin))
+        # cerca de una media vuelta se pasa dos veces casi seguidas por el mismo sitio: manda el paso de su km
+        i = min(candidatos, key=lambda k: hav(recs[k][1:], pin) + 0.05 * abs(kms[k] - s['km']))
         if hav(recs[i][1:], pin) > 0.3:
             continue
         pasos.append({'nombre': s['name'], 'km': s['km'], 'hora': recs[i][0].isoformat(),

@@ -364,6 +364,30 @@ def carreras_archivadas():
     return sorted(salida, key=lambda x: str(x[1].get("fecha") or x[0]), reverse=True)
 
 
+def ya_archivada(c):
+    """¿Esta carrera ya está en el archivo? La dirección es año y lugar: sin mirar la fecha, la segunda carrera del año en el
+    mismo sitio se daba por archivada (no salía en el panel ni en la portada, y no se podía archivar)."""
+    s = slug_de(c)
+    return any(a.get("fecha") == c.get("fecha") and re.fullmatch(re.escape(s) + r"(-\d+)?", slug) for slug, a, _ in carreras_archivadas())
+
+
+def dia_del_resultado():
+    """El día de la carrera a la que pertenece resultado.json, o None."""
+    return str((leer_json("resultado.json") or {}).get("salida") or "")[:10] or None
+
+
+def cerrar_la_anterior(fecha):
+    """Los datos pasan a ser los de otra carrera (otro día): si la anterior terminó y se quedó sin archivar, la nueva salía «recién
+    terminada» con su tiempo. Su resultado se aparta, no se borra. True si hay que dejar el directo a cero."""
+    if dia_del_resultado() not in (None, fecha):
+        os.replace(os.path.join(ROOT, "resultado.json"), os.path.join(ROOT, f".resultado-{int(time.time())}.json"))
+    live = read_live()
+    try:
+        return bool(live.get("finished_at")) and datetime.fromisoformat(live["started_at"]).astimezone(zona_carrera()).date().isoformat() != fecha
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
 # días que se guardan las posiciones de los corredores tras la carrera (su nombre, tiempo y parciales se quedan)
 DIAS_PUNTOS = max(1, int(os.environ.get("SIGUEME_DIAS_PUNTOS") or 90))
 
@@ -417,7 +441,7 @@ def traza_puntos(slug, n=80, fichero=None):
     try:
         with open(fichero or os.path.join(ARCHIVO_DIR, slug, "route.geojson"), encoding="utf-8") as f:
             pts = json.load(f)["features"][0]["geometry"]["coordinates"]
-        return [[round(float(p[0]), 4), round(float(p[1]), 4)] for p in pts[::max(1, len(pts) // n)]]
+        return [[round(float(p[0]), 4), round(float(p[1]), 4)] for p in pts[:-1:max(1, len(pts) // n)] + pts[-1:]]
     except (OSError, ValueError, KeyError, IndexError, TypeError):
         return []
 
@@ -702,7 +726,7 @@ def preparacion():
     except (KeyError, IndexError, TypeError):
         props = {}
     live = read_live()
-    return {"archivada": slug_de(c) in {a[0] for a in carreras_archivadas()},
+    return {"archivada": ya_archivada(c),
             "nombre": c.get("nombre"), "fecha": c.get("fecha"), "hora_salida": c.get("hora_salida"),
             "distancia_km": c.get("distancia_km"), "ruta_km": props.get("distance_km"),
             "sin_altitud": bool(props) and len((leer_json("elevation.json") or {}).get("profile") or []) < 10,
@@ -757,7 +781,7 @@ def directo_ahora():
     fecha = carrera().get("fecha") or ""
     try:
         hoy = datetime.now(zona_carrera()).date().isoformat()
-        return bool(fecha) and fecha <= hoy and slug_de(carrera()) not in {a[0] for a in carreras_archivadas()}
+        return bool(fecha) and fecha <= hoy and not ya_archivada(carrera())
     except Exception:
         return False
 
@@ -771,7 +795,7 @@ def hay_carrera_en_marcha():
     fecha = carrera().get("fecha") or ""
     try:
         return fecha >= datetime.now(zona_carrera()).date().isoformat() and \
-            slug_de(carrera()) not in {a[0] for a in carreras_archivadas()}
+            not ya_archivada(carrera())
     except Exception:
         return False
 
@@ -2232,7 +2256,7 @@ class _Servidor(http.server.ThreadingHTTPServer):
                     pass
 
 
-ESTILOS_WEB = '<link rel="stylesheet" href="/cartel.css?v=49"><link rel="stylesheet" href="/menu.css?v=5">'
+ESTILOS_WEB = '<link rel="stylesheet" href="/cartel.css?v=49"><link rel="stylesheet" href="/menu.css?v=6">'
 
 
 def cabecera_web(actual=""):
@@ -3297,13 +3321,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             hoy = datetime.now(zona_carrera()).date().isoformat()
             proxima = None
             if c.get("nombre") and (c.get("fecha") or "") >= hoy and not live.get("finished_at") \
-                    and slug_de(c) not in {x["slug"] for x in lista} and not os.path.exists(os.path.join(ROOT, "resultado.json")):
+                    and not ya_archivada(c) and not os.path.exists(os.path.join(ROOT, "resultado.json")):
                 proxima = {k: c.get(k) for k in ("nombre", "lugar", "fecha", "hora_salida", "modalidad", "distancia_km", "desnivel_m")}
                 proxima["traza"] = traza_puntos(None, fichero=os.path.join(ROOT, "route.geojson"))
             if proxima and salida_oficial():
                 proxima["salida_ts"] = salida_oficial().timestamp()       # la cuenta atrás no depende de la zona horaria de quien mira
             recien = None                    # terminada y sin archivar todavía: que se pueda llegar a ella
-            if live.get("finished_at") and c.get("nombre") and slug_de(c) not in {x["slug"] for x in lista} and not directo_espejo():
+            if live.get("finished_at") and c.get("nombre") and not ya_archivada(c) and not directo_espejo():
                 try:
                     seg = int((datetime.fromisoformat(live["finished_at"]) - datetime.fromisoformat(live["started_at"])).total_seconds())
                 except (KeyError, ValueError, TypeError):
@@ -3499,7 +3523,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if cuerpo is None:
             return
         if self._en_carrera():
-            self._send_json(409, {"error": "la carrera sigue en marcha: pulsa antes «Finalizar seguimiento»"})
+            self._send_json(409, {"error": "la carrera sigue en marcha: pulsa antes «Dar por terminada»"})
             return
         try:
             res = herramienta("generar_resultado").generar(cuerpo, pathlib.Path(ROOT))
@@ -3555,7 +3579,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 self._send_json(400, {"error": error})
                 return
             antes, espejo = carrera(), directo_espejo()
+            if c.get("slug") and c.get("fecha") != antes.get("fecha") and any(s == c["slug"] and a.get("fecha") != c.get("fecha") for s, a, _ in carreras_archivadas()):
+                c.pop("slug")                # la dirección era de la anterior, ya archivada: esta tendrá la suya
             escribir_json("carrera.json", c)
+            cerrada = c.get("fecha") != antes.get("fecha") and cerrar_la_anterior(c.get("fecha"))
+            if cerrada:
+                self._a_cero()
             if espejo and (c.get("fecha"), c.get("hora_salida")) != (antes.get("fecha"), antes.get("hora_salida")):
                 try:                         # la misma carrera, abierta a invitados: se quedaba con la hora vieja y ya no iban juntas
                     herramienta("directos").mover(ROOT, espejo, c.get("fecha"), c.get("hora_salida"))
@@ -3564,7 +3593,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             reescalada = bool(c.get("distancia_km")) and reescalar_ruta(float(c["distancia_km"]))
             # el D+ oficial escala el "quedan +X m" de los avisos (y la distancia, sus km)
             plan = generar_plan() if reescalada or c.get("desnivel_m") != antes.get("desnivel_m") else plan_avisos()
-            self._send_json(200, {"ok": True, "carrera": c, "plan": plan, "preparacion": preparacion()})
+            self._send_json(200, {"ok": True, "carrera": c, "plan": plan, "preparacion": preparacion(), "anterior_cerrada": bool(cerrada)})
             return
         if accion == "guardar_avituallamientos":
             lista, error = limpiar_avituallamientos(data.get("avituallamientos"))
@@ -3620,6 +3649,27 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         mezclar_propios(plan, propios)
         escribir_json("avisos.json", plan)
         self._send_json(200, {"ok": True, "plan": plan, "preparacion": preparacion()})
+
+    @staticmethod
+    def _a_cero():
+        """El directo, como si no hubiera salido nadie."""
+        parar_simulacion()
+        stop_previous_poller()
+        oficial = salida_oficial()
+        with gps_lock:          # con un lote del GPS a medio apuntar, la posición de antes volvía después de borrarla
+            return merge_live({
+            "no_arrancar": marca_salida(carrera()) if oficial and datetime.now(timezone.utc) >= oficial else None,
+            "status_label": "Sin iniciar", "livetrack_url": None,
+            "extract_status": None, "started_at": None, "elapsed": None,
+            "lat": None, "lon": None, "speed_kmh": None, "speed_kmh_avg": None,
+            "hr": None, "hr_avg": None, "cadence": None, "cadence_avg": None,
+            "dist_km": None, "data_at": None, "finished_at": None,
+            "gps_t": None, "gps_at": None, "bateria_movil": None,
+            "gps_dist_km": None, "gps_ult": None, "igpsport_at": None,
+            "fuente_posicion": None, "igpsport_aviso": None, "igps_huella": None, "igps_ajuste": None, "lejos_de_meta": None,
+            "hr_t": None, "hr_at": None, "hr_suma": None, "hr_n": None, "gps_origen": None, "gps_rechazado_at": None, "km_t": None,
+            "ruta_km": None, "aviso_id": None, "aviso_t": None, "aviso_texto": None, "aviso_km": None,
+        })
 
     def _empezar(self, hora, origen="panel", desde=None):
         """Carrera en marcha: el crono cuenta desde la hora OFICIAL (si se empieza
@@ -4007,16 +4057,23 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             # la carrera terminada pasa a carreras/<slug>/ y la portada queda
             # libre para la siguiente (después se hace lo mismo que "reset")
             if not os.path.exists(os.path.join(ROOT, "resultado.json")):
-                self._send_json(400, {"error": "falta resultado.json: genéralo antes con el FIT"})
+                self._send_json(400, {"error": "falta el resultado: sube antes el FIT o GPX del reloj"})
                 return
             archivada = slug_de(carrera())
             if not re.fullmatch(r"\d{4}-[a-z0-9-]{1,60}", archivada or ""):
-                self._send_json(400, {"error": "la dirección del archivo no vale: pon «Dirección al archivarla» en los datos (año-nombre)"})
+                self._send_json(400, {"error": "no se puede archivar sin la fecha: ponla en los datos de la carrera"})
                 return
+            if dia_del_resultado() not in (None, carrera().get("fecha")):
+                self._send_json(400, {"error": "el resultado subido es de otro día: sube el FIT o GPX de esta carrera"})
+                return
+            if ya_archivada(carrera()):
+                self._send_json(409, {"error": "esta carrera ya está archivada en «Carreras»"})
+                return
+            # otra del mismo año en el mismo sitio: /2026-sitio-2/
+            base, n = archivada[:60], 2
+            while os.path.exists(os.path.join(ARCHIVO_DIR, archivada)):
+                archivada, n = f"{base}-{n}", n + 1
             destino = os.path.join(ARCHIVO_DIR, archivada)
-            if os.path.exists(destino):
-                self._send_json(409, {"error": f"ya hay una carrera archivada en /{archivada}/ (pon otro \"slug\" en carrera.json)"})
-                return
             # se llena en una carpeta oculta y se renombra de golpe: si falla a
             # medias (tarjeta llena) no queda un archivo cojo que bloquee los reintentos
             os.makedirs(ARCHIVO_DIR, exist_ok=True)
@@ -4036,23 +4093,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
         if accion == "reset":
             apuntar_historial("reset")
-            parar_simulacion()
-            stop_previous_poller()
-            oficial = salida_oficial()
-            with gps_lock:          # con un lote del GPS a medio apuntar, la posición de antes volvía después de borrarla
-              current = merge_live({
-                "no_arrancar": marca_salida(carrera()) if oficial and datetime.now(timezone.utc) >= oficial else None,
-                "status_label": "Sin iniciar", "livetrack_url": None,
-                "extract_status": None, "started_at": None, "elapsed": None,
-                "lat": None, "lon": None, "speed_kmh": None, "speed_kmh_avg": None,
-                "hr": None, "hr_avg": None, "cadence": None, "cadence_avg": None,
-                "dist_km": None, "data_at": None, "finished_at": None,
-                "gps_t": None, "gps_at": None, "bateria_movil": None,
-                "gps_dist_km": None, "gps_ult": None, "igpsport_at": None,
-                "fuente_posicion": None, "igpsport_aviso": None, "igps_huella": None, "igps_ajuste": None, "lejos_de_meta": None,
-                "hr_t": None, "hr_at": None, "hr_suma": None, "hr_n": None, "gps_origen": None, "gps_rechazado_at": None, "km_t": None,
-                "ruta_km": None, "aviso_id": None, "aviso_t": None, "aviso_texto": None, "aviso_km": None,
-            })
+            current = self._a_cero()
             self._send_json(200, {"ok": True, "live": current, "archivada": archivada})
             return
 

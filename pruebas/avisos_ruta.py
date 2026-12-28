@@ -131,5 +131,10 @@ pl = pa.calcular(perfil, [{'name': 'Avituallamiento', 'km': 5.0}, {'name': 'Esca
 tx = [a['texto'] for a in pl['avisos'] if a['tipo'] == 'avituallamiento']
 ok(tx == ['AVITUALLAMIENTO {dist}', 'AVITUALLAMIENTO {dist} · Escaño'], f'avisos de avituallamiento sin nombre repetido ({tx})')
 
+# la comprobación que avisos_web lleva dentro (se quedó rota meses sin que nadie la ejecutara)
+import subprocess
+r = subprocess.run([sys.executable, aw.__file__], capture_output=True, text=True, encoding='utf-8', env={**__import__('os').environ, 'PYTHONIOENCODING': 'utf-8'})
+ok(r.returncode == 0, 'avisos_web: su propia comprobación pasa ' + r.stderr[-200:])
+
 print('\nTODO BIEN' if not malos else f'\nFALLOS: {len(malos)}')
 sys.exit(1 if malos else 0)

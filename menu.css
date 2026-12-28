@@ -42,7 +42,11 @@
 @keyframes latido-dir { 50% { opacity: .25; } }
 @media (prefers-reduced-motion: reduce) { .en-directo i { animation: none; } }
 /* en una carrera archivada, mientras hay otra en marcha, no caben el nombre y el aviso: manda el aviso */
-@media (max-width: 559px), (min-width: 760px) and (max-width: 999px) { .cd-barra:has(.en-directo) .cd-marca { display: none; } }
+@media (max-width: 559px), (min-width: 760px) and (max-width: 999px) {
+  .cd-barra:has(.en-directo) .cd-marca { display: none; }
+  .cd-barra:has(.en-directo) .cd-nav { flex: 1; }
+  .cd-nav .en-directo { margin-right: auto; }      /* en el sitio de la marca, y los botones a la derecha como siempre */
+}
 /* con la letra del móvil en grande, la cabecera no crece más de lo que cabe: se partía el nombre y «Entrar» tocaba el borde */
 @media (max-width: 559px) { :is(.barra .marca, .barra-cartel .marca-cartel, .cab .logo) { font-size: min(.85rem, 4vw); white-space: nowrap; } .cuenta a:not(.en-directo) { font-size: min(.9rem, 4.2vw); } :is(nav, .der) a.en-directo.en-directo { font-size: min(.9rem, 4vw); } }
 @media (max-width: 374px) { .cuenta { gap: 10px; } :is(nav, .der) a.en-directo.en-directo { gap: 6px; font-size: min(.82rem, 3.9vw); } }
