@@ -140,9 +140,10 @@ def preparar(gpx, nombre='Ruta', distancia=None):
 
     perfil, grads = [], []
     if con_ele:
-        tramo = max(0.05, oficial / 1300)          # un punto cada ~80 m en 100 km
-        d, j = 0.0, 0
-        while d <= oficial + 1e-9:
+        # un punto cada ~50 m (~80 en 100 km), el último justo en la meta: a saltos fijos el perfil acababa hasta 80 m antes
+        n, j = max(1, round(oficial / max(0.05, oficial / 1300))), 0
+        for i in range(n + 1):
+            d = oficial * i / n
             while j < len(cum) - 2 and cum[j + 1] * factor < d:
                 j += 1
             t = (d - cum[j] * factor) / (((cum[j + 1] - cum[j]) * factor) or 1e-9)
@@ -150,7 +151,6 @@ def preparar(gpx, nombre='Ruta', distancia=None):
             g = 0.0 if not perfil else (e - perfil[-1]['ele']) / ((d - perfil[-1]['d']) * 1000 or 1e-9) * 100
             perfil.append({'d': round(d, 2), 'ele': round(e, 1), 'grad': round(g, 1)})
             grads.append(g)
-            d += tramo
     subidas = [g for g in grads if g > 0.5]
     elev = {'distance_km': oficial, 'elevation_gain_m': sube, 'elevation_loss_m': baja,
             'max_grad_pct': round(max(grads, default=0), 1), 'min_grad_pct': round(min(grads, default=0), 1),

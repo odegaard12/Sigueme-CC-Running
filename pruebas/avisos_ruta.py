@@ -17,8 +17,8 @@ def ok(c, t):
     if not c: malos.append(t)
 
 raiz = tempfile.mkdtemp(prefix='avruta-')
-enviados = []
-aw.enviar = lambda subs, datos: (enviados.append((len(subs), datos['body'], datos['tag'])), set())[1]
+enviados, abre = [], []
+aw.enviar = lambda subs, datos: (enviados.append((len(subs), datos['body'], datos['tag'])), abre.append(datos['url']), set())[2]
 aw.clave_publica = lambda: 'clave-de-prueba'
 # una ruta recta hacia el este de ~10 km (0,0001° de longitud ≈ 8,3 m a esta latitud)
 LAT = 42.0
@@ -65,6 +65,7 @@ class Dm:
 raiz3 = tempfile.mkdtemp(prefix='avruta3-'); ar.alta(raiz3, aw, 'dir-uno', SUB)
 n = len(enviados)
 ok(ar.revisar(raiz3, aw, {}, {}, {}, CLAVE, Dm(), T0) == 1 and enviados[-1][1] == 'SUBIDA 1' and len(enviados) == n + 1, 'directo de varios: el corredor «uno» recibe su aviso (el «dos» no tiene móvil apuntado)')
+ok(abre[-1] == '/d/abcdef0123', f'al tocarlo se abre su carrera, no la portada ({abre[-1]})')
 
 # aviso de prueba: solo con avisos activados y no más de uno cada 15 s
 raiz4 = tempfile.mkdtemp(prefix='avruta4-'); n = len(enviados)

@@ -4,6 +4,17 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.26.0
+
+**Avisos**
+
+- Al cerrar la sesión, el servidor deja de mandar a ese móvil los avisos de subidas de las carreras de la cuenta: seguían llegando y ya no había botón para quitarlos.
+- Corredor en una carrera de varios: al tocar un aviso se abre su carrera, no la portada.
+
+**Rutas**
+
+- El perfil de altura llega hasta la meta: se cortaba unos metros antes y movía un poco los puntos del GPX del reloj y el aviso del último km. Vale para las rutas que se suban desde ahora.
+
 ## v2.25.0
 
 **Avisos**

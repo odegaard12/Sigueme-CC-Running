@@ -97,7 +97,7 @@ def _id(a):
     return str(a.get("id") if a.get("id") is not None else f"{a.get('tipo')}{a.get('km')}")
 
 
-def _aviso_si_toca(estado, ident, clave_carrera, plan, km_ahora):
+def _aviso_si_toca(estado, ident, clave_carrera, plan, km_ahora, url="/"):
     """El aviso que toca mandar a ese corredor (o nada). De los del plan a los que ya ha llegado, el último que sigue vigente; los de
     antes se dan por pasados."""
     est = estado.get(ident) if (estado.get(ident) or {}).get("carrera") == clave_carrera else {"carrera": clave_carrera, "enviados": []}
@@ -116,7 +116,7 @@ def _aviso_si_toca(estado, ident, clave_carrera, plan, km_ahora):
         hasta = next((s["inicio"] for s in plan.get("subidas", []) if s["inicio"] >= a["km"] - 0.05), km_ahora) - km_ahora
         if hasta > 0.05:
             texto = texto.replace(" · ", f" en {km_txt(hasta)} · ", 1) if " · " in texto else f"{texto} en {km_txt(hasta)}"
-    return [(ident, {"title": "Sígueme CC", "body": texto, "tag": "subida-" + _id(a), "url": "/"})] if texto else []
+    return [(ident, {"title": "Sígueme CC", "body": texto, "tag": "subida-" + _id(a), "url": url})] if texto else []
 
 
 def revisar(root, av, live, plan, ruta, clave_dueno, dm, ahora=None):
@@ -159,7 +159,7 @@ def revisar(root, av, live, plan, ruta, clave_dueno, dm, ahora=None):
             st = dm.estado(root, id_, co["cid"])
             u = st.get("ult") or []
             if st.get("salida_real") and not st.get("llegada") and not st.get("retirado") and len(u) == 3 and ahora - u[2] < FRESCO_S:
-                envios += _aviso_si_toca(estado, co["ident"], "dir:" + id_, c.get("plan"), st.get("km", 0.0))
+                envios += _aviso_si_toca(estado, co["ident"], "dir:" + id_, c.get("plan"), st.get("km", 0.0), "/d/" + id_)      # al tocarlo, su carrera (abría la portada)
     if json.dumps(estado, sort_keys=True) != antes:
         av._escribir(root, ESTADO, estado)      # antes de mandar: si no se puede apuntar, no se manda (se repetiría cada 15 s)
     for ident, aviso in envios:

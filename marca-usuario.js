@@ -13,6 +13,15 @@ window.limpiarCuenta = function () {
     localStorage.removeItem('nombre_carrera'); localStorage.removeItem('hoy.ultimo');
   } catch (e) { /* sin almacenamiento */ }
 };
+// y en el servidor, los avisos de subidas de esas carreras en este móvil: seguían llegando sin sesión y ya no había botón para quitarlos
+window.quitarAvisosCuenta = async function () {
+  try {
+    const idents = Object.keys(localStorage).filter(k => /^directo\.[0-9a-f]{10}$/.test(k) && !localStorage.getItem(k + '.anonimo')).map(k => localStorage.getItem(k)).filter(i => localStorage.getItem('avisos_subidas.' + i));
+    if (!idents.length) return;
+    const reg = await navigator.serviceWorker.getRegistration('/avisos/'), sub = reg && await reg.pushManager.getSubscription();
+    if (sub) await Promise.all(idents.map(ident => fetch('/api/push/mio/baja', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ident, endpoint: sub.endpoint }) })));
+  } catch (e) { /* sin red: la sesión se cierra igual */ }
+};
 // Leer lo que contesta la web. Si no es nuestro (la página de entrada de una wifi, un aviso del túnel) es un fallo: se daba por
 // bueno y decía «Guardado» sin haber guardado nada
 window.leer = r => r.json().catch(() => { if (r.ok) throw new Error('No se pudo: la web no contesta bien. Prueba otra vez.'); return {}; });
@@ -22,6 +31,7 @@ window.cerrarSesion = async function (url) {
   try { r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); } catch (e) { /* sin red */ }
   if (!r || (!r.ok && r.status !== 403)) throw new Error('Sin conexión: la sesión sigue abierta. Prueba otra vez con red.');
   if (r.ok) await window.leer(r);
+  await Promise.race([window.quitarAvisosCuenta(), new Promise(ok => setTimeout(ok, 4000))]);
   window.limpiarCuenta();
 };
 // Compartir: el menú del móvil; si no hay, se copia; y si tampoco se puede, se enseña para copiarlo a mano

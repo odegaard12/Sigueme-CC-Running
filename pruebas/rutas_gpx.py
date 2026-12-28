@@ -52,5 +52,8 @@ for nombre, cuerpo in (("no es XML", b"hola"), ("sin puntos", gpx([])), ("menos 
 ida = [(42.6 + i * 0.4 / 111.19, -8.1, None) for i in range(13)]
 r = pr.preparar(gpx(ida + ida[-2::-1], "rtept"))[2]
 ok(abs(r["distancia_km"] - 9.6) < 0.1, f"ida y vuelta con pocos puntos: {r['distancia_km']} km (9,6)")
+for km_of in (5.04, 21.14, 60.03, 103.4):
+    p = pr.preparar(gpx(circuito()), "x", km_of)[1]["profile"]
+    ok(p[0]["d"] == 0 and abs(p[-1]["d"] - km_of) < 0.006, f"{km_of} km: el perfil llega hasta la meta ({p[-1]['d']})")
 print("\nTODO BIEN" if not fallos else f"\nFALLOS: {len(fallos)}")
 sys.exit(1 if fallos else 0)

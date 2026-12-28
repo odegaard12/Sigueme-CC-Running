@@ -73,5 +73,13 @@ with sync_playwright() as p:
     ok(True, 'con cambios sin guardar no se archiva: lo dice')
     g.context.clear_cookies(); g.wait_for_url('**/mis-rutas.html*'); clave(g); g.wait_for_selector('#c-lugar')
     ok(g.input_value('#c-lugar') == 'Escrito a medias' and 'Fuente' in g.inner_text('#c-avit'), 'la sesión caduca a medio escribir: al volver a entrar, lo escrito sigue ahí')
+    # ---- cerrar la sesión: el servidor deja de mandar a este móvil los avisos de sus carreras (los de quien se apuntó sin cuenta, no)
+    g = movil(); g.goto(U + '/inicio', wait_until='domcontentloaded'); bajas = []
+    g.route('**/api/push/mio/baja', lambda r: (bajas.append(r.request.post_data_json), r.fulfill(json={'ok': True})))
+    r = g.evaluate("""async ([a, b]) => {
+      Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: { getRegistration: async () => ({ pushManager: { getSubscription: async () => ({ endpoint: 'https://fcm.googleapis.com/x' }) } }) } });
+      const s = localStorage; s.setItem('directo.0123456789', a); s.setItem('avisos_subidas.' + a, '1'); s.setItem('directo.abcdefabcd', b); s.setItem('directo.abcdefabcd.anonimo', '1'); s.setItem('avisos_subidas.' + b, '1');
+      await window.cerrarSesion('/api/logout'); return [s.getItem('avisos_subidas.' + a), s.getItem('avisos_subidas.' + b)]; }""", ['dir-ana', 'dir-suelto'])
+    ok([x['ident'] for x in bajas] == ['dir-ana'] and bajas[0]['endpoint'].startswith('https://') and r == [None, '1'], f'cerrar sesión quita sus avisos también en el servidor ({bajas}, {r})')
     ok(not err, f'sin errores en las páginas {err[:3]}')
     terminar(malos)
