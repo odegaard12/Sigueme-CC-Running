@@ -269,6 +269,11 @@ CAMPOS_PUBLICOS = ("status_label", "started_at", "finished_at", "data_at", "upda
                    "cadence", "cadence_avg", "igpsport_at", "fuente_posicion", "km_t")
 
 
+def km_es(v):
+    """12.3 → «12,3» y 21.0 → «21»."""
+    return f"{round(float(v), 1):g}".replace(".", ",")
+
+
 def live_publico():
     d = read_live()
     p = {k: d[k] for k in CAMPOS_PUBLICOS if k in d}
@@ -575,7 +580,7 @@ def limpiar_propios(lista):
         except (TypeError, ValueError, AttributeError):
             km, texto = -1, ""
         if not texto or not 0 <= km <= total:
-            return None, f"cada aviso propio necesita texto y un km entre 0 y {total:g}"
+            return None, f"cada aviso propio necesita texto y un km entre 0 y {km_es(total)}"
         limpio.append({"km": round(km, 2), "texto": texto})
     return sorted(limpio, key=lambda p: p["km"]), None
 
@@ -667,7 +672,7 @@ def limpiar_avituallamientos(lista):
                     fila[marca] = True
             salida.append(fila)
     except (AttributeError, TypeError, ValueError):
-        return None, f"cada avituallamiento necesita nombre y km (entre 0 y {total:g})"
+        return None, f"cada avituallamiento necesita nombre y km (entre 0 y {km_es(total)})"
     return sorted(salida, key=lambda a: a["km"]), None
 
 
@@ -2288,7 +2293,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                   f'<div class="bajo"><p>{texto} <small>(error {code})</small></p></div></div>'
                   '<main><section class="oscuro"><div class="hero-botones" style="margin-top:18px"><a class="boton-hero" href="/inicio">Ir al inicio</a>'
                   '<a class="boton-hero claro" href="/carreras/">Ver las carreras</a></div></section></main>'
-                  '<script src="/marca-usuario.js?v=27" defer></script></body></html>').encode()
+                  '<script src="/marca-usuario.js?v=28" defer></script></body></html>').encode()
         self.send_response(code, titulo)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(cuerpo)))
@@ -2578,7 +2583,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return
         ruta = self._ruta()
         if ruta == "/live.json":
-            self._send_json(200, live_publico(), cache="public, max-age=3, s-maxage=3")
+            d = live_publico()
+            if not d["en_marcha"]:                          # la que corre es de varios: el «En directo» de arriba lleva a ella
+                vivas = herramienta("directos").corriendo(ROOT)
+                d["directo"] = None if not vivas else f"/d/{vivas[0]}" if len(vivas) == 1 else "/carreras/"
+            self._send_json(200, d, cache="public, max-age=3, s-maxage=3")
             return
         if ruta == "/resultado.json" and not os.path.exists(os.path.join(ROOT, "resultado.json")):
             # sin resultado todavía: «null», no un 404 (que salía en rojo en la consola de cada visitante)
@@ -2726,7 +2735,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 f'<div class="bajo"><p>{bajo}</p></div></div>'
                 f'<main>{en_marcha}<section class="oscuro" aria-label="Todas las carreras" data-buscar="carrera">'
                 f'{"".join(filas) or "<p class=vacio>Todavía no hay carreras archivadas.</p>"}</section></main>'
-                f'<footer class="pie"></footer><script src="/marca-usuario.js?v=27" defer></script></body></html>').encode("utf-8")
+                f'<footer class="pie"></footer><script src="/marca-usuario.js?v=28" defer></script></body></html>').encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(html)))
@@ -3401,7 +3410,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         d = invitados_mod().publica_detalle(ROOT, id_)
         if d:
             titulo = d["nombre"]
-            desc = f"{d['distancia_km']:g} km · +{d['desnivel_m']} m · mapa, perfil y GPX para tu reloj"
+            desc = f"{km_es(d['distancia_km'])} km · " + (f"+{d['desnivel_m']:,} m · ".replace(",", ".") if d.get("desnivel_m") else "") + "mapa, perfil y GPX para tu reloj"
         else:
             titulo, desc = "Ruta no disponible", "Esta ruta ya no está disponible."
         return self._pagina("ruta.html", {"TITULO": titulo, "DESC": desc}, 200 if d else 404)

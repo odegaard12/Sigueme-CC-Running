@@ -39,7 +39,8 @@ function svgEl(tag, attrs) { const e = document.createElementNS(ns, tag); for (c
 
 function dibujarPerfil(r) {
   const svg = $('perfil'); svg.textContent = '';
-  if (!r.perfil || r.perfil.length < 2) { svg.hidden = true; return; }
+  svg.toggleAttribute('hidden', !r.perfil || r.perfil.length < 2);      // (un svg no entiende «.hidden»: sin altitud quedaba el recuadro vacío)
+  if (svg.hasAttribute('hidden')) return;
   const W = Math.max(320, Math.round(svg.getBoundingClientRect().width || 1000)), H = W < 600 ? 200 : 240, L = 48, R = 14, T = 16, B = 28, total = r.perfil[r.perfil.length - 1][0] || r.distancia_km;
   const eles = r.perfil.map(p => p[1]), e0 = Math.floor(Math.min(...eles) / 10) * 10, e1 = Math.ceil(Math.max(...eles) / 10) * 10 || e0 + 10;
   svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
@@ -109,7 +110,7 @@ function pintar(r) {
   const t = $('titulo'); t.textContent = r.nombre; if (r.nombre.length > 26) t.classList.add('largo');
   if (r.autor) { const a = $('autor'); a.textContent = 'Ruta de ' + r.autor; a.hidden = false; }
   const c = $('cifras'); c.textContent = '';
-  c.append(cifra(km(r.distancia_km), 'KM'), cifra(miles(r.desnivel_m), 'D+'));
+  c.append(cifra(km(r.distancia_km), 'KM')); if (r.desnivel_m) c.append(cifra(miles(r.desnivel_m), 'D+'));      // un GPX sin altitud no es una ruta llana
   if (r.avituallamientos.length) c.append(cifra(String(r.avituallamientos.length), r.avituallamientos.length === 1 ? 'AVITUALLAMIENTO' : 'AVITUALLAMIENTOS'));
   if (r.subidas.length) c.append(cifra(String(r.subidas.length), r.subidas.length === 1 ? 'SUBIDA' : 'SUBIDAS'));
   c.hidden = false;

@@ -46,7 +46,7 @@ function ficha(r, i) {
   const art = el('article', 'hero-tarj ficha-grande entra'); art.style.setProperty('--i', Math.min(i, 12));
   const txt = el('div', 'hero-txt'), h = el('h2', 'hero-titulo'), a = el('a', '', r.nombre); a.href = href; h.append(a);
   const cif = el('div', 'hero-cifras');
-  cif.append(cifra(km(r.distancia_km), 'KM'), cifra(miles(r.desnivel_m || 0), 'D+'));
+  cif.append(cifra(km(r.distancia_km), 'KM')); if (r.desnivel_m) cif.append(cifra(miles(r.desnivel_m), 'D+'));
   if (r.avituallamientos) cif.append(cifra(String(r.avituallamientos), r.avituallamientos === 1 ? 'AVITUALLAMIENTO' : 'AVITUALLAMIENTOS'));
   const acc = el('div', 'acciones'), ver = el('a', 'boton', 'Ver la ruta ▶'), gpx = el('a', 'boton claro', 'GPX al reloj');
   ver.href = href; gpx.href = '/api/ruta-publica/reloj.gpx?id=' + encodeURIComponent(r.id); gpx.setAttribute('download', '');

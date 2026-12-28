@@ -98,7 +98,7 @@ async function lista() {
     const dato = document.createElement('div'); dato.className = 'dato';
     const nombre = document.createElement('b'); nombre.textContent = r.nombre;
     const info = document.createElement('span'); info.className = 'sub';
-    info.textContent = km(r.distancia_km) + ' km · +' + miles(r.desnivel_m) + ' m' + (r.avituallamientos ? ' · ' + r.avituallamientos + ' avit.' : '') + (r.publica ? ' · pública' : '');
+    info.textContent = km(r.distancia_km) + ' km' + (r.desnivel_m ? ' · +' + miles(r.desnivel_m) + ' m' : '') + (r.avituallamientos ? ' · ' + r.avituallamientos + ' avit.' : '') + (r.publica ? ' · pública' : '');
     dato.append(nombre, info);
     const abrir = document.createElement('button'); abrir.type = 'button'; abrir.className = 'btn chico principal'; abrir.textContent = 'Abrir';
     abrir.addEventListener('click', () => { abrir.disabled = true; abrirRuta(r.id).finally(() => { abrir.disabled = false; }); });
@@ -136,7 +136,7 @@ async function cargarDirectos(abierta) {
     const item = el('div', 'dir-item');
     if (c.id === abierta) item.append(el('p', 'listo-cab', '✓ Tu carrera está lista'));
     const fin = c.estado === 'terminada';          // ya pasó: sin invitar, ni configurar el móvil, ni retirarse
-    item.append(el('b', '', c.nombre), el('span', 'sub', (fin ? 'Terminada · ' : c.estado === 'en_directo' ? 'En directo ahora · ' : '') + fecha(c.fecha) + ' · salida ' + c.hora_salida + ' · ' + window.nombres(c.corredores)));
+    item.append(el('b', '', c.nombre), el('span', 'sub', (fin ? 'Terminada · ' : c.estado === 'en_directo' ? (Date.now() < c.salida_ts * 1000 ? 'A punto de salir · ' : 'En directo ahora · ') : '') + fecha(c.fecha) + ' · salida ' + c.hora_salida + ' · ' + window.nombres(c.corredores)));
     const ver = el('a', 'btn', fin ? 'Ver la carrera' : 'Ver el directo'); ver.href = '/d/' + c.id;
     let conectado = true;                          // el botón grande es lo que toca: conectar el móvil o, ya conectado, ver el directo
     if (c.ident && !fin && !c.retirado && window.lineaMovil) {
@@ -325,7 +325,7 @@ function filaAvit(a) {
 }
 
 function perfilSvg(perfil, avits) {
-  const svg = $('r-perfil'); svg.textContent = '';
+  const svg = $('r-perfil'); svg.textContent = ''; svg.toggleAttribute('hidden', !perfil || perfil.length < 2);
   if (!perfil || perfil.length < 2) return;
   const W = 320, H = 110, p = 8, dMax = perfil[perfil.length - 1][0] || 1;
   const eles = perfil.map(q => q[1]), eMin = Math.min(...eles), eMax = Math.max(...eles), rango = (eMax - eMin) || 1;
@@ -366,7 +366,7 @@ function pintarRuta(r) {
   actual = r; sucio = false;
   $('r-titulo').textContent = r.nombre;
   $('r-nombre').value = r.nombre;
-  $('r-datos').textContent = km(r.distancia_km) + ' km · +' + miles(r.desnivel_m) + ' m de desnivel';
+  $('r-datos').textContent = km(r.distancia_km) + ' km' + (r.desnivel_m ? ' · +' + miles(r.desnivel_m) + ' m de desnivel' : ' · el GPX no trae altitud');
   perfilSvg(r.perfil, r.avituallamientos);
   const av = $('avits'); av.textContent = '';
   for (const a of r.avituallamientos) av.append(filaAvit(a));

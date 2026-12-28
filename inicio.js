@@ -35,7 +35,7 @@ function fila(href, nombre, sub, puntos, c1, c2, i) {
   const n = document.createElement('div'); n.className = 'nombre'; n.textContent = nombre;
   if (sub) { const s = document.createElement('small'); s.textContent = sub; n.append(s); }
   const t = document.createElement('div'); t.className = 'traza'; t.append(traza(puntos)); t.hidden = !(puntos && puntos.length > 1);      // sin recorrido no se deja un hueco gris
-  a.append(n, t, cifra(...c1), cifra(...c2));
+  a.append(n, t, ...[c1, c2].map(([v, u]) => cifra(v || '–', u)));      // sin el dato, una raya: la columna no se queda con la unidad sola
   return a;
 }
 
@@ -189,7 +189,7 @@ async function json(url) { try { const r = await Promise.race([fetch(url), new P
   if (rutas.length) {
     $('rutas-sec').hidden = false;
     rutas.slice(0, 3).forEach((r, i) => $('rutas').append(conGpx(fila('/r/' + r.id, r.nombre, r.autor ? 'de ' + r.autor : '', r.traza,
-      [km(r.distancia_km), 'KM'], [miles(r.desnivel_m || 0), 'D+'], i), '/api/ruta-publica/reloj.gpx?id=' + encodeURIComponent(r.id))));
+      [km(r.distancia_km), 'KM'], [r.desnivel_m ? miles(r.desnivel_m) : '', 'D+'], i), '/api/ruta-publica/reloj.gpx?id=' + encodeURIComponent(r.id))));
   }
 })();
 // quien la dejó abierta y vuelve horas después veía «Próxima carrera» con la gente ya corriendo

@@ -12,6 +12,9 @@ sys.path.insert(0, str(W / 'herramientas'))
 import directos as dm, invitados as inv, plan_avisos as pa, preparar_ruta as pr
 codigo = inv.crear(str(W), 'ana', 30, 'Ana')
 det = inv.crear_ruta(str(W), 'ana', 'Ruta', gpx_inventado(km=8), pr.preparar, pa.calcular)
+import re
+inv.crear(str(W), 'llana', 30, 'Llana'); sa = inv.crear_ruta(str(W), 'llana', 'Sin altitud', re.sub(rb'<ele>.*?</ele>', b'', gpx_inventado(km=6)), pr.preparar, pa.calcular)
+inv.guardar_ruta(str(W), 'llana', sa['id'], publica=True, ocultar_m=0, autor='Llana')
 manana = time.strftime('%Y-%m-%d', time.localtime(time.time() + 86400))
 c, _ = dm.crear(str(W), 'ana', 'Ana', inv._leer_ruta(str(W), 'ana', det['id']), manana, '10:00', pa.calcular)
 hace10 = time.time() - 10 * 86400
@@ -56,6 +59,14 @@ with sync_playwright() as p:
     # «Cuenta»: invitados, dos pasos y cerrar sesión, juntos; el enlace viejo #seguridad lleva ahí
     g.goto(U + '/hoy.html#seguridad'); g.wait_for_selector('#seg-accesos .fila, #seg-accesos p')
     ok(all(g.is_visible(x) for x in ('#inv-anadir', '#seg-estado', '#salir')) and g.get_attribute('.tabs [data-sec=cuenta]', 'aria-current') == 'page', '«Cuenta» reúne invitados, seguridad y cerrar sesión')
+    # un GPX sin altitud no es una ruta llana: nada de «0 D+»
+    for u, sel in (('/rutas', '#rutas article'), ('/r/' + sa['id'], '#cifras > *'), ('/inicio', '#rutas .fila')):
+        g.goto(U + u); g.wait_for_selector(sel); t = g.inner_text('body').split(); ok(not any(a == '0' and b_ == 'D+' for a, b_ in zip(t, t[1:])), f'{u.split("/")[1]}: sin altitud no pone «0 D+»')
+        if u[1] == 'r' and u[2] == '/': ok(not g.is_visible('#perfil'), '  ni deja vacío el hueco del perfil')
+    # al quitar a un invitado, lo que tenía a la vista de todos se va también de la lista de abajo
+    g.goto(U + '/hoy.html#cuenta'); g.wait_for_selector('#inv-suyo .fila'); antes = g.locator('#inv-suyo').inner_text(); g.on('dialog', lambda d: d.accept())
+    g.locator('#inv-lista .fila', has_text='llana').locator('.quitar').click(); g.wait_for_timeout(1200)
+    ok('Sin altitud' in antes and 'Sin altitud' not in g.locator('#inv-suyo').inner_text(), 'quitar a un invitado quita también sus rutas de la lista')
     g.goto(U + '/esto-no-existe'); ok(g.locator('.pestanas-sitio a').count() == 3 and 'no existe' in g.inner_text('h1').lower(), 'una página que no existe lleva el menú para seguir')
     g.goto(U + '/hoy.html#rutas')
     f = g.frame_locator('#marco-rutas'); f.locator('#pest-panel').wait_for(state='attached'); time.sleep(2)

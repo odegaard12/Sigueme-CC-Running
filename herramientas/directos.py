@@ -876,6 +876,13 @@ def lista(raiz, ahora=None):
     return out
 
 
+def corriendo(raiz, ahora=None):
+    """Los id de las que se están corriendo ahora (ya dada la salida). Se pregunta en cada página: solo abre las de estos días."""
+    ahora = ahora or time.time()
+    return [i for i in _ids(raiz) for r in [resumen(raiz, i)]
+            if r and 0 <= ahora - r["salida_ts"] <= 73 * 3600 and (publico(raiz, i, ahora) or {}).get("estado") == "en_directo"]
+
+
 def mias(raiz, usuario):
     """Las carreras de un usuario (las que creó y en las que corre), con SU identificador para configurar el móvil."""
     out = []
@@ -888,7 +895,7 @@ def mias(raiz, usuario):
             continue
         pub = publico(raiz, id_)      # el mismo estado que la portada: próxima, en directo o terminada (también si ya pasó el límite)
         st = estado(raiz, id_, yo["cid"]) if yo else {}
-        out.append({"id": id_, "nombre": c["nombre"], "fecha": c["fecha"], "hora_salida": c["hora_salida"],
+        out.append({"id": id_, "nombre": c["nombre"], "fecha": c["fecha"], "hora_salida": c["hora_salida"], "salida_ts": salida(c).timestamp(),
                     "estado": pub["estado"] if pub else "terminada",
                     "creador": c.get("creador") == usuario, "movible": c.get("creador") == usuario and movible(raiz, c), "invitacion": c["invitacion"] if c.get("creador") == usuario else None,
                     "ident": yo["ident"] if yo else None, "corredores": [x["nombre"] for x in c["corredores"]],

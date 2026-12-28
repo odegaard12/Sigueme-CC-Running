@@ -4,6 +4,24 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.29.0
+
+**En directo**
+
+- El «En directo» de arriba sale también cuando la que se corre es una carrera de varios, y lleva a ella. Solo miraba la carrera principal.
+- «Mis carreras» y el panel dicen «A punto de salir» hasta que llega la hora, como la portada.
+
+**Avisos de la carrera**
+
+- Con dos avituallamientos casi juntos, el aviso dice a qué distancia está cada uno. Ponía la del primero en los dos.
+
+**Rutas y panel**
+
+- Un GPX sin altitud ya no sale con «0 D+», como si fuera llano.
+- Al compartir una ruta, la vista previa pone los km con coma.
+- Al quitar a un invitado, sus rutas y carreras desaparecen también de la lista de abajo.
+- Después de subir el FIT, el panel avisa si vas a cambiar el día sin haber archivado el resultado.
+
 ## v2.28.0
 
 **Mientras carga el mapa**

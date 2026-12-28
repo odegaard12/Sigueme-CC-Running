@@ -177,6 +177,9 @@ def calcular(perfil, avitus=(), oficial=None, antes=0.3, cada=None):
                 final[-1] = av
                 continue
             primero, segundo = (previo, av) if previo["prio"] <= av["prio"] else (av, previo)
+            if "{dist}" in primero["texto"] and "{dist}" in segundo["texto"]:       # dos avituallamientos: la distancia es la del primero
+                mas = segundo["objetivo_km"] - primero["objetivo_km"]
+                segundo = {**segundo, "texto": segundo["texto"].replace("{dist}", km_txt(mas) + " después" if mas >= 0.05 else "al lado")}
             final[-1] = {**segundo, **primero, "texto": primero["texto"] + " · " + segundo["texto"],
                          "valido_hasta": max(previo["valido_hasta"], av["valido_hasta"])}
         else:
