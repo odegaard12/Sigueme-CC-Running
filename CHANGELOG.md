@@ -13,6 +13,14 @@ release en GitHub.
 **Rutas**
 
 - Una ruta sin altitud ya no deja un hueco vacío donde iría el perfil.
+- El GPX de «Subida a la Peña» se baja como «subida-a-la-pena». Salía «subida-a-la-pe-a».
+
+**Carga más estable**
+
+- La página de una carrera terminada sale ya con su título, su tiempo y su distancia. Salía como «En directo» y, al llegar los datos, todo bajaba de golpe.
+- La librería del mapa se comparte entre todas las carreras. Cada una la volvía a bajar entera.
+- El listado de carreras y los recorridos se piden siempre al día. No decían cuánto guardarlos y el navegador podía enseñar uno viejo.
+- «Mis carreras»: el pie ya no sube y baja mientras se comprueba la sesión.
 
 ## v2.32.0
 

@@ -30,6 +30,8 @@ for _ in range(60):
     try: urllib.request.urlopen(U + '/robots.txt', timeout=1); break
     except Exception: time.sleep(0.3)
 
+g = next(r['id'] for r in inv.publicas(str(W)) if r['nombre'] == 'Media de la Peña')
+ok('media-de-la-pena-reloj.gpx' in urllib.request.urlopen(U + '/api/ruta-publica/reloj.gpx?id=' + g).headers['Content-Disposition'], 'el GPX se baja con su nombre, sin tildes ni huecos')
 with sync_playwright() as p:
     b = p.chromium.launch(); fallos = []
     for ancho in (390, 1300):

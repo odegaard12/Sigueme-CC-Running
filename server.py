@@ -331,11 +331,15 @@ SLUG_RE = re.compile(r"^/(\d{4}-[a-z0-9-]{1,60})(/.*)?$")
 FICHEROS_CARRERA = ("carrera.json", "route.geojson", "elevation.json", "aid_stations.json", "rider.png", "avisos.json")
 
 
+def nombre_fichero(texto):
+    """«Subida a la Peña» → «subida-a-la-pena» (quitando solo lo raro salía «subida-a-la-pe-a»)."""
+    return re.sub(r"[^a-z0-9]+", "-", unicodedata.normalize("NFKD", str(texto)).encode("ascii", "ignore").decode().lower()).strip("-")
+
+
 def slug_de(c):
     if c.get("slug"):
         return str(c["slug"])
-    base = unicodedata.normalize("NFKD", c.get("lugar") or c.get("nombre") or "carrera")
-    base = re.sub(r"[^a-z0-9]+", "-", base.encode("ascii", "ignore").decode().lower()).strip("-")[:40]
+    base = nombre_fichero(c.get("lugar") or c.get("nombre") or "carrera")[:40]
     return f"{(c.get('fecha') or time.strftime('%Y'))[:4]}-{base or 'carrera'}"
 
 
@@ -2499,7 +2503,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 cuerpo = None
             if not cuerpo:
                 return self._send_json(404, {"error": "esa carrera no existe"})
-            nombre = re.sub(r"[^a-z0-9]+", "-", c["nombre"].lower()).strip("-") or "ruta"
+            nombre = nombre_fichero(c["nombre"]) or "ruta"
             self.send_response(200)
             self.send_header("Content-Type", "application/gpx+xml; charset=utf-8")
             self.send_header("Content-Disposition", f'attachment; filename="{nombre}-reloj.gpx"')
@@ -2776,6 +2780,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 url = f"https://{self.headers.get('Host', '')}/{slug}/"
                 html = re.sub(r'(<meta property="og:url" content=")[^"]*', lambda x: x.group(1) + esc(url), html, count=1)
                 html = html.replace("<head>", '<head>\n<meta name="archivo" content="1">', 1)
+                try:
+                    html = self._resultado_puesto(html, c, r, esc)
+                except (TypeError, ValueError):       # un dato raro en el fichero: la página sale sin adelantar nada, como siempre
+                    pass
             cuerpo = html.encode("utf-8")
         except (OSError, ValueError):
             return super().do_GET()
@@ -2784,6 +2792,37 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.send_header("Content-Length", str(len(cuerpo)))
         self.end_headers()
         self.wfile.write(cuerpo)
+
+    @staticmethod
+    def _resultado_puesto(html, c, r, esc):
+        """El título, las cifras y el aviso del resultado, ya escritos (los mismos textos que app.js): la página salía como «En directo»
+        y, al llegar los datos, todo bajaba de golpe."""
+        def pon(id_, texto):
+            nonlocal html
+            html = re.sub(rf'(id="{id_}"[^>]*>)[^<]*', lambda m: m.group(1) + esc(str(texto)), html, count=1)
+        tiempo = _hm(r.get("tiempo_oficial_s"))
+        if not tiempo:
+            return html
+        if c.get("nombre"):
+            pon("titulo-cd", c["nombre"])
+        dist, des = r.get("distancia_km") or c.get("distancia_km"), r.get("desnivel_m") or c.get("desnivel_m")
+        km = f"{float(dist):.1f}".replace(".", ",") if dist else ""
+        try:
+            llegada = datetime.fromisoformat(r["llegada"]).astimezone(ZoneInfo(c.get("zona_horaria") or "Europe/Madrid")).strftime("%H:%M")
+        except (KeyError, TypeError, ValueError, OSError):
+            llegada = ""
+        pon("aviso-titulo", f"Terminada en {tiempo}")
+        pon("aviso-sub", " · ".join(x for x in (f"{km} km" if km else "", f"llegada a las {llegada}" if llegada else "") if x))
+        pon("stat-limite", tiempo)
+        pon("live-updated", "Datos del " + ("ciclocomputador" if c.get("bici") else "reloj"))
+        if km:
+            pon("stat-dist", km)
+        if des:
+            pon("stat-gain", f"{round(float(des)):,}".replace(",", "."))
+        limite = f"{float(c['limite_h']):g}".replace(".", ",") if c.get("limite_h") else ""
+        return (html.replace("<i>para completar</i>", f"<i>{f'de {limite} h' if limite else 'de tiempo'}</i>", 1)
+                .replace('id="aviso-resultado" hidden', 'id="aviso-resultado"', 1)
+                .replace('<span class="pill-estado sin-saber" id="pill-estado">&nbsp;', '<span class="pill-estado meta" id="pill-estado">Resultado', 1))
 
     def do_HEAD(self):
         """Igual que GET (mismo estado y cabeceras) pero sin cuerpo: antes las páginas que arma el servidor
@@ -2818,7 +2857,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.send_header("Cache-Control", "public, max-age=31536000, immutable")
         elif ruta == "/admin.html":
             self.send_header("Cache-Control", "no-store")
-        elif ruta.endswith((".html", ".css", ".js", ".json", "/")):
+        elif ruta.endswith((".html", ".css", ".js", ".json", ".geojson", "/")) or "." not in ruta:      # sin nada, el navegador decide por su cuenta cuánto la guarda
             self.send_header("Cache-Control", "no-cache, must-revalidate")
         # buenas prácticas: que nadie meta la web en un iframe ajeno, que el
         # navegador no "adivine" tipos, y no regalar la URL al salir
@@ -2974,7 +3013,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 self.send_response(200)
                 self.send_header("Content-Type", "application/gpx+xml; charset=utf-8")
                 self.send_header("Content-Disposition",
-                                 f'attachment; filename="{re.sub(r"[^a-z0-9]+", "-", nombre.lower()).strip("-") or "ruta"}-reloj.gpx"')
+                                 f'attachment; filename="{nombre_fichero(nombre) or "ruta"}-reloj.gpx"')
                 self.send_header("Content-Length", str(len(cuerpo)))
                 self.send_header("Cache-Control", "no-store")
                 self.end_headers()
@@ -3376,7 +3415,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Content-Type", "application/gpx+xml; charset=utf-8")
             self.send_header("Content-Disposition",
-                             f'attachment; filename="{re.sub(r"[^a-z0-9]+", "-", nombre.lower()).strip("-") or "ruta"}-reloj.gpx"')
+                             f'attachment; filename="{nombre_fichero(nombre) or "ruta"}-reloj.gpx"')
             self.send_header("Content-Length", str(len(cuerpo)))
             self.send_header("Cache-Control", cache)
             self.end_headers()

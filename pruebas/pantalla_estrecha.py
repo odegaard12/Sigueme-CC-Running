@@ -22,10 +22,12 @@ PAGINAS = [u for u in PAGINAS if os.environ.get('SOLO', '') in u and (lambda f: 
 malos = 0
 with sync_playwright() as p:
     b = p.chromium.launch(); g = b.new_context(viewport={'width': ANCHO, 'height': 640}, locale='es-ES', is_mobile=True, has_touch=True, reduced_motion='reduce').new_page()
+    faltan = []; g.on('response', lambda r: r.status >= 400 and r.url.startswith(D[:-5]) and faltan.append(r.url[len(D) - 6:]))      # una ruta mal reescrita: la demo salía sin mapa
     for u in PAGINAS:
         g.goto('about:blank'); g.goto(D + u, wait_until='domcontentloaded', timeout=30000)
         if u == 'mis-rutas.html': g.wait_for_url('**/hoy.html*', timeout=30000)      # al dueño lo lleva a su panel; con el equipo cargado, tarde
         g.wait_for_timeout(1300)
+        if faltan: malos += 1; print('MAL', u, 'no encuentra', sorted(set(faltan))[:4], flush=True); faltan.clear()
         for letra in (100, 130):
             g.evaluate(f"document.documentElement.style.fontSize = '{letra}%'"); g.wait_for_timeout(150)
             r = g.evaluate(MIDE); malos += len(r); print('MAL' if r else 'OK ', f'{u} letra {letra} %', *('\n     ' + x for x in r), flush=True)
