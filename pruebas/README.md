@@ -23,6 +23,7 @@ ejemplo del repo y un GPX inventado. No tocan nada fuera de esa carpeta.
 | `buscador.py` | El buscador de carreras y rutas y el salto al contenido con el teclado (Playwright). |
 | `proximas.py` | Lo que falta para la salida, las próximas por orden y una carrera sin recorrido subido (Playwright). |
 | `seguir.py` | Seguir a un corredor en el directo de varios, su ritmo por km y la lista del panel cuando algo no carga (Playwright). |
+| `medianoche.py` | La carrera sale a las 23:40 y pasa la medianoche sin señal: portada, su página y el panel, moviendo el reloj (Playwright). |
 | `cambiar_hora.py` | Cambiar el día y la hora de una carrera compartida. Con `pantalla`, también los botones. |
 | `pantalla_estrecha.py` | Sobre la demo generada: a 320 px y con letra grande nada se sale ni se pisa. Admite otro ancho. |
 | `datos_extremos.py` | Nombres larguísimos, 30 corredores y 213 km: ninguna página se rompe. Admite el ancho. |

@@ -765,6 +765,11 @@ def sigue_su_dia(oficial):
     return oficial is not None and timedelta(hours=-6) <= datetime.now(timezone.utc) - oficial < timedelta(hours=max(20.0, float(carrera().get("limite_h") or 0)))
 
 
+def espera_senal(oficial):
+    """Salió hace menos de 6 h: aunque pase la medianoche sin llegar señal, sigue siendo la carrera de ahora."""
+    return oficial is not None and timedelta(0) <= datetime.now(timezone.utc) - oficial < timedelta(hours=6)
+
+
 def corriendo_ahora(live):
     """¿Está corriendo de verdad? Con la salida ya dada (el GPS la pone en marcha hasta 1 h antes, con la hora oficial), sin
     meta y dentro del límite: una carrera que se quedó sin cerrar no puede anunciarse «en directo» para siempre."""
@@ -3334,7 +3339,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             c, live = carrera(), read_live()
             hoy = datetime.now(zona_carrera()).date().isoformat()
             proxima = None
-            if c.get("nombre") and (c.get("fecha") or "") >= hoy and not live.get("finished_at") \
+            if c.get("nombre") and ((c.get("fecha") or "") >= hoy or espera_senal(salida_oficial())) and not live.get("finished_at") \
                     and not ya_archivada(c) and not os.path.exists(os.path.join(ROOT, "resultado.json")):
                 proxima = {k: c.get(k) for k in ("nombre", "lugar", "fecha", "hora_salida", "modalidad", "distancia_km", "desnivel_m")}
                 proxima["traza"] = traza_puntos(None, fichero=os.path.join(ROOT, "route.geojson"))

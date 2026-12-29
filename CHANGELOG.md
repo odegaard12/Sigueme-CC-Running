@@ -4,6 +4,18 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.32.0
+
+**Carreras que pasan la medianoche**
+
+- Tu carrera sale por la noche y aún no llega señal: a las 00:00 deja de darse por pasada. La portada la sigue anunciando, su página dice que espera señal y el panel no pide cerrarla. Vale hasta 6 horas después de la salida.
+- La página de la carrera dice «Sin señal» si pasa la hora y nadie la ha puesto en marcha. Seguía en «Antes de salir».
+
+**Panel**
+
+- «Empezar a seguir ahora» pide guardar antes si hay cambios. Usaba la hora escrita aunque no estuviera guardada.
+- Un límite escrito como «5:30» avisa. Se guardaban 5 horas.
+
 ## v2.31.0
 
 **Mis carreras**

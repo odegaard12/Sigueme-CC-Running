@@ -1631,7 +1631,9 @@ function pollLive() {
       sinLlegada = !enMeta && yaSalio && !!data.started_at && data.en_marcha === false;
       haArrancado = enMeta || yaArrancado(data, doneKm);
       // pasada la hora y sin un solo dato: seguía diciendo «Antes de salir · Sale a las 9:30» toda la mañana
-      const mudo = !haArrancado && !!lastStartedAt && !data.data_at && data.lat == null && ahoraServidor() - new Date(lastStartedAt) > 300000;
+      // (también si el móvil no llegó a ponerla en marcha: hasta 6 h después de su hora sigue siendo esa carrera, aunque pase la medianoche)
+      const pasan = lastStartedAt ? ahoraServidor() - new Date(lastStartedAt) : CARRERA.fecha ? -msHastaSalida() : 0;
+      const mudo = !haArrancado && !data.data_at && data.lat == null && pasan > 300000 && (!!lastStartedAt || pasan < 6 * 3600000);
 
       // qué se enseña en cada momento: antes de salir, nada; en meta,
       // desaparece lo instantáneo (velocidad ahora, pulso, pendiente) y se
@@ -1713,7 +1715,7 @@ function pollLive() {
           const quien = (CARRERA.corredor || {}).nombre;
           ponerTexto('estado-carrera', 'Sale a las ' + hora + ' · ' + (quien ? quien + ' ya está' : 'ya está') + ' en la salida');
           estado.classList.add('previo');
-        } else if (!haArrancado && !lastStartedAt && CARRERA.fecha && CARRERA.fecha < new Date().toLocaleDateString('sv-SE', { timeZone: CARRERA.zona_horaria })) {
+        } else if (!haArrancado && !mudo && !lastStartedAt && CARRERA.fecha && CARRERA.fecha < new Date().toLocaleDateString('sv-SE', { timeZone: CARRERA.zona_horaria })) {
           ponerTexto('estado-carrera', 'Esta carrera fue el ' + CARRERA.fecha.split('-').reverse().join('/') + ' y no tiene seguimiento guardado');
           estado.classList.add('previo');
         } else if (mudo) {
@@ -1742,12 +1744,12 @@ function pollLive() {
           ? previsiones(doneKm, data.data_at) : null;
         if (enMeta) pildora('En meta', 'meta');
         else if (sinLlegada) pildora('Terminada', 'meta');
+        else if (mudo) pildora('Sin señal', 'sin');
         else if (data.status_label !== 'En carrera') {
           // carrera preparada para hoy o más adelante: que se vea que va a haber directo
           const hoy = new Date().toLocaleDateString('sv-SE', { timeZone: CARRERA.zona_horaria });
           pildora(CARRERA.fecha && CARRERA.fecha >= hoy ? 'Antes de salir' : '', 'previo');
         }
-        else if (mudo) pildora('Sin señal', 'sin');
         else if (!haArrancado) pildora(data.lat != null ? 'En la salida' : 'Antes de salir', 'previo');
         else if (hueco > 240000) pildora('Sin cobertura', 'sin');
         else { pildora('En directo', 'vivo'); autoSeguirDirecto(); }

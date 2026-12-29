@@ -87,6 +87,8 @@ function mapa(parte, falso) {
 
 // ---------- HOY ----------
 let verResultado = false;
+// salió hace menos de 6 h y aún no ha llegado señal: sigue siendo la carrera de ahora, aunque haya pasado la medianoche
+const esperaSenal = P => { const t = P.salida_ts ? Date.now() / 1000 - P.salida_ts : -1; return t >= 0 && t < 6 * 3600; };
 function abrirResultado() { verResultado = true; vistaCarrera = 'detalle'; if (location.hash === '#carrera') cargarCarrera(); else location.hash = 'carrera'; }
 let acciones = [];
 function pintarHoy(d) {
@@ -94,7 +96,7 @@ function pintarHoy(d) {
   const L = d.live || {}, P = d.preparacion || {}, ahora = Date.now();
   const fin = !!L.finished_at;
   // la de ayer (o antes) que nadie dio por terminada: no es «sin señal», es que falta cerrarla
-  const sinCerrar = !fin && !P.archivada && !!P.fecha && P.fecha < hoyIso() && !(L.started_at && ahora - Date.parse(L.started_at) < 20 * 3600e3);
+  const sinCerrar = !fin && !P.archivada && !!P.fecha && P.fecha < hoyIso() && !esperaSenal(P) && !P.en_marcha && !(L.started_at && ahora - Date.parse(L.started_at) < 20 * 3600e3);
   const vivo = !!L.started_at && !fin && !sinCerrar;
   // la posición puede venir del móvil/reloj o de iGPSPORT: cuenta la más reciente
   const tIgps = L.livetrack_url && L.igpsport_at ? Date.parse(L.igpsport_at) / 1000 : 0, soloIgps = !!L.livetrack_url && tIgps >= (L.gps_t || 0);
@@ -274,7 +276,7 @@ const deMia = (d, invitar) => d.creador ? `<span class="acc-fila">${invitar && d
 function pintarListaCarreras() {
   const c = CFG.carrera || {}, P = CFG.preparacion || {};
   const prox = [];
-  const pasada = !!c.fecha && c.fecha < hoyIso() && !P.en_marcha;      // la que sigue corriendo tras la medianoche no está «sin cerrar»
+  const pasada = !!c.fecha && c.fecha < hoyIso() && !P.en_marcha && !esperaSenal(P);      // la que sigue corriendo tras la medianoche no está «sin cerrar»
   if (c.nombre && !P.archivada) prox.push([P.en_marcha ? '' : (c.fecha || '9') + (c.hora_salida || ''), `<div class="fila"><span class="chip-dia">${esc(diaCorto(c.fecha) || 'sin fecha')}</span><div><b>${esc(c.nombre)}</b><br><small>${esc([P.en_marcha ? 'en directo ahora' : pasada ? 'sin cerrar' : '', c.distancia_km ? km(c.distancia_km) + ' km' : '', c.hora_salida, c.lugar].filter(Boolean).join(' · '))}</small></div><button class="btn t" type="button" data-abrir="1">Abrir</button></div>`]);
   // el servidor da por terminada la que agota su tiempo: mirar aquí el día quitaba, a medianoche, la que salió a las 23:40 y aún no tiene señal
   DIRS.filter(d => d.estado !== 'terminada').forEach(d => prox.push([d.estado === 'en_directo' ? '' : d.fecha + d.hora_salida, `<div class="fila"><span class="chip-dia">${esc(diaCorto(d.fecha))}</span><div><b>${esc(d.nombre)}</b><br><small>${esc([d.hora_salida, d.estado === 'en_directo' ? (Date.now() < d.salida_ts * 1000 ? 'a punto de salir' : 'en directo ahora') : Date.now() > d.salida_ts * 1000 ? 'sin señal todavía' : 'directo con invitados'].filter(Boolean).join(' · '))}</small>${deMia(d, true)}</div><a class="btn t" href="/d/${encodeURIComponent(d.id)}">Abrir</a></div>`]));
@@ -375,7 +377,7 @@ function pintarCarrera() {
     const c2 = { ...(CFG.carrera || {}), nombre: $('c-nombre').value.trim(), lugar: $('c-lugar').value.trim(), fecha: $('c-fecha').value, hora_salida: $('c-hora').value,
       corredor: { ...((CFG.carrera || {}).corredor || {}), nombre: $('c-corredor').value.trim(), dorsal: $('c-dorsal').value.trim(), club: $('c-club').value.trim(), categoria: $('c-cat').value.trim() } };
     const num = (id, f) => { const v = $(id).value.trim().replace(id === 'c-desn' ? /\.(?=\d{3}$)/ : '', '').replace(',', '.');      // «1.200» m de desnivel son mil doscientos
-      if (v === '') return null; const n = f(v); if (!Number.isFinite(n)) throw new Error('«' + $(id).value + '» no es un número'); return n; };      // vacío = quitar el dato
+      if (v === '') return null; const n = f(v); if (!Number.isFinite(n) || /\d\s*[:h]\s*\d/.test(v)) throw new Error('«' + $(id).value + '» no es un número'); return n; };      // vacío = quitar el dato
     const dist = num('c-dist', parseFloat), desn = num('c-desn', x => Math.round(parseFloat(x))), lim = num('c-lim', parseFloat);
     Object.assign(c2, { distancia_km: dist, desnivel_m: desn, limite_h: lim });
     const previa = CFG.carrera || {};
@@ -410,7 +412,7 @@ function masOpciones() {
     img.onerror = () => toast('No se pudo abrir esa imagen', true);
     img.src = URL.createObjectURL(f); $('c-foto').value = '';
   };
-  $('c-empezar').onclick = e => pide('¿Empezar la carrera ahora?\n\nLa web seguirá el GPS de tu móvil y el crono contará desde la hora de salida. Borra los datos de la carrera anterior.', e.currentTarget, { action: 'empezar', hora_salida: $('c-hora').value }, 'Carrera en marcha');
+  $('c-empezar').onclick = e => guardado() && pide('¿Empezar la carrera ahora?\n\nLa web seguirá el GPS de tu móvil y el crono contará desde la hora de salida. Borra los datos de la carrera anterior.', e.currentTarget, { action: 'empezar', hora_salida: $('c-hora').value }, 'Carrera en marcha');
   $('c-terminar').onclick = e => {
     // la hora de verdad, no la de pulsar el botón: con el móvil muerto en el km 18 sumaba dos horas
     const L = (ultimo && ultimo.live) || {}, propuesta = hhmm(L.finished_at || (L.gps_t ? L.gps_t * 1000 : Date.now()));
