@@ -51,7 +51,7 @@ function ficha(r, i) {
   const acc = el('div', 'acciones'), ver = el('a', 'boton', 'Ver la ruta ▶'), gpx = el('a', 'boton claro', 'GPX al reloj');
   ver.href = href; gpx.href = '/api/ruta-publica/reloj.gpx?id=' + encodeURIComponent(r.id); gpx.setAttribute('download', '');
   acc.append(ver, gpx);
-  txt.append(el('span', 'pill-hero', r.autor ? 'Ruta de ' + r.autor : 'Ruta'), h, cif, perfil(r.perfil), acc);
+  txt.append(el('span', 'pill-hero', r.autor ? 'Ruta de ' + r.autor : 'Ruta'), h, cif, ...((r.perfil || []).length > 1 ? [perfil(r.perfil)] : []), acc);      // sin altitud no hay perfil: quedaba su hueco
   const t = el('a', 'hero-traza'); t.href = href; t.tabIndex = -1; t.setAttribute('aria-hidden', 'true'); t.append(traza(r.traza));
   art.append(txt, t);
   return art;

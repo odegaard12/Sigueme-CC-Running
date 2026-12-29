@@ -22,6 +22,10 @@ class D(d.datetime):
     @classmethod
     def now(cls, tz=None): return cls.fromtimestamp(time.time(), tz)
 d.datetime = D; runpy.run_path(sys.argv[0], run_name='__main__')''', encoding='utf-8')
+sys.path.insert(0, str(W / 'herramientas'))
+import directos as dm, invitados as inv, plan_avisos as pa, preparar_ruta as pr
+R = str(W); codigo = inv.crear(R, 'ana', 30, 'Ana'); det = inv.crear_ruta(R, 'ana', 'Ruta', gpx_inventado(km=10), pr.preparar, pa.calcular)
+varios, _ = dm.crear(R, 'ana', 'Ana', inv._leer_ruta(R, 'ana', det['id']), ayer.strftime('%Y-%m-%d'), '23:40', pa.calcular)
 sal = os.urandom(16)
 env = dict(os.environ, ADMIN_USER='prueba', BIND_HOST='127.0.0.1', PYTHONIOENCODING='utf-8',
            ADMIN_HASH='scrypt:' + sal.hex() + ':' + hashlib.scrypt(b'clave', salt=sal, n=2**14, r=8, p=1, dklen=32).hex())
@@ -42,6 +46,10 @@ with sync_playwright() as p:
         g.wait_for_selector('#sec-hoy h1'); g.wait_for_timeout(500); return g
     srv, U = servidor(hoy); d = json.load(urllib.request.urlopen(U + '/api/carreras'))
     ok((d['proxima'] or {}).get('nombre') == c['nombre'], 'a las 00:10 la portada la sigue anunciando')
+    g = pag(hoy); g.goto(U + '/inicio'); g.wait_for_function("() => document.getElementById('hero-pill').textContent.includes('·')", timeout=20000); t = g.inner_text('#hero-pill') + ' / ' + g.inner_text('#hero-linea')
+    ok('sin señal todavía' in t.lower() and '23:40' in t, f'  y dice que aún no hay señal: {t}')
+    g = pag(hoy); g.goto(U + '/d/' + varios['id']); g.wait_for_selector('.cara'); ok(g.inner_text('#estado').lower() == 'sin señal todavía', '  el directo de varios también')
+    g = pag(hoy); g.goto(U + '/mis-rutas.html'); g.fill('#usuario', 'ana'); g.fill('#codigo', codigo); g.press('#codigo', 'Enter'); g.wait_for_selector('#directos .dir-botones', timeout=20000); ok('sin señal todavía' in g.inner_text('#directos').lower(), '  y «Mis carreras» del invitado')
     g = pag(hoy); g.goto(U + '/index.html', wait_until='domcontentloaded'); g.wait_for_function("() => document.getElementById('estado-carrera').textContent", timeout=30000)
     t = g.inner_text('#estado-carrera'); ok('aún no ha llegado ninguna señal' in t, f'su página dice que espera señal, no que fue ayer: {t}')
     ok(g.inner_text('#pill-estado').lower() == 'sin señal', '  y arriba, «Sin señal»')

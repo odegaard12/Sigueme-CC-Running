@@ -117,8 +117,10 @@ async function json(url) { try { const r = await Promise.race([fetch(url), new P
   } else {
     partes = ['Todavía no hay carreras'];
   }
+  // pasada la hora y sin señal de nadie ya no es «próxima», pero tampoco hay directo que ver: se dice
+  const porSalir = estado === 'Próxima carrera' ? heroDir || datos.proxima : null, muda = !!porSalir && porSalir.salida_ts && Date.now() - porSalir.salida_ts * 1000 > 300000;
   // arriba, en pequeño: el estado y cuándo/dónde; abajo, junto al mapa, qué puede hacer quien entra
-  pill.textContent = [estado].concat(partes).filter(Boolean).join(' · '); pill.hidden = !pill.textContent;
+  pill.textContent = [muda ? 'Sin señal todavía' : estado].concat(partes).filter(Boolean).join(' · '); pill.hidden = !pill.textContent;
   titulo.textContent = nombre;
   const copia = datos.sinRed && new Date(datos.sinRed);      // lo pone sw.js: es la última copia guardada, de cuando hubo red
   if (copia) {
@@ -135,7 +137,7 @@ async function json(url) { try { const r = await Promise.race([fetch(url), new P
   $('hero-accion-tit').textContent = aunNo ? 'Sale a las ' + heroDir.hora_salida : vivoYa ? (varios ? 'Están corriendo ahora' : 'Está corriendo ahora') : ultima ? 'Resultado' : estado ? 'Síguelo en directo' : 'Sígueme CC';
   linea.textContent = aunNo ? 'Entra y espera: el mapa se mueve solo.' : varios ? 'Mira dónde va cada uno, su km y a qué hora llega.' : vivoYa ? 'Mira dónde va, su km y a qué hora llega.'
     : ultima ? (tiempo(ultima.tiempo_s) ? 'Terminada en ' + tiempo(ultima.tiempo_s) + '. Mírala entera en un minuto, con el mapa y el perfil.' : 'Terminada. Mira el recorrido, con el mapa y el perfil.')
-    : estado ? 'El día de la carrera verás aquí su posición, su km y a qué hora llega.' : 'Todavía no hay carreras.';
+    : muda ? 'La salida era a las ' + porSalir.hora_salida + '. En cuanto llegue señal, sale aquí.' : estado ? 'El día de la carrera verás aquí su posición, su km y a qué hora llega.' : 'Todavía no hay carreras.';
   // cuenta atrás hasta la salida (hora de la web: la del que mira; vale para saber cuánto falta, no al segundo)
   const prox = estado !== 'Próxima carrera' ? null : heroDir || datos.proxima;
   const salida = prox && prox.fecha && prox.hora_salida ? new Date(prox.salida_ts ? prox.salida_ts * 1000 : prox.fecha + 'T' + prox.hora_salida + ':00') : null;

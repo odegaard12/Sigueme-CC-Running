@@ -79,7 +79,7 @@ function pintar(d) {
   const suyo = aCompartir();
   $('compartir').textContent = suyo ? (d.estado === 'terminada' ? 'Compartir la de ' : 'Compartir el de ') + suyo.nombre : d.estado === 'terminada' ? 'Compartir la carrera' : 'Compartir el directo';
   const av = document.getElementById('btn-avisos'); if (av) av.hidden = d.estado === 'terminada';
-  const e = $('estado'); e.textContent = d.estado === 'en_directo' && ahora() < d.salida_ts * 1000 ? 'A punto de salir' : (ESTADO[d.estado] || '') + (d.estado === 'proxima' && d.salida_ts * 1000 > ahora() ? ' · ' + window.faltan(d.salida_ts * 1000 - ahora()).toLowerCase() : ''); e.hidden = false; e.classList.toggle('vivo', d.estado === 'en_directo');
+  const e = $('estado'); e.textContent = d.estado === 'en_directo' && ahora() < d.salida_ts * 1000 ? 'A punto de salir' : d.estado === 'proxima' && ahora() - d.salida_ts * 1000 > 300000 ? 'Sin señal todavía' : (ESTADO[d.estado] || '') + (d.estado === 'proxima' && d.salida_ts * 1000 > ahora() ? ' · ' + window.faltan(d.salida_ts * 1000 - ahora()).toLowerCase() : ''); e.hidden = false; e.classList.toggle('vivo', d.estado === 'en_directo');
   $('linea').textContent = [fecha(d.fecha) + ' · salida ' + d.hora_salida, d.distancia_km ? km(d.distancia_km) + '\u00a0km' : '',
     d.desnivel_m ? '+' + miles(d.desnivel_m) + '\u00a0m' : ''].filter(Boolean).join(' · ');
   $('sec-clas').hidden = d.estado === 'proxima';      // antes de salir no hay clasificación: quién corre ya sale arriba

@@ -63,6 +63,7 @@ with sync_playwright() as p:
     for u, sel in (('/rutas', '#rutas article'), ('/r/' + sa['id'], '#cifras > *'), ('/inicio', '#rutas .fila')):
         g.goto(U + u); g.wait_for_selector(sel); t = g.inner_text('body').split(); ok(not any(a == '0' and b_ == 'D+' for a, b_ in zip(t, t[1:])), f'{u.split("/")[1]}: sin altitud no pone «0 D+»')
         if u[1] == 'r' and u[2] == '/': ok(not g.is_visible('#perfil'), '  ni deja vacío el hueco del perfil')
+    g.goto(U + '/rutas'); g.wait_for_selector('#rutas article'); ok(g.locator('article:has-text("Sin altitud") .mini-perfil').count() == 0, 'rutas: sin altitud no deja el hueco del perfil')
     # al quitar a un invitado, lo que tenía a la vista de todos se va también de la lista de abajo
     g.goto(U + '/hoy.html#cuenta'); g.wait_for_selector('#inv-suyo .fila'); antes = g.locator('#inv-suyo').inner_text(); g.on('dialog', lambda d: d.accept())
     g.locator('#inv-lista .fila', has_text='llana').locator('.quitar').click(); g.wait_for_timeout(1200)

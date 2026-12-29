@@ -4,6 +4,16 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.33.0
+
+**Pasada la hora y sin señal**
+
+- La portada, el directo de varios y «Mis carreras» dicen «Sin señal todavía» desde los 5 minutos de la salida. Seguían en «Próxima».
+
+**Rutas**
+
+- Una ruta sin altitud ya no deja un hueco vacío donde iría el perfil.
+
 ## v2.32.0
 
 **Carreras que pasan la medianoche**

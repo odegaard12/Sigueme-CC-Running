@@ -136,7 +136,7 @@ async function cargarDirectos(abierta) {
     const item = el('div', 'dir-item');
     if (c.id === abierta) item.append(el('p', 'listo-cab', '✓ Tu carrera está lista'));
     const fin = c.estado === 'terminada';          // ya pasó: sin invitar, ni configurar el móvil, ni retirarse
-    item.append(el('b', '', c.nombre), el('span', 'sub', (fin ? 'Terminada · ' : c.estado === 'en_directo' ? (Date.now() < c.salida_ts * 1000 ? 'A punto de salir · ' : 'En directo ahora · ') : '') + fecha(c.fecha) + ' · salida ' + c.hora_salida + ' · ' + window.nombres(c.corredores)));
+    item.append(el('b', '', c.nombre), el('span', 'sub', (fin ? 'Terminada · ' : c.estado === 'en_directo' ? (Date.now() < c.salida_ts * 1000 ? 'A punto de salir · ' : 'En directo ahora · ') : Date.now() - c.salida_ts * 1000 > 300000 ? 'Sin señal todavía · ' : '') + fecha(c.fecha) + ' · salida ' + c.hora_salida + ' · ' + window.nombres(c.corredores)));
     const ver = el('a', 'btn', fin ? 'Ver la carrera' : 'Ver el directo'); ver.href = '/d/' + c.id;
     let conectado = true;                          // el botón grande es lo que toca: conectar el móvil o, ya conectado, ver el directo
     if (c.ident && !fin && !c.retirado && window.lineaMovil) {
