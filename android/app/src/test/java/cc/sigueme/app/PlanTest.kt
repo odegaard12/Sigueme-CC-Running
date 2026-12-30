@@ -173,6 +173,13 @@ class PlanTest {
         assertEquals("Te has salido de la ruta" to "A 250 m · Vuelve al recorrido", Plan.notificacion("TE HAS SALIDO DE LA RUTA · a 250m · vuelve al recorrido"))
     }
 
+    @Test fun carreraHecha() {      // recién terminada, la app no vuelve a decir «Ya puedes salir»; con el plan de la siguiente, sí
+        val p = Plan("""{"carrera": {"nombre": "X", "fecha": "2027-03-07", "hora_salida": "10:00", "limite_h": 3}, "ruta": [[-4.0, 43.0], [-4.0, 43.1]]}""")
+        val s = p.salida!!
+        assertEquals(true, p.corrida(s + 2 * 3600_000L))
+        assertEquals(false, p.corrida(s - 7 * 24 * 3600_000L)); assertEquals(false, p.corrida(0)); assertEquals(false, p.corrida(s + 48 * 3600_000L))
+    }
+
     @Test fun textos() {
         assertEquals("250m", Plan.kmTxt(0.26))
         assertEquals("2,3km", Plan.kmTxt(2.34))

@@ -259,7 +259,10 @@ class RutasPantalla(private val act: Activity, private val prefs: SharedPreferen
             r.autor.takeIf { it.isNotEmpty() }?.let { "de $it" }).joinToString(" · "), 16f, apagado, Typeface.DEFAULT))
         when {
             cargandoAun -> contDetalle.addView(t("Cargando el perfil…", 15f, apagado, Typeface.DEFAULT).apply { setPadding(0, 18.px(), 0, 0) })
-            d == null -> contDetalle.addView(mensaje("No se han podido cargar el perfil ni los avituallamientos. Mira la cobertura y vuelve a abrir la ruta."))
+            d == null -> {
+                contDetalle.addView(mensaje("No se han podido cargar el perfil ni los avituallamientos. Mira la cobertura."))
+                contDetalle.addView(t("Reintentar", 16f, lima).apply { minimumHeight = 48.px(); gravity = Gravity.CENTER_VERTICAL; setOnClickListener { abrir(r) }; pulsable(this) }, LinearLayout.LayoutParams(-2, -2))
+            }
             else -> {
                 if (d.perfil.size >= 2) contDetalle.addView(PerfilView(act, d.perfil, d.avits.map { it.second }, lima, apagado, tinta),
                     LinearLayout.LayoutParams(-1, 112.px()).apply { topMargin = 18.px() })

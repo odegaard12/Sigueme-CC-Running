@@ -48,6 +48,8 @@ with sync_playwright() as p:
     for t in (0.3, 0.5, 0.7): avanza(t); ok(g.evaluate(CENTRO), f'  y lo sigue al avanzar ({int(t * 100)} % del recorrido)')
     g.evaluate("() => mapa.fire('dragstart')"); avanza(0.2)
     ok(not g.evaluate(CENTRO), '  mover el mapa a mano lo suelta')
+    g.evaluate('() => verEnMapa(datos.corredores[0].cid)'); g.wait_for_timeout(600); ant = g.evaluate('siguiendo !== null'); g.evaluate('mapa.getCanvas().focus()'); g.keyboard.press('ArrowRight'); g.wait_for_timeout(400)
+    ok(ant and g.evaluate('siguiendo === null'), '  y con las flechas del teclado, también')
     ok('en cuanto lleve el primer' in g.inner_text('#parc-tit'), 'sin un kilómetro hecho: ' + g.inner_text('#parc-tit'))
     estado['fin'] = True; avanza(0.2); ok('no hay ritmo por km' in g.inner_text('#parc-tit'), 'con la carrera acabada no promete nada: ' + g.inner_text('#parc-tit'))
     # el enlace de un corredor: quien lo abre ya lo va siguiendo

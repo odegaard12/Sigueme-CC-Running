@@ -329,6 +329,7 @@ function arrancarMapa(d) {
   // se quedaba sin el recorrido (en una carrera terminada, para siempre: ya no se refresca)
   mapa.on('style.load', () => { estiloListo = true; ponerRuta(datos); pintarMarcas(); });
   mapa.on('dragstart', () => { siguiendo = enlazado = null; });
+  mapa.getCanvas().addEventListener('keydown', e => { if (/^Arrow/.test(e.key)) siguiendo = enlazado = null; });      // con las flechas, igual que arrastrando
   mapa.on('zoomend', desolapar); mapa.on('rotateend', desolapar); mapa.on('pitchend', desolapar);
   // Safari: si el mapa termina de pintarse fuera de la pantalla, al bajar hasta él sale en negro (lo del 1/11)
   if ('IntersectionObserver' in window) new IntersectionObserver(es => { if (es.some(x => x.isIntersecting)) mapa.triggerRepaint(); }).observe($('mapa'));

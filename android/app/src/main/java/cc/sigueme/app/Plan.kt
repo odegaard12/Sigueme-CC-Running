@@ -73,6 +73,9 @@ class Plan(json: String) {
     /** ¿Es el plan de una carrera de otro día, ya corrida? La app decía «Ya puedes salir» con la del mes pasado. */
     fun yaPaso(ahora: Long): Boolean = salida != null && ahora > salida + dura
 
+    /** ¿Lo que acabó en ese momento era ESTA carrera? Recién llegado a meta, la app volvía a «Ya puedes salir, pulsa el botón media hora antes». */
+    fun corrida(fin: Long): Boolean = salida != null && fin >= salida && fin <= salida + dura
+
     /** Un día, o lo que dure el límite: a las 25 h de un ultra decía que esa carrera ya había pasado. */
     private val dura: Long get() = (maxOf(24.0, limiteH) * 3600_000L).toLong()
 

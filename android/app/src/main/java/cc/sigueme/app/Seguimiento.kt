@@ -127,7 +127,7 @@ class Seguimiento : Service(), LocationListener {
         if (pasada) avisar(this, "Seguimiento parado · pasó el límite de la carrera")
         // la web no admite lo de hace más de un día: si nadie abre la app, esas posiciones se pierden
         if (pend > 0) avisar(this, "Quedan $pend posiciones por mandar · abre la app hoy, con cobertura")
-        prefs(this).edit().remove("km_t").remove("meta_t").putBoolean("en_marcha", false).apply()      // acabada: la próxima, desde cero
+        prefs(this).edit().remove("km_t").remove("meta_t").putLong("acabada_t", ahora).putBoolean("en_marcha", false).apply()      // acabada: la próxima, desde cero
         stopSelf()
         return true
     }

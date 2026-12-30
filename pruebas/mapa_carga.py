@@ -57,6 +57,13 @@ with sync_playwright() as p:
         ok(g.evaluate("s => { const e = document.querySelector(s); return !e || getComputedStyle(e).opacity === '0'; }", caja), f'{n}: con las fotos puestas, se va')
         if n == 'carrera':
             g.wait_for_timeout(6500); x = g.evaluate('[map3d.getPitch(), !!map3d.getTerrain(), siguiendo]'); ok(x[0] > 30 and x[1], 'carrera: acaba en 3D, con su relieve', x)
+            # el pie con la hora no se reescribe si no cambia: un lector de pantalla lo repetía en cada consulta
+            g.evaluate("() => { window.veces = 0; new MutationObserver(q => { veces += q.length; }).observe(document.getElementById('live-updated'), { childList: true, characterData: true, subtree: true }); }")
+            for _ in range(3): g.evaluate('pollLive()'); g.wait_for_timeout(700)
+            x = g.evaluate("[veces, document.getElementById('live-updated').textContent]"); ok(x[0] == 0 and 'Última' in x[1], 'carrera: el pie no se reescribe con lo mismo', x)
+            # con las flechas del teclado se deja de seguir, igual que arrastrando
+            g.evaluate("document.getElementById('btn-recenter').click()"); g.wait_for_timeout(900); x = [g.evaluate('siguiendo')]
+            g.evaluate('map3d.getCanvas().focus()'); g.keyboard.press('ArrowRight'); g.wait_for_timeout(500); x.append(g.evaluate('siguiendo')); ok(x == [True, False], 'carrera: con las flechas se deja de seguir', x)
         if n == 'varios':      # 3D y vuelta: el relieve sube poco a poco, y pulsando deprisa manda la última
             pulsa = lambda t: g.evaluate("t => [...document.querySelectorAll('#mapa .mapa-vista button')].find(b => b.textContent === t).click()", t)
             pulsa('3D'); x = g.evaluate('mapa.getTerrain()'); ok(x and x['exaggeration'] < .5, 'varios: el relieve no sale de golpe', x)

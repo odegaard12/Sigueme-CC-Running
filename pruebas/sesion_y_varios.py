@@ -17,7 +17,7 @@ def ok(c, t):
     print('OK ' if c else 'MAL', t, flush=True)
     if not c: malos.append(t)
 
-inv.crear(str(W), 'ana', 30, 'Ana')
+cod = inv.crear(str(W), 'ana', 30, 'Ana'); inv.crear(str(W), 'fija', 0, 'Fija')
 det = inv.crear_ruta(str(W), 'ana', 'Ruta', gpx_inventado(km=12), pr.preparar, pa.calcular)
 sal_ = datetime.now(dm.ZoneInfo(dm.ZONA)).replace(second=0, microsecond=0) - timedelta(minutes=20)
 c, yo = dm.crear(str(W), 'ana', 'Ana', inv._leer_ruta(str(W), 'ana', det['id']), sal_.strftime('%Y-%m-%d'), sal_.strftime('%H:%M'), pa.calcular)
@@ -73,6 +73,25 @@ with sync_playwright() as p:
     ok(True, 'con cambios sin guardar no se archiva: lo dice')
     g.context.clear_cookies(); g.wait_for_url('**/mis-rutas.html*'); clave(g); g.wait_for_selector('#c-lugar')
     ok(g.input_value('#c-lugar') == 'Escrito a medias' and 'Fuente' in g.inner_text('#c-avit'), 'la sesión caduca a medio escribir: al volver a entrar, lo escrito sigue ahí')
+    # ---- el panel en directo se repinta cada 8 s: el botón en el que se está no pierde el foco
+    g.evaluate("location.hash = 'hoy'"); g.wait_for_selector('#sec-hoy button', state='visible')
+    r = g.evaluate("""() => { const s = document.getElementById('sec-hoy'), b = s.querySelector('button'), t = b.textContent; b.focus(); const era = hoyPintado; ponerHoy(era + '<!-- -->');
+      return [document.activeElement !== b, document.activeElement.textContent === t]; }""")
+    ok(r == [True, True], f'al repintarse el panel, el foco sigue en su botón {r}')
+    # el código de quien no caduca: el mensaje decía «vale hasta el 31/12/2099»
+    g.evaluate("() => { navigator.clipboard.writeText = async t => { window.copiado = t; }; location.hash = 'cuenta'; }"); f = g.locator('#inv-lista .fila', has_text='fija'); f.get_by_role('button', name='Código nuevo').click()
+    g.click('#inv-copiar'); r = g.evaluate('copiado'); ok('usuario fija' in r and '2099' not in r and 'vale hasta' not in r, 'el código de quien no caduca se copia sin fecha')
+    # ---- un invitado: la sesión caduca justo al pulsar «Guardar» (se perdía lo escrito) y al pulsar otra cosa sin haber escrito nada
+    def ana(g): g.fill('#usuario', 'ana'); g.fill('#codigo', cod); g.press('#codigo', 'Enter')
+    g = movil(); g.goto(U + '/mis-rutas.html', wait_until='domcontentloaded'); g.wait_for_selector('#usuario', state='visible'); ana(g); g.wait_for_selector('#pest-panel', state='visible')
+    g.click('#pest-panel [data-p=rutas]'); g.click('#lista .btn'); g.wait_for_selector('#r-nombre'); g.fill('#r-nombre', 'Escrito a medias')
+    g.context.clear_cookies(); g.click('#guardar'); g.wait_for_selector('#usuario', state='visible'); ana(g); g.wait_for_selector('#msg-ruta:has-text("Sesión renovada")')
+    ok(g.input_value('#r-nombre') == 'Escrito a medias' and 'Guardar' in g.inner_text('#msg-ruta'), 'la sesión caduca al guardar una ruta: al volver a entrar, lo escrito sigue ahí')
+    g.click('#guardar'); g.wait_for_selector('#msg-ruta:has-text("Guardado")')
+    ok(inv._leer_ruta(str(W), 'ana', det['id'])['nombre'] == 'Escrito a medias', 'y entonces se guarda')
+    g.fill('#d-fecha', (datetime.now() + timedelta(days=9)).strftime('%Y-%m-%d')); g.fill('#d-hora', '10:00'); g.context.clear_cookies(); g.click('#d-crear'); g.wait_for_selector('#usuario', state='visible'); ana(g)
+    g.wait_for_selector('#msg-ruta:has-text("Sigue donde estabas")')
+    ok(g.input_value('#d-hora') == '10:00', 'y si caduca al crear la carrera, el día y la hora puestos también siguen')
     # ---- cerrar la sesión: el servidor deja de mandar a este móvil los avisos de sus carreras (los de quien se apuntó sin cuenta, no)
     g = movil(); g.goto(U + '/inicio', wait_until='domcontentloaded'); bajas = []
     g.route('**/api/push/mio/baja', lambda r: (bajas.append(r.request.post_data_json), r.fulfill(json={'ok': True})))

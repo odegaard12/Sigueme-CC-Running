@@ -61,7 +61,7 @@ window.pintarMovil = function (cont, ident) {
     android: () => [
       paso(1, 'Configura la app', boton('Configurar la app Sígueme CC', '/app.html#id=' + encodeURIComponent(ident), true),
         el('p', 'nota-dir', 'Si aún no la tienes, esa página te deja descargarla (el móvil avisará de «origen desconocido»: permítelo). Después vuelve aquí y pulsa «Abrir en la app».')),
-      paso(2, 'Dale los permisos', el('p', 'nota-dir', 'En la app, sigue el «Siguiente paso» hasta «Todo listo»: ubicación «Permitir siempre» y sin ahorro de batería.')),
+      paso(2, 'Dale los permisos', el('p', 'nota-dir', 'En la app, sigue el «Siguiente paso» hasta «Todo listo»: ubicación precisa «Mientras se usa la app» (sigue también con la pantalla apagada) y sin ahorro de batería.')),
       paso(3, 'Comprueba que funciona', el('p', 'nota-dir', 'En la app, pulsa «Empezar seguimiento» y espera unos segundos con esta página abierta. Cuando salga «Móvil conectado», ya puedes pararlo.'), window.vigilarMovil(el('p'), ident)),
       paso(4, 'El día de la carrera', listo())],
     iphone: () => {

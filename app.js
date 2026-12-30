@@ -497,6 +497,8 @@ function buildMap3D() {
   map3d.on('zoom', ajustarTamanoCorredor);
   // arrastrar el mapa = quiere mirar otra cosa: se deja de seguir
   map3d.on('dragstart', () => marcarSiguiendo(false));
+  // con las flechas del teclado, igual: la cámara volvía al corredor en cada paso y no había forma de mirar otra cosa
+  map3d.getCanvas().addEventListener('keydown', e => { if (/^Arrow/.test(e.key)) { tocoElMapa = true; marcarSiguiendo(false); } });
 }
 
 let chinchetasPuestas = false;
@@ -557,7 +559,7 @@ function avisoMapaRoto() {
   if (!tapa) return;
   tapa.classList.remove('fuera');
   tapa.innerHTML = '<p style="text-align:center;padding:0 20px;line-height:1.5">' +
-    'No se pudo cargar el mapa en este móvil.<br>Los datos de abajo siguen en directo.</p>' +
+    'No se pudo cargar el mapa.<br>El resto de la página funciona igual.</p>' +
     '<button class="btn-recargar">Volver a intentarlo</button>';
   tapa.querySelector('.btn-recargar').addEventListener('click', () => location.reload());
 }
@@ -1737,7 +1739,8 @@ function pollLive() {
         if (vacio && cr) { vacio.hidden = !cr.hidden; vacio.closest('section').hidden = !vacio.hidden && estado.textContent.startsWith('Esta carrera fue'); } }      // ya pasó: no habrá ritmo
 
       // pie de estado: en meta, sin señal o la hora del último dato
-      const pie = document.getElementById('live-updated');
+      // solo se escribe si cambia: reescribir lo mismo cada 5 s hacía que un lector de pantalla lo leyera una y otra vez
+      let texto = '';
       const hueco = ultimoDato ? (ahoraServidor() - new Date(ultimoDato)) : 0;
       {
         const pr = haArrancado && !enMeta && hueco > 240000 && data.status_label === 'En carrera'
@@ -1754,21 +1757,20 @@ function pollLive() {
         else if (hueco > 240000) pildora('Sin cobertura', 'sin');
         else { pildora('En directo', 'vivo'); autoSeguirDirecto(); }
         pintarFantasma(pr ? pr.est : null);
-        if (sinLlegada) pie.textContent = '';
+        if (sinLlegada) texto = '';
         else if (pr) {
-          pie.textContent = 'Sin cobertura desde las ' + fmtTime(ultimoDato) + ', en el km ' + num(doneKm) + '. ' +
+          texto = 'Sin cobertura desde las ' + fmtTime(ultimoDato) + ', en el km ' + num(doneKm) + '. ' +
             'A su ritmo estará ahora hacia el km ' + num(pr.est, 0) + ' (la marca transparente del mapa).';
         } else if (ultimoDato && hueco > 240000 && data.status_label === 'En carrera') {
-          pie.textContent = 'Sin datos nuevos desde las ' + fmtTime(ultimoDato) +
+          texto = 'Sin datos nuevos desde las ' + fmtTime(ultimoDato) +
             ' · parado o sin cobertura';
         } else if (data.lejos && haArrancado && !enMeta) {
-          pie.textContent = 'Se ha alejado del recorrido: su sitio no se enseña.';
+          texto = 'Se ha alejado del recorrido: su sitio no se enseña.';
         } else if (ultimoDato && data.lat != null) {
-          pie.textContent = 'Última actualización: ' + fmtTime(ultimoDato) +
+          texto = 'Última actualización: ' + fmtTime(ultimoDato) +
             (data.fuente_posicion === 'movil' ? ' · GPS del móvil' : data.fuente_posicion === 'igpsport' ? ' · iGPSPORT' : '');
-        } else {
-          pie.textContent = '';
         }
+        ponerTexto('live-updated', texto);
       }
 
       if (data.lat != null && data.lon != null) {
@@ -1881,9 +1883,9 @@ function pintarResultado() {
   ponerTexto('stat-limite', fmtHM(r.tiempo_oficial_s)); document.getElementById('stat-limite').parentElement.hidden = false;
   const etiqueta = document.querySelector('#stat-limite + i');
   if (etiqueta) etiqueta.textContent = CARRERA.limite_h ? 'de ' + String(CARRERA.limite_h).replace('.', ',') + ' h' : 'de tiempo';
-  document.getElementById('live-updated').textContent =
+  ponerTexto('live-updated',
     'Datos del ' + (enBici() ? 'ciclocomputador' : 'reloj') +
-    (r.tiempo_movimiento_s && fmtHM(r.tiempo_movimiento_s) !== fmtHM(r.tiempo_oficial_s) ? ' · ' + fmtHM(r.tiempo_movimiento_s) + ' en movimiento' : '');
+    (r.tiempo_movimiento_s && fmtHM(r.tiempo_movimiento_s) !== fmtHM(r.tiempo_oficial_s) ? ' · ' + fmtHM(r.tiempo_movimiento_s) + ' en movimiento' : ''));
   // mapa y perfil completos, la foto en meta
   if (totalRouteKm) {
     currentKm = totalRouteKm;

@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const km = v => String(Math.round(v * 10) / 10).replace('.', ',');
 const base = '/api/invitado';
 let actual = null;          // la ruta abierta
-let aMedias = '';           // de quién era la ruta que se quedó a medio guardar al caducar la sesión
+let aMedias = '';           // de quién era la ruta que estaba abierta al caducar la sesión
 
 function aviso(id, texto, tipo) { const m = $(id); m.textContent = texto || ''; m.className = 'msg' + (tipo ? ' ' + tipo : ''); }
 // dentro del panel (pestaña «Rutas»): sin cabecera propia, los enlaces a otras páginas abren la página entera y el alto se avisa al panel
@@ -35,7 +35,7 @@ async function api(ruta, opciones = {}) {
   try { res = await fetch(base + ruta, Object.assign({ credentials: 'same-origin', signal: AbortSignal.timeout ? AbortSignal.timeout(60000) : undefined }, opciones)); }
   catch (e) { throw new Error('Sin conexión. Prueba otra vez.'); }
   const datos = await window.leer(res);
-  if (res.status === 403 && ruta !== '/login') { if (!$('vista-ruta').hidden) aMedias = sucio ? acceso.usuario : ''; ver('login'); aviso('msg-login', 'La sesión ha caducado: entra otra vez.', 'err'); throw new Error('sesion'); }
+  if (res.status === 403 && ruta !== '/login') { if (!$('vista-ruta').hidden) aMedias = acceso.usuario; ver('login'); aviso('msg-login', 'La sesión ha caducado: entra otra vez.', 'err'); throw new Error('sesion'); }
   if (!res.ok) throw Object.assign(new Error((datos && datos.error) || 'No se pudo completar. Prueba otra vez.'), { dosPasos: !!(datos && datos.dos_pasos) });
   return datos;
 }
@@ -51,11 +51,12 @@ $('form-login').addEventListener('submit', async e => {
     await post('/login', { usuario, codigo: $('codigo').value, codigo2: $('codigo2').value.trim(), recordar: $('recordar').checked });
     $('codigo').value = $('codigo2').value = ''; $('paso2').hidden = true;
     aviso('msg-login', '');
-    // la sesión caducó con una ruta a medio rellenar: se vuelve a ella con lo escrito, no a la lista
+    // la sesión caducó con una ruta abierta: se vuelve a ella con lo escrito, no a la lista. ⚠️ Aquí, y no al caducar, se mira si hay algo sin
+    // guardar: mientras se guarda «sucio» está apagado, y si caducaba justo al pulsar «Guardar» se perdía todo
     const quien = aMedias;
     aMedias = '';
     await lista();
-    if (quien && acceso.usuario === quien) { ver('ruta'); aviso('msg-ruta', 'Sesión renovada. Lo que habías escrito sigue aquí: pulsa «Guardar».', 'ok'); }
+    if (quien && acceso.usuario === quien) { ver('ruta'); aviso('msg-ruta', sucio ? 'Sesión renovada. Lo que habías escrito sigue aquí: pulsa «Guardar».' : 'Sesión renovada. Sigue donde estabas.', 'ok'); }
   } catch (err) {
     if (err.dosPasos) {                 // la clave vale y falta el código de la app de verificación
       const primera = $('paso2').hidden; $('paso2').hidden = false;

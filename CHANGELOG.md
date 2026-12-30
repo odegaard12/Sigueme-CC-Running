@@ -4,6 +4,29 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.34.0
+
+**Sin perder lo escrito**
+
+- Si la sesión caduca justo al guardar una ruta o crear una carrera, al volver a entrar todo sigue como estaba. Se perdía.
+
+**App de Android**
+
+- Al terminar, la app dice «Carrera terminada». Decía «Ya puedes salir».
+- Si no carga el detalle de una ruta, sale «Reintentar».
+
+**Con teclado y lector de pantalla**
+
+- Mover el mapa con las flechas deja de seguir al corredor, igual que al arrastrarlo. La cámara volvía a él en cada paso.
+- El panel conserva el botón en el que estabas al actualizarse.
+- La hora del último dato ya no se repite en voz alta cada pocos segundos.
+
+**Textos**
+
+- La guía de Android pide la opción de ubicación que el móvil enseña de verdad: «Mientras se usa la app».
+- El código de un invitado sin caducidad se copia sin «vale hasta el 31/12/2099».
+- El aviso de mapa que no carga ya no habla de «este móvil» en un ordenador.
+
 ## v2.33.0
 
 **Pasada la hora y sin señal**

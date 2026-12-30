@@ -505,7 +505,14 @@ class MainActivity : Activity() {
 
         // la guía: el siguiente paso, o «Todo listo»; no se enseña mientras se sigue la carrera
         guiaCard.visibility = if (activo) View.GONE else View.VISIBLE
-        if (siguiente != null) {
+        // parada sola al acabar, o a mano ya en meta
+        val hecha = !activo && plan != null && plan.corrida(maxOf(prefs.getLong("acabada_t", 0), prefs.getLong("meta_t", 0)))
+        guiaPaso.visibility = if (hecha) View.GONE else View.VISIBLE
+        if (hecha) {
+            fijar(guiaTitulo, "Carrera terminada")
+            fijar(guiaTexto, "Tu recorrido está en la web. Cuando prepares la siguiente en el panel, pulsa «Actualizar plan».")
+            guiaBoton.visibility = View.GONE; guiaOtro.visibility = View.GONE
+        } else if (siguiente != null) {
             fijar(guiaPaso, "Paso ${pasos.indexOf(siguiente) + 1} de ${pasos.size}")
             fijar(guiaTitulo, siguiente.titulo); fijar(guiaTexto, siguiente.texto); fijar(guiaBoton, siguiente.boton)
             guiaBoton.visibility = View.VISIBLE
@@ -589,9 +596,9 @@ class MainActivity : Activity() {
         // verde solo cuando todo está listo (o ya se sigue): mientras faltan pasos, el verde es el de la guía
         val listo = siguiente == null
         fijar(botonGrande, if (activo) "Parar seguimiento" else "Empezar seguimiento")
-        botonGrande.setTextColor(if (activo) rojoC else if (listo) fondoC else textoC)
+        botonGrande.setTextColor(if (activo) rojoC else if (listo && !hecha) fondoC else textoC)
         // parar, relleno en rojo apagado; empezar, el verde de la web
-        botonGrande.background = if (activo) fondo(rojoFondoC, 18) else fondo(if (listo) verdeC else tarjetaC, 18)
+        botonGrande.background = if (activo) fondo(rojoFondoC, 18) else fondo(if (listo && !hecha) verdeC else tarjetaC, 18)
 
         // en marcha, solo lo que falla; con todo listo, tres líneas; si falta algo, la lista entera
         val filas = when {
@@ -648,7 +655,7 @@ class MainActivity : Activity() {
             Boton("Sí, usarlo") {
                 val e = prefs.edit().putString("url", u).putString("id", id).remove("bloqueado_hasta").remove("malos")
                 if (otro) {      // nada de la carrera anterior: ni sus posiciones, ni su plan, ni su km
-                    e.remove("km").remove("km_t").remove("aviso").remove("meta_t").remove("ultimo_aviso").remove("estado_km").remove("web_estado").remove("empezar_pendiente").remove("aviso_km").remove("retirado").remove("en_marcha")
+                    e.remove("km").remove("km_t").remove("aviso").remove("meta_t").remove("ultimo_aviso").remove("estado_km").remove("web_estado").remove("empezar_pendiente").remove("aviso_km").remove("retirado").remove("en_marcha").remove("acabada_t")
                     if (prefs.getString("url", null) != u) File(filesDir, "rutas.json").delete()      // las rutas eran del otro sitio
                     File(filesDir, "cola.jsonl").delete(); File(filesDir, "plan.json").delete()
                 }
@@ -849,7 +856,7 @@ class MainActivity : Activity() {
     }
 
     private fun arrancar(servicio: Intent, retomar: Boolean) {
-        val e = prefs.edit().putBoolean("empezar_pendiente", true).putBoolean("en_marcha", true).remove("retirado").putLong("empezar_t", System.currentTimeMillis()).remove("web_estado")
+        val e = prefs.edit().putBoolean("empezar_pendiente", true).putBoolean("en_marcha", true).remove("retirado").remove("acabada_t").putLong("empezar_t", System.currentTimeMillis()).remove("web_estado")
         if (!retomar) e.putFloat("km", 0f).putInt("aviso", 0).remove("aviso_km").remove("ultimo_aviso").remove("estado_km").remove("meta_t").remove("km_t")
         e.apply()
         startForegroundService(servicio)

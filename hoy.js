@@ -61,7 +61,12 @@ document.addEventListener('click', e => {
 const abrirFicha = () => { vistaCarrera = 'detalle'; location.hash = 'carrera'; };
 // la portada del panel se repinta cada 8 s: solo si cambia algo y no hay un botón trabajando (se perdía el toque o el foco)
 let hoyPintado = '';
-const ponerHoy = html => { if (html !== hoyPintado || !$('sec-hoy').childElementCount) { hoyPintado = html; $('sec-hoy').innerHTML = html; } };
+const ponerHoy = html => {
+  const s = $('sec-hoy'); if (html === hoyPintado && s.childElementCount) return;
+  const foco = s.contains(document.activeElement) ? document.activeElement.textContent : '';      // con teclado o lector de pantalla, el botón en el que estaba
+  hoyPintado = html; s.innerHTML = html;
+  if (foco) [...s.querySelectorAll('button')].find(b => b.textContent === foco)?.focus({ preventScroll: true });
+};
 
 // ---------- mapa pequeño (la ruta y dónde va) ----------
 // «parte»: cuánto lleva hecho, de 0 a 1. Por su km y no por el punto más cercano: en una circular, la salida y la meta son el mismo sitio
@@ -486,7 +491,7 @@ function pintarInvitados(lista) {
     t.append(n, s); f.append(t);
     const bot = (txt, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn t'; b.textContent = txt; b.onclick = () => ocupado(b, fn); f.append(b); };
     if (!g.sin_caducidad) bot('+30 días', async () => { const d = await api({ action: 'invitado_renovar', usuario: g.usuario, dias: 30 }); pintarInvitados(d.invitados); toast('Vale hasta el ' + fechaEs(d.caduca)); });
-    bot('Código nuevo', async () => { if (!confirm('¿Código nuevo para ' + g.usuario + '? El anterior deja de valer.')) return; const d = await api({ action: 'invitado_codigo', usuario: g.usuario }); pintarInvitados(d.invitados); enseñarCodigo(d.usuario, d.codigo, g.caduca); });
+    bot('Código nuevo', async () => { if (!confirm('¿Código nuevo para ' + g.usuario + '? El anterior deja de valer.')) return; const d = await api({ action: 'invitado_codigo', usuario: g.usuario }); pintarInvitados(d.invitados); enseñarCodigo(d.usuario, d.codigo, g.sin_caducidad ? '' : g.caduca); });
     const q = document.createElement('button'); q.type = 'button'; q.className = 'quitar'; q.textContent = 'Quitar';
     q.onclick = () => ocupado(q, async () => { if (!confirm('¿Quitar a ' + g.usuario + ' y borrar sus rutas?')) return; const d = await api({ action: 'invitado_borrar', usuario: g.usuario }); pintarInvitados(d.invitados); pintarSuyo(d); toast('Quitado'); });
     f.append(q); c.append(f);
