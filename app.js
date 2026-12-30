@@ -331,7 +331,7 @@ function quitarPantallaDeCarga() {
 // cámara se va con él desde ahí.
 function entrarEn3D() {
   if (!mapReady || !chinchetasPuestas) return;
-  if (map3d.areTilesLoaded() && !map3d.getTerrain()) relieveVivo();
+  if (map3d.areTilesLoaded() && !map3d.getTerrain() && !repitiendo) relieveVivo();
   if (enDirecto) autoSeguirDirecto();
   if (!vista3d || tocoElMapa || volando || map3d.getPitch() > 1) return;
   if (siguiendo) { if (!map3d.isMoving()) map3d.jumpTo({ pitch: 50, bearing: -20 }); return; }
@@ -366,7 +366,7 @@ function ponerSombras() {
   }
 }
 
-function relieveVivo() { const m = map3d; window.moverRelieve(m, 'terrain', 0.1, 1.4, 1600, null, () => m === map3d); ponerSombras(); }
+function relieveVivo() { const m = map3d, t = m.getTerrain(); window.moverRelieve(m, 'terrain', t ? t.exaggeration : 0.1, 1.4, 1600, null, () => m === map3d && !repitiendo); ponerSombras(); }
 setInterval(() => { if (mapReady && map3d.getLayer('sombras')) ponerSombras(); }, 10 * 60 * 1000);       // el sol se mueve
 
 function buildMap3D() {
@@ -478,13 +478,12 @@ function buildMap3D() {
       paint: { 'line-color': '#5cc2e8', 'line-width': 6 }
     });
 
-    // cometa: el último kilómetro, claro en la cabeza y apagándose hacia atrás (degradado fijo, no se anima: no cuesta nada)
-    map3d.addSource('cometa', { type: 'geojson', lineMetrics: true, data: { type: 'Feature', geometry: { type: 'LineString', coordinates: [] } } });
+    // la punta de lo recorrido: del último vértice pintado a la foto, por el trazado
+    map3d.addSource('punta', { type: 'geojson', data: { type: 'Feature', geometry: { type: 'LineString', coordinates: [] } } });
     map3d.addLayer({
-      id: 'cometa-line', type: 'line', source: 'cometa',
+      id: 'punta-line', type: 'line', source: 'punta',
       layout: { 'line-join': 'round', 'line-cap': 'round' },
-      paint: { 'line-width': 10, 'line-blur': 3,
-        'line-gradient': ['interpolate', ['linear'], ['line-progress'], 0, 'rgba(244,247,230,0)', 1, 'rgba(244,247,230,0.95)'] }
+      paint: { 'line-color': '#5cc2e8', 'line-width': 6 }
     });
 
     mapReady = true;
@@ -654,7 +653,7 @@ function chinchetasAvit() {
       : 'Avituallamiento';
     const el = document.createElement('div');
     el.className = 'aid-pin';
-    el.innerHTML = aidPinSVG(color, s.taller ? 'T' : String(i + 1));
+    el.innerHTML = aidPinSVG(color, s.taller ? 'T' : String(i + 1)); s.el = el;
     pulsarAbrePopup(
       new maplibregl.Marker({ element: el, anchor: 'bottom', opacityWhenCovered: '0.99' })
         .setLngLat([pos[1], pos[0]])
@@ -931,7 +930,7 @@ window.addEventListener('resize', () => {
 // segundo aunque la línea no cambiara: medido, la página trabajaba el 100 %
 // del tiempo (batería y calor en el móvil de quien mira durante horas). La
 // línea solo crece al pasar un vértice del trazado (cada ~57 m).
-let idxRecorridoPintado = -1;
+let idxRecorridoPintado = -1, idxAnterior = 0;
 function drawTraveledLine(doneKm) {
   const idx = traveledIndex(doneKm / (factorKm || 1));
   if (idx === idxRecorridoPintado) return;
@@ -939,6 +938,7 @@ function drawTraveledLine(doneKm) {
   if (mapReady) {
     const src = map3d.getSource('traveled');
     if (src) {
+      idxAnterior = idxRecorridoPintado < 0 ? idx : idxRecorridoPintado;
       idxRecorridoPintado = idx;
       src.setData({
         type: 'Feature',
@@ -1056,7 +1056,7 @@ function autoSeguirDirecto() {
 }
 
 function seguirCorredor(pos) {
-  if (volando || !siguiendo || !mapReady || !pos) return;
+  if (volando || repitiendo || !siguiendo || !mapReady || !pos) return;
   // si está haciendo zoom o girando con los dedos, no pelearse con su gesto
   if (map3d.isZooming() || map3d.isRotating()) return;
   // en el mismo fotograma que la foto: la foto queda quieta en pantalla y el mapa se desliza por debajo, sin los
@@ -1072,6 +1072,7 @@ function seguirCorredor(pos) {
 
 function recenterOnRider() {
   if (!mapReady) return;
+  if (repitiendo) { marcarSiguiendo(!siguiendo); if (!siguiendo) rutaEntera(700); return; }      // en la repetición: acompañar o la ruta entera
   if (riderMarkerPos) {
     marcarSiguiendo(true);
     ultimoSeguimiento = performance.now() + 600;
@@ -1287,30 +1288,29 @@ function ponerTexto(id, texto) {
   if (el && el.textContent !== texto) el.textContent = texto;
 }
 
-// la cola brillante (el último km) se repinta a ~30 fps y acaba en la foto: antes iba con la línea entera (5/s) y la
-// punta avanzaba a saltos detrás del corredor. Son pocos puntos, así que es barato.
-let ultimaCola = 0;
-function pintarCometa(km, pos) {
+// De lo ya pintado hasta la foto, siempre POR el trazado. Antes era una estela blanca que acababa en la posición del GPS:
+// en la repetición la foto iba por un lado y la línea por otro (en una BTT, hasta 3 km) y la estela los unía en recta.
+let ultimaPunta = 0;
+function pintarPunta(km) {
   if (!mapReady || !routeLatLon.length) return;
   const ahora = performance.now();
-  if (ahora - ultimaCola < 80) return;          // ~12/s: la cola sigue pegada a la foto y el mapa respira
-  ultimaCola = ahora;
-  const cometa = map3d.getSource('cometa'); if (!cometa) return;
-  const f = factorKm || 1, a = traveledIndex(Math.max(0, km - 1) / f), b = traveledIndex(km / f);
-  const cola = routeLatLon.slice(a, b + 1).map(p => [p[1], p[0]]);
-  if (pos) cola.push([pos[1], pos[0]]);
-  cometa.setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: cola.length > 1 ? cola : [] } });
+  if (!repitiendo && ahora - ultimaPunta < 80) return;
+  ultimaPunta = ahora;
+  const src = map3d.getSource('punta'); if (!src) return;
+  const k = km / (factorKm || 1), b = traveledIndex(k), fin = pointAtKm(k);
+  // desde donde acababa la línea ANTERIOR: la nueva tarda un par de fotogramas en verse y quedaba un hueco
+  const l = routeLatLon.slice(Math.min(b, idxAnterior, Math.max(0, idxRecorridoPintado)), b + 1).concat([fin]).map(p => [p[1], p[0]]);
+  src.setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: l.length > 1 ? l : [] } });
 }
 
-function pintarProgreso(km, pos) {
+function pintarProgreso(km, pos, visto = km) {      // «visto»: los km que hizo de verdad, si no son los de la ruta
   currentKm = km;
-  ponerTexto('m-dist', num(km));
+  ponerTexto('m-dist', num(visto));
   ponerTexto('m-left', num(Math.max(0, totalRouteKm - km)));
   const barra = document.getElementById('progreso-barra');
   if (barra && totalRouteKm) barra.style.width = Math.min(100, km / totalRouteKm * 100).toFixed(1) + '%';
   if (pos) placeRiderMarker(pos[0], pos[1]);
   seguirCorredor(pos);
-  pintarCometa(km, pos);
   // la línea recorrida y el perfil son caros de repintar (miles de puntos):
   // la foto va a 60 fps, esto a 5 veces por segundo, que no se nota
   const ahora = performance.now();
@@ -1324,6 +1324,7 @@ function pintarProgreso(km, pos) {
     drawTraveledLine(km);
     perfilSiCambia(km);
   }
+  pintarPunta(km);
 }
 
 // Si el corredor está sobre el trazado, la foto avanza POR el trazado
@@ -1695,7 +1696,7 @@ function pollLive() {
         document.getElementById('m-dist').textContent = '—';
         document.getElementById('m-left').textContent = '—';
         document.getElementById('m-grad').textContent = '—';
-        drawTraveledLine(0);
+        drawTraveledLine(0); pintarPunta(0);
         drawElevationMarkers();
       }
 
@@ -1819,17 +1820,58 @@ const horaCarrera = iso => new Date(iso).toLocaleTimeString('es-ES',
   { hour: '2-digit', minute: '2-digit', timeZone: CARRERA.zona_horaria });
 const fmtHM = s => fmtFinal(s * 1000);
 
-// km de cada punto de la traza: su propia distancia recorrida, llevada a la longitud de la ruta. Antes se buscaba el
-// tramo de ruta más cercano a cada punto, y en recorridos que pasan dos veces por el mismo sitio (el 16K de Tui, 28/11)
-// enganchaba el km 15 al principio y la repetición saltaba de golpe. Así avanza siempre, seguido y sin saltos.
-function calcularKmsTraza() {
-  if (kmsTraza || !resultado) return;
-  const tr = resultado.traza || [];
-  if (tr.length < 2) return;
+// Km de la ruta de cada punto de la traza. Repartirla en proporción (como antes) la descolocaba: el track real mide distinto que
+// la ruta y se va parando. Buscar el tramo más cercano, tampoco: en recorridos que pasan dos veces por el mismo sitio (el 16K de Tui,
+// 28/11) saltaba al otro paso. Se mira la traza ENTERA: de cada punto, sus sitios posibles en la ruta, y gana el camino que menos se
+// aparta avanzando lo mismo que avanzó él. Los puntos sin sitio (un atajo, GPS perdido) se reparten entre sus vecinos.
+function encajarTraza(tr, ruta, cum) {
   const acc = [0];
-  for (let j = 1; j < tr.length; j++) acc.push(acc[j - 1] + haversineKm([tr[j - 1][0], tr[j - 1][1]], [tr[j][0], tr[j][1]]));
-  const tot = acc[acc.length - 1] || 1, fin = totalRouteKm || resultado.distancia_km || tot;
-  kmsTraza = acc.map(a => a / tot * fin);
+  for (let j = 1; j < tr.length; j++) acc.push(acc[j - 1] + haversineKm(tr[j - 1], tr[j]));
+  const tot = acc[acc.length - 1] || 1, fin = cum[cum.length - 1], esc = fin / tot, kx = Math.cos(ruta[0][0] * Math.PI / 180) * 111.2, ky = 111.2;
+  const xs = ruta.map(p => p[1] * kx), ys = ruta.map(p => p[0] * ky), capas = [];
+  tr.forEach((p, j) => {
+    const c = []; let mejor = null;      // el mínimo de cada pasada cerca del punto
+    const X = p[1] * kx, Y = p[0] * ky;
+    for (let i = 0; i < ruta.length - 1; i++) {
+      const ax = xs[i], ay = ys[i], bx = xs[i + 1] - ax, by = ys[i + 1] - ay, px = X - ax, py = Y - ay, l2 = bx * bx + by * by;
+      let d2 = 9; const m = 0.12 + Math.abs(bx) + Math.abs(by);
+      if (px < m && px > -m && py < m && py > -m) { let t = l2 ? (px * bx + py * by) / l2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t; const u = px - t * bx, v = py - t * by; d2 = u * u + v * v;
+        if (d2 < 0.0144) { const d = Math.sqrt(d2); if (!mejor || d < mejor.d) mejor = { d, km: cum[i] + t * (cum[i + 1] - cum[i]) }; if (cum[i + 1] - mejor.km > 0.3) { c.push(mejor); mejor = null; } } }
+      if (d2 >= 0.0144 && mejor) { c.push(mejor); mejor = null; }
+    }
+    if (mejor) c.push(mejor);
+    if (!c.length) return;
+    const ant = capas[capas.length - 1];
+    for (const x of c) {
+      x.coste = Infinity;
+      if (!ant) x.coste = x.d + x.km * 0.3;
+      else for (const y of ant.c) {
+        const av = x.km - y.km, coste = y.coste + x.d + Math.abs(av - (acc[j] - ant.acc) * esc) * 0.5 + (av < -0.03 ? 5 - av : 0);
+        if (coste < x.coste) { x.coste = coste; x.de = y; }
+      }
+    }
+    capas.push({ j, acc: acc[j], c });
+  });
+  const kms = acc.map(a => a * esc);
+  if (capas.length < tr.length / 2) return kms;      // apenas se parece a la ruta: el reparto de siempre
+  const fijos = []; let x = capas[capas.length - 1].c.reduce((a, b) => (b.coste + (fin - b.km) * 0.3 < a.coste + (fin - a.km) * 0.3 ? b : a));
+  for (let n = capas.length - 1; n >= 0; n--) { fijos.unshift([capas[n].j, x.km]); x = x.de; }
+  if (fijos[0][0] > 0) fijos.unshift([0, 0]);
+  
+  // acaba en la meta solo si acabó cerca de ella: quien recortó (en la BTT de Barro, 6 km antes) se queda donde paró
+  const ult = fijos[fijos.length - 1]; if (fin - ult[1] < 0.5) ult[1] = fin;
+  if (ult[0] < tr.length - 1) fijos.push([tr.length - 1, ult[1]]);
+  for (let n = 1; n < fijos.length; n++) fijos[n][1] = Math.max(fijos[n][1], fijos[n - 1][1]);
+  for (let n = 1; n < fijos.length; n++) {
+    const [ja, ka] = fijos[n - 1], [jb, kb] = fijos[n], largo = acc[jb] - acc[ja];
+    for (let j = ja; j <= jb; j++) kms[j] = ka + (kb - ka) * (largo > 0 ? (acc[j] - acc[ja]) / largo : (j - ja) / (jb - ja));
+  }
+  return kms;
+}
+function calcularKmsTraza() {
+  const tr = (resultado || {}).traza || [];
+  if (kmsTraza || tr.length < 2 || routeLatLon.length < 2) return;
+  kmsTraza = encajarTraza(tr, routeLatLon, routeCumKm).map(k => k * (factorKm || 1));
 }
 
 // cabecera con lo REAL y, entre paréntesis, lo previsto (carrera.json)
@@ -1886,13 +1928,14 @@ function pintarResultado() {
   ponerTexto('live-updated',
     'Datos del ' + (enBici() ? 'ciclocomputador' : 'reloj') +
     (r.tiempo_movimiento_s && fmtHM(r.tiempo_movimiento_s) !== fmtHM(r.tiempo_oficial_s) ? ' · ' + fmtHM(r.tiempo_movimiento_s) + ' en movimiento' : ''));
-  // mapa y perfil completos, la foto en meta
+  // mapa y perfil hechos hasta donde acabó, con la foto ahí
   if (totalRouteKm) {
-    currentKm = totalRouteKm;
+    calcularKmsTraza();
+    currentKm = kmsTraza ? kmsTraza[kmsTraza.length - 1] : totalRouteKm;
     idxRecorridoPintado = -1; pixelPerfilPintado = null;
-    drawTraveledLine(totalRouteKm);
+    drawTraveledLine(currentKm); pintarPunta(currentKm);
     drawElevationMarkers();
-    const fin = (r.traza || [])[(r.traza || []).length - 1];
+    const fin = pointAtKm(currentKm / (factorKm || 1));
     if (fin) placeRiderMarker(fin[0], fin[1]);
   }
   const lista = document.getElementById('pasos');
@@ -1911,58 +1954,137 @@ function pintarResultado() {
   document.getElementById('resultado').hidden = !lista.children.length;
 }
 
-// Repetición: la carrera entera en 60 s, con la foto por la traza real
-const DURACION_REPETICION = 60000;
+// ---------- Repetición ----------
+// La carrera entera en un minuto (hasta 90 s las largas): la foto va siempre por el trazado y la cámara la acompaña, girando con la ruta.
+// Se puede parar, ir a cualquier punto y acelerar. Con «reducir movimiento», o si el móvil no da para tanto, la ruta entera quieta.
+const VELOCIDADES = [1, 2, 4];
+let rep = null;
+const $rep = id => document.getElementById('rep-' + id);
+function rutaEntera(ms) {
+  if (mapReady && routeBounds) map3d.fitBounds([[routeBounds[0], routeBounds[1]], [routeBounds[2], routeBounds[3]]],
+    { padding: 30, pitch: vista3d ? 50 : 0, bearing: vista3d ? -20 : 0, duration: QUIETO ? 0 : ms });
+}
+const altitudEn = km => {
+  const p = lastEleData && lastEleData.profile; if (!p || p.length < 2) return null;
+  return p[Math.min(p.length - 1, Math.max(0, Math.round(km / p[p.length - 1].d * (p.length - 1))))].ele;
+};
+function pintarPausa() {
+  const b = $rep('pausa'); b.innerHTML = rep.parada
+    ? '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg>'
+    : '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z" fill="currentColor"/></svg>';
+  b.setAttribute('aria-label', rep.parada ? 'Seguir con la repetición' : 'Pausa');
+}
 function repetirCarrera() {
-  const boton = document.getElementById('btn-repeticion');
-  if (repitiendo) { repitiendo = false; return; }
-  if (!resultado.traza || resultado.traza.length < 2) return;
+  if (repitiendo) { acabarRepeticion(); return; }
   calcularKmsTraza();
   if (!kmsTraza) return;
+  const tr = resultado.traza, boton = document.getElementById('btn-repeticion');
+  // tiempo de película: las paradas largas (once minutos en un avituallamiento) pasan deprisa, con el reloj corriendo
+  const eje = [0];
+  for (let j = 1; j < tr.length; j++) { const dt = Math.max(0, tr[j][2] - tr[j - 1][2]); eje.push(eje[j - 1] + (kmsTraza[j] - kmsTraza[j - 1] < dt * 0.0003 ? dt * 0.15 : dt)); }
+  const total = kmsTraza[kmsTraza.length - 1], dura = Math.min(90, Math.max(45, 45 + total * 0.7)), kmS = total / dura;
+  // el zoom sale de lo deprisa que va: lo que cabe en pantalla son unos 9 s de película
+  const lado = Math.min(map3dDiv.clientWidth, map3dDiv.clientHeight - 160) || 300;
+  const zoom = Math.max(10.5, Math.min(15, Math.log2(78271.5 * Math.cos(routeLatLon[0][0] * Math.PI / 180) * lado / (kmS * 9000))));
+  rep = { tr, eje, total, real: (resultado.distancia_km || total) / total, dura, zoom, u: 0, i: 0, vel: 1, parada: false, antes: 0, espera: QUIETO ? 0 : 1.3, cam: null, lentos: 0, vistos: 0, texto: 0, pasados: -1 };
   repitiendo = true;
   boton.innerHTML = '<span class="ico">■</span><span class="txt"> Parar</span>';
   boton.setAttribute('aria-label', 'Parar la repetición');
-  const tr = resultado.traza, total = tr[tr.length - 1][2];
-  const salida = new Date(resultado.salida).getTime();
-  // la cámara se queda QUIETA con la ruta entera a la vista y solo se mueven la foto y la línea: perseguir al corredor
-  // obligaba a redibujar el relieve 3D y a cargar teselas en cada fotograma, y en el móvil iba a saltos. Quien quiera
-  // seguirle de cerca pulsa «Seguir».
-  if (mapReady) {
-    marcarSiguiendo(false);
-    if (routeBounds) map3d.fitBounds([[routeBounds[0], routeBounds[1]], [routeBounds[2], routeBounds[3]]],
-      { padding: 40, pitch: vista3d ? 45 : 0, bearing: vista3d ? -20 : 0, duration: QUIETO ? 0 : 700 });
+  document.querySelector('.map-wrap').classList.add('repitiendo');
+  $rep('barra').hidden = false; $rep('punto').value = 0; $rep('vel').textContent = '1×'; pintarPausa();
+  idxRecorridoPintado = -1; pixelPerfilPintado = null; ultimoRepintadoPesado = 0;
+  marcadoresConPopup.forEach(m => { const p = m.getPopup(); if (p) p.remove(); });
+  marcarSiguiendo(mapReady && !QUIETO);
+  if (QUIETO) rutaEntera(0);
+  else if (mapReady && map3d.getTerrain()) {      // sin relieve mientras dura: con él iba a 15-20 imágenes por segundo; sin él, a 60
+    const m = map3d; window.moverRelieve(m, 'terrain', m.getTerrain().exaggeration, 0, 700, null, () => m === map3d && repitiendo);
   }
-  idxRecorridoPintado = -1; pixelPerfilPintado = null;
-  const items = [...document.querySelectorAll('#pasos li')];
-  const t0 = performance.now();
-  let i = 0;
-  const paso = ahora => {
-    const fin = !repitiendo || ahora - t0 >= DURACION_REPETICION;
-    const t = fin ? total : (ahora - t0) / DURACION_REPETICION * total;
-    while (i < tr.length - 2 && tr[i + 1][2] <= t) i++;
-    const a = tr[i], b = tr[i + 1] || a;
-    const e = b[2] > a[2] ? Math.min(1, (t - a[2]) / (b[2] - a[2])) : 1;
-    const km = kmsTraza[i] + ((kmsTraza[i + 1] ?? kmsTraza[i]) - kmsTraza[i]) * e;
-    pintarProgreso(km, [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e]);
-    ponerTexto('m-time', fmtHM(t));
-    const reloj = new Date(salida + t * 1000).toISOString();
-    ponerTexto('aviso-titulo', '▶ ' + horaCarrera(reloj) + ' · km ' + num(km));
-    const pasados = (resultado.pasos || []).filter(p => new Date(p.hora).getTime() <= salida + t * 1000).length;
-    items.forEach((li, k) => li.classList.toggle('actual', k === pasados - 1));
-    if (!fin) { requestAnimationFrame(paso); return; }
-    repitiendo = false;
-    boton.innerHTML = '<span class="ico">▶</span><span class="txt"> Repetición</span>';
-    boton.setAttribute('aria-label', 'Ver la carrera en 1 minuto');
-    items.forEach(li => li.classList.remove('actual'));
-    marcarSiguiendo(false);
-    if (mapReady && routeBounds) {
-      map3d.fitBounds([[routeBounds[0], routeBounds[1]], [routeBounds[2], routeBounds[3]]],
-        { padding: 30, pitch: vista3d ? 50 : 0, bearing: vista3d ? -20 : 0, duration: QUIETO ? 0 : 1200 });
-    }
-    pintarResultado();
-  };
-  requestAnimationFrame(paso);
+  if (innerWidth < 900) document.querySelector('.map-wrap').scrollIntoView({ block: 'center', behavior: QUIETO ? 'auto' : 'smooth' });
+  requestAnimationFrame(pasoRepeticion);
 }
+function estadoEn(u) {      // u: de 0 a 1 de la película
+  const { tr, eje } = rep, x = u * eje[eje.length - 1];
+  if (eje[rep.i] > x) rep.i = 0;
+  while (rep.i < tr.length - 2 && eje[rep.i + 1] <= x) rep.i++;
+  const i = rep.i, e = eje[i + 1] > eje[i] ? Math.min(1, (x - eje[i]) / (eje[i + 1] - eje[i])) : 1;
+  return { t: tr[i][2] + (tr[i + 1][2] - tr[i][2]) * e, km: kmsTraza[i] + (kmsTraza[i + 1] - kmsTraza[i]) * e };
+}
+function ritmoEn(km) {      // el del medio kilómetro de alrededor
+  const { tr } = rep; let a = rep.i, b = rep.i + 1;
+  while (a > 0 && km - kmsTraza[a] < 0.25) a--;
+  while (b < tr.length - 1 && kmsTraza[b] - km < 0.25) b++;
+  const dk = kmsTraza[b] - kmsTraza[a], dt = tr[b][2] - tr[a][2];
+  return dk > 0.05 && dt > 0 ? dt / dk : null;
+}
+function camaraRepeticion(km, dt) {
+  const f = factorKm || 1, p = pointAtKm(km / f), lejos = Math.max(0.15, rep.total / rep.dura * 2.5);
+  const a = pointAtKm(Math.max(0, km - lejos * 0.3) / f), b = pointAtKm(Math.min(rep.total, km + lejos) / f), kx = Math.cos(p[0] * Math.PI / 180);
+  const dx = (b[1] - a[1]) * kx, dy = b[0] - a[0], c = map3d.getCenter();
+  if (!rep.cam) rep.cam = { lat: c.lat, lng: c.lng, zoom: map3d.getZoom(), pitch: map3d.getPitch(), rumbo: map3d.getBearing() };
+  const m = rep.cam, va = tau => 1 - Math.exp(-dt / tau);
+  m.lat += (p[0] - m.lat) * va(0.22); m.lng += (p[1] - m.lng) * va(0.22);
+  m.zoom += (rep.zoom - m.zoom) * va(0.55); m.pitch += ((vista3d ? 55 : 0) - m.pitch) * va(0.55);
+  const rumbo = !vista3d ? 0 : Math.hypot(dx, dy) > 1e-5 ? Math.atan2(dx, dy) * 180 / Math.PI : m.rumbo;
+  m.rumbo += (((rumbo - m.rumbo) % 360 + 540) % 360 - 180) * va(1.4);      // gira despacio: siguiendo cada curva, mareaba
+  map3d.jumpTo({ center: [m.lng, m.lat], zoom: m.zoom, pitch: m.pitch, bearing: m.rumbo });
+}
+function pasoRepeticion(ahora) {
+  if (!repitiendo) return;
+  const crudo = rep.antes ? (ahora - rep.antes) / 1000 : 0, dt = Math.min(0.1, crudo); rep.antes = ahora;
+  if (rep.espera > 0) rep.espera -= dt;      // la cámara llega a la salida antes de que eche a andar
+  else if (!rep.parada && !rep.tirando) rep.u = Math.min(1, rep.u + dt * rep.vel / rep.dura);
+  const { t, km } = estadoEn(rep.u), f = factorKm || 1;
+  if (km < currentKm - 0.01) { ultimoRepintadoPesado = 0; idxRecorridoPintado = -1; }      // hacia atrás: la línea se recoge ya
+  pintarProgreso(km, pointAtKm(km / f), km * rep.real);
+  if (siguiendo && mapReady) {
+    camaraRepeticion(km, dt);
+    if (crudo && crudo < 1 && ++rep.vistos > 20) rep.lentos += (crudo - 0.075) > 0 ? 1 : -1;
+    if (rep.lentos > 25) { rep.lentos = -1e9; marcarSiguiendo(false); rutaEntera(700); }      // no da: la ruta entera, que no pesa
+    rep.lentos = Math.max(rep.lentos, rep.lentos < -1e6 ? -1e9 : 0);
+  } else rep.cam = null;
+  if (ahora - rep.texto > 150) { rep.texto = ahora; textosRepeticion(t, km); }
+  if (rep.u >= 1 && !rep.parada && !rep.tirando) { rep.fin = rep.fin || ahora; if (ahora - rep.fin > 900) { acabarRepeticion(); return; } } else rep.fin = 0;
+  requestAnimationFrame(pasoRepeticion);
+}
+function textosRepeticion(t, km) {
+  const ms = new Date(resultado.salida).getTime() + t * 1000, hora = isNaN(ms) ? '' : horaCarrera(new Date(ms).toISOString());
+  const ritmo = ritmoEn(km), alto = altitudEn(km);
+  ponerTexto('m-time', fmtHM(t));
+  ponerTexto('aviso-titulo', [hora, 'km ' + num(km * rep.real)].filter(Boolean).join(' · '));
+  ponerTexto('rep-hora', hora || fmtHM(t)); ponerTexto('rep-km', 'km ' + num(km * rep.real));
+  ponerTexto('rep-ritmo', ritmo && ritmo < 1500 ? ritmoTxt(ritmo) : 'parado'); ponerTexto('rep-alto', alto == null ? '' : Math.round(alto) + ' m');
+  const punto = $rep('punto'); if (!rep.tirando) punto.value = Math.round(rep.u * 1000);
+  punto.style.setProperty('--hecho', (rep.u * 100).toFixed(1) + '%'); punto.setAttribute('aria-valuetext', [hora, 'kilómetro ' + num(km * rep.real)].filter(Boolean).join(', '));
+  // las chinchetas que va pasando dan un salto y dicen a qué hora
+  const pasos = resultado.pasos || [];
+  aidStations.forEach(s => {
+    if (!s.el) return;
+    const si = km >= s.km, p = pasos.find(x => Math.abs(x.km - s.km) < 0.05);
+    if (si !== s.el.classList.contains('pasada')) { s.el.classList.toggle('pasada', si); if (p) s.el.dataset.hora = horaCarrera(p.hora); }
+  });
+  const n = pasos.filter(p => p.km <= km).length;
+  if (n !== rep.pasados) { rep.pasados = n; document.querySelectorAll('#pasos li').forEach((li, k) => { li.classList.toggle('actual', k === n - 1); }); }
+}
+function acabarRepeticion() {
+  const boton = document.getElementById('btn-repeticion');
+  repitiendo = false; rep = null;
+  boton.innerHTML = '<span class="ico">▶</span><span class="txt"> Repetición</span>';
+  boton.setAttribute('aria-label', 'Ver la carrera en 1 minuto');
+  document.querySelector('.map-wrap').classList.remove('repitiendo'); $rep('barra').hidden = true;
+  document.querySelectorAll('#pasos li').forEach(li => li.classList.remove('actual'));
+  aidStations.forEach(s => s.el && s.el.classList.remove('pasada'));
+  marcarSiguiendo(false); rutaEntera(1600);
+  if (mapReady && !QUIETO) relieveVivo();
+  pintarResultado();
+}
+$rep('pausa').addEventListener('click', () => { if (!rep) return; if (rep.u >= 1) { rep.u = 0; rep.parada = false; } else rep.parada = !rep.parada; pintarPausa(); });
+$rep('vel').addEventListener('click', e => { if (!rep) return; rep.vel = VELOCIDADES[(VELOCIDADES.indexOf(rep.vel) + 1) % VELOCIDADES.length]; e.currentTarget.textContent = rep.vel + '×'; });
+$rep('punto').addEventListener('input', e => { if (!rep) return; rep.tirando = true; rep.espera = 0; rep.u = e.target.value / 1000; rep.texto = 0; });
+$rep('punto').addEventListener('change', () => { if (rep) rep.tirando = false; });
+// mover el mapa a mano suelta la cámara; «Seguir» la vuelve a poner
+map3dDiv.addEventListener('mousedown', () => { if (repitiendo) marcarSiguiendo(false); });
+map3dDiv.addEventListener('wheel', () => { if (repitiendo && !map3d.cooperativeGestures.isEnabled()) marcarSiguiendo(false); }, { passive: true });
+map3dDiv.addEventListener('touchstart', e => { if (repitiendo && e.touches.length > 1) marcarSiguiendo(false); }, { passive: true });
 document.getElementById('btn-repeticion').addEventListener('click', repetirCarrera);
 
 // en una carrera archivada el resultado es la página: si falla, se vuelve a pedir (salía «tiempo final —» hasta recargar)
@@ -2061,7 +2183,7 @@ if (!QUIETO) {
     for (const m of muts) {
       const el = m.target.nodeType === 3 ? m.target.parentElement : m.target;
       const caja = el && el.closest && el.closest('.metrica, #pill-estado');
-      if (!caja || caja.dataset.tile === 'time') continue;
+      if (!caja || repitiendo || caja.dataset.tile === 'time') continue;
       const t = caja.textContent;
       if (vistos.get(caja) === t) continue;
       if (vistos.has(caja)) { caja.classList.remove('cambia'); void caja.offsetWidth; caja.classList.add('cambia'); }

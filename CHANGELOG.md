@@ -4,6 +4,16 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.35.0
+
+**La repetición de una carrera, rehecha**
+
+- La foto va siempre por el trazado y la línea azul acaba justo debajo. Antes seguía el GPS punto a punto y, si no medía lo mismo que la ruta, se separaba de la línea.
+- La cámara acompaña al corredor y gira con el recorrido. Mientras dura se quita el relieve, para que no vaya a saltos.
+- Mandos en el mapa: pausa, ir a cualquier momento y velocidad (1×, 2× y 4×), con la hora, el km, el ritmo y la altura.
+- Los avituallamientos dicen a qué hora pasó. Las paradas largas van deprisa.
+- Si alguien recortó el recorrido, se queda donde acabó y no en la meta.
+
 ## v2.34.0
 
 **Sin perder lo escrito**

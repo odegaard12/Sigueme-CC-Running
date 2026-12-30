@@ -111,6 +111,27 @@ body:has(#sin-ruta) #btn-repeticion, body:has(#sin-ruta) section:has(> #lista-av
 .map3d-rider span { display: block; animation: pulso 1.6s ease-in-out infinite; }
 .map3d-rider img { display: block; width: var(--corredor, 34px); height: var(--corredor, 34px); border-radius: 50%; object-fit: cover;
   border: 3px solid var(--acento); outline: 3px solid rgba(11, 18, 16, 0.9); }
+.map-wrap.repitiendo::after { height: 320px; }
+.repitiendo .map3d-rider::before, .repitiendo .map3d-rider span { animation: none; }
+/* repetición: chinchetas ya pasadas, con su hora, y los mandos encima del perfil */
+.aid-pin svg { display: block; transform-origin: 50% 100%; }
+.aid-pin.pasada svg { animation: bote .6s cubic-bezier(.3, 1.6, .5, 1); }
+.aid-pin.pasada[data-hora]::after { content: attr(data-hora); position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); padding: 3px 7px; border-radius: 6px; background: #0e1110; color: #f4f7e6; font: 700 .75rem/1.2 var(--cuerpo); }
+@keyframes bote { 0% { transform: scale(1); } 40% { transform: scale(1.45); } 100% { transform: scale(1); } }
+.rep-barra { position: absolute; left: 12px; right: 12px; bottom: 120px; z-index: 4; display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 0 10px; color: #f4f7e6; }
+.rep-barra[hidden] { display: none; }
+.rep-barra p { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; margin: 0 0 4px; font: 700 .95rem/1.3 var(--cuerpo); font-variant-numeric: tabular-nums; text-shadow: 0 1px 4px #000, 0 0 2px #000; }
+.rep-barra p b { font: 400 1.7rem/1 var(--display); }
+.rep-barra button { height: 44px; padding: 0; border: 0; border-radius: 999px; display: grid; place-content: center; background: rgba(14, 17, 16, .9); color: #f4f7e6; font: 800 .9rem/1 var(--cuerpo); cursor: pointer; }
+.rep-barra #rep-pausa { background: var(--acento); color: #0e1110; }
+.rep-barra button:focus-visible, .rep-barra input:focus-visible { outline: 3px solid var(--acento); outline-offset: 2px; }
+.rep-barra input { -webkit-appearance: none; appearance: none; width: 100%; height: 44px; margin: 0; background: none; cursor: pointer; }
+.rep-barra input::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, #5cc2e8 var(--hecho, 0%), rgba(244, 247, 230, .45) var(--hecho, 0%)); }
+.rep-barra input::-moz-range-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, #5cc2e8 var(--hecho, 0%), rgba(244, 247, 230, .45) var(--hecho, 0%)); }
+.rep-barra input::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -7px; border: 0; border-radius: 50%; background: #f4f7e6; }
+.rep-barra input::-moz-range-thumb { width: 20px; height: 20px; border: 0; border-radius: 50%; background: #f4f7e6; }
+@media (min-width: 900px) { .rep-barra { left: 20px; right: 20px; bottom: 142px; } }
+@media (prefers-reduced-motion: reduce) { .aid-pin.pasada svg { animation: none; } }
 .map3d-fantasma { width: 30px; height: 30px; border-radius: 50%; border: 3px dashed #fff; background: rgba(255, 255, 255, 0.22); box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.35); }
 .maplibregl-popup-content { background: var(--sup); color: var(--texto); border-radius: var(--r1); padding: 10px 14px; font: 0.85rem/1.35 var(--cuerpo); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45); }
 .maplibregl-popup-close-button { width: 32px; height: 32px; color: var(--suave); font-size: 20px; }
