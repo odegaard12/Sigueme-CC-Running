@@ -204,6 +204,36 @@ window.tapaMapa = function (cont, coords) {
   };
 };
 
+// Los mandos de la repetición (la de una carrera y la de varios corredores): pausa, barra y velocidad. Quien los usa llama a avanza()
+// en cada fotograma: «u» va de 0 (la salida) a 1 (el final).
+window.mandosRepeticion = function (caja) {
+  const e = document.createElement('div'), $ = id => e.querySelector('#rep-' + id), icono = d => '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="' + d + '" fill="currentColor"/></svg>';
+  e.className = 'rep-barra'; e.id = 'rep-barra'; e.hidden = true; e.setAttribute('role', 'group'); e.setAttribute('aria-label', 'Repetición');
+  e.innerHTML = '<p id="rep-texto"></p><button type="button" id="rep-pausa"></button><input type="range" id="rep-punto" min="0" max="1000" value="0" aria-label="Momento de la carrera"><button type="button" id="rep-vel"></button>';
+  const m = { u: 0, vel: 1, parada: false, tirando: false, alTirar: null,
+    avanza(dt, dura) { if (!m.parada && !m.tirando) m.u = Math.min(1, m.u + dt * m.vel / dura); return m.u; },
+    acabada() { return m.u >= 1 && !m.parada && !m.tirando; },
+    abre() { Object.assign(m, { u: 0, vel: 1, parada: false, tirando: false }); $('punto').value = 0; pinta(); e.hidden = false; },
+    cierra() { e.hidden = true; },
+    // «partes»: la hora primero y luego lo que haga falta, [texto, color]; «voz», lo que lee un lector de pantalla en la barra
+    textos(partes, voz) {
+      const p = $('texto'); while (p.children.length > partes.length) p.lastChild.remove();
+      partes.forEach(([t, c], i) => { let s = p.children[i]; if (!s) { s = document.createElement(i ? 'span' : 'b'); p.append(s); } if (s.textContent !== t) s.textContent = t; s.style.setProperty('--c', c || ''); s.classList.toggle('con-color', !!c); });
+      if (!m.tirando) $('punto').value = Math.round(m.u * 1000);
+      $('punto').style.setProperty('--hecho', (m.u * 100).toFixed(1) + '%'); $('punto').setAttribute('aria-valuetext', voz);
+    } };
+  const pinta = () => {
+    $('pausa').innerHTML = icono(m.parada ? 'M8 5l11 7-11 7z' : 'M7 5h3.6v14H7zM13.4 5H17v14h-3.6z'); $('pausa').setAttribute('aria-label', m.parada ? 'Seguir con la repetición' : 'Pausa');
+    $('vel').textContent = m.vel + '×'; $('vel').setAttribute('aria-label', m.vel + '×, velocidad'); $('vel').title = 'Velocidad de la repetición';
+  };
+  $('pausa').addEventListener('click', () => { if (m.u >= 1) m.u = 0, m.parada = false; else m.parada = !m.parada; pinta(); });
+  $('vel').addEventListener('click', () => { m.vel = m.vel >= 4 ? 1 : m.vel * 2; pinta(); });
+  $('punto').addEventListener('input', () => { m.tirando = true; m.u = $('punto').value / 1000; if (m.alTirar) m.alTirar(); });
+  // soltarla donde estaba no da «change»: se quedaba parada para siempre
+  ['change', 'pointerup', 'pointercancel', 'touchend', 'touchcancel', 'keyup', 'blur'].forEach(t => $('punto').addEventListener(t, () => { m.tirando = false; }));
+  pinta(); caja.append(e); return m;
+};
+
 // el relieve sube o baja poco a poco, a la vez que se inclina la cámara (de golpe, el mapa pegaba un salto). «vale» a false lo corta.
 window.moverRelieve = function (m, fuente, de, a, ms, fin, vale) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) ms = 0;

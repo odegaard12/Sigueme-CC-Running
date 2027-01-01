@@ -24,6 +24,7 @@ ejemplo del repo y un GPX inventado. No tocan nada fuera de esa carpeta.
 | `proximas.py` | Lo que falta para la salida, las próximas por orden y una carrera sin recorrido subido (Playwright). |
 | `seguir.py` | Seguir a un corredor en el directo de varios, su ritmo por km y la lista del panel cuando algo no carga (Playwright). |
 | `repeticion.py` | La repetición de una carrera terminada: la foto siempre por el trazado, pausa, salto, velocidad y final (Playwright). |
+| `repeticion_varios.py` | La repetición de una carrera de varios corredores en `/d/<id>`: cada uno en su km a cada hora, el orden, la cámara y sin quien se retiró (Playwright). |
 | `carga_estable.py` | Que nada salte al cargar (CLS < 0,1) en móvil y PC, y que una carrera archivada salga ya con su resultado (Playwright). |
 | `medianoche.py` | La carrera sale a las 23:40 y pasa la medianoche sin señal: portada, su página y el panel, moviendo el reloj (Playwright). |
 | `cambiar_hora.py` | Cambiar el día y la hora de una carrera compartida. Con `pantalla`, también los botones. |

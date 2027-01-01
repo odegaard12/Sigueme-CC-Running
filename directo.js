@@ -77,8 +77,10 @@ function pintar(d) {
   if (d.estado === 'terminada') $('sec-unirse').hidden = true;      // una carrera terminada ya no admite a nadie
   // terminada: ya no hay directo que compartir ni salidas/llegadas que avisar
   const suyo = aCompartir();
-  $('compartir').textContent = suyo ? (d.estado === 'terminada' ? 'Compartir la de ' : 'Compartir el de ') + suyo.nombre : d.estado === 'terminada' ? 'Compartir la carrera' : 'Compartir el directo';
+  $('compartir').textContent = suyo ? (d.estado === 'terminada' ? 'Compartir la de ' : 'Compartir el de ') + suyo.nombre : d.estado === 'terminada' ? 'Compartir' : 'Compartir el directo';
   const av = document.getElementById('btn-avisos'); if (av) av.hidden = d.estado === 'terminada';
+  if ($('invitar')) $('invitar').hidden = $('invitar-nota').hidden = fin;      // ya no admite a nadie
+  $('repetir').hidden = !fin || !paraRepetir().length;
   const e = $('estado'); e.textContent = d.estado === 'en_directo' && ahora() < d.salida_ts * 1000 ? 'A punto de salir' : d.estado === 'proxima' && ahora() - d.salida_ts * 1000 > 300000 ? 'Sin señal todavía' : (ESTADO[d.estado] || '') + (d.estado === 'proxima' && d.salida_ts * 1000 > ahora() ? ' · ' + window.faltan(d.salida_ts * 1000 - ahora()).toLowerCase() : ''); e.hidden = false; e.classList.toggle('vivo', d.estado === 'en_directo');
   $('linea').textContent = [fecha(d.fecha) + ' · salida ' + d.hora_salida, d.distancia_km ? km(d.distancia_km) + '\u00a0km' : '',
     d.desnivel_m ? '+' + miles(d.desnivel_m) + '\u00a0m' : ''].filter(Boolean).join(' · ');
@@ -127,6 +129,78 @@ function pintar(d) {
   if (elegido) verParciales();
 }
 
+// ---------- Repetición (carrera terminada) ----------
+// Todos a la vez por el recorrido, con lo que tardó cada uno en cada kilómetro: lo mismo que ya se ve en «ritmo por km», ningún dato más.
+// Quien se retiró no sale: al retirarse se le dijo que dejaba de verse en el mapa.
+let rep = null, mandos = null;
+const paraRepetir = () => datos && datos.ruta && datos.ruta.length > 1 ? datos.corredores.filter(g => g.situacion !== 'retirado' && g.salida && g.tiempo_s > 60 && g.km >= 1) : [];
+function rutaEntera(ms) {
+  const lons = datos.ruta.map(p => p[0]), lats = datos.ruta.map(p => p[1]);
+  mapa.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding: { top: 60, left: 40, right: 64, bottom: 110 }, duration: QUIETO ? 0 : ms });
+}
+// [segundo, km] de cada kilómetro, desde su salida hasta su último dato
+function tablaDe(g, parciales) {
+  const fin = g.salida + g.tiempo_s, kmFin = g.situacion === 'en_meta' ? datos.distancia_km : g.km, t = [[g.salida, 0]];
+  let s = g.salida; (parciales || []).forEach((p, i) => { s += p; if (s < fin && i + 1 < kmFin) t.push([s, i + 1]); });
+  t.push([fin, kmFin]); return t;
+}
+function kmA(t, s) {
+  if (s <= t[0][0]) return 0;
+  for (let i = 1; i < t.length; i++) if (s <= t[i][0]) return t[i - 1][1] + (t[i][1] - t[i - 1][1]) * (s - t[i - 1][0]) / (t[i][0] - t[i - 1][0] || 1);
+  return t[t.length - 1][1];
+}
+async function repetir() {
+  const b = $('repetir');
+  if (rep) return acabarRepeticion();
+  if (!mapa || !estiloListo) { b.textContent = 'El mapa aún no ha cargado'; setTimeout(() => { b.textContent = '▶ Repetición'; }, 2500); return; }
+  const gs = paraRepetir(); b.disabled = true;
+  try {
+    const ps = await Promise.all(gs.map(g => fetch('/api/directo/parciales?id=' + encodeURIComponent(ID) + '&cid=' + encodeURIComponent(g.cid)).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })));
+    const quien = gs.map((g, i) => ({ g, t: tablaDe(g, ps[i].parciales) })), llegan = quien.filter(q => q.g.situacion === 'en_meta');
+    const t0 = Math.min(...gs.map(g => g.salida)), t1 = Math.max(...(llegan.length ? llegan : quien).map(q => q.t[q.t.length - 1][0]));
+    const dura = Math.min(90, Math.max(45, 45 + datos.distancia_km * 0.7)), caja = $('mapa'), lado = Math.min(caja.clientWidth, caja.clientHeight - 110) || 300;
+    const zoom = Math.max(10.5, Math.min(15, Math.log2(78271.5 * Math.cos(rad(datos.ruta[0][1])) * lado / (datos.distancia_km / dura * 9000))));      // en pantalla, unos 9 s de película
+    rep = { quien, t0, t1, dura, zoom, antes: 0, texto: 0, fin: 0, cam: null };
+  } catch (e) { b.textContent = 'No se pudo cargar'; setTimeout(() => { b.textContent = '▶ Repetición'; }, 2500); return; }
+  finally { b.disabled = false; }
+  mandos = mandos || window.mandosRepeticion($('mapa')); mandos.alTirar = () => { if (rep) rep.texto = 0; };
+  Object.values(marcas).forEach(m => { if (m._anim) { cancelAnimationFrame(m._anim); m._anim = 0; } if (m.getPopup().isOpen()) m.togglePopup(); });
+  rep.quien.forEach(({ g }) => { if (!marcas[g.cid]) marcar(Object.assign({}, g, { lat: datos.ruta[0][1], lon: datos.ruta[0][0] }), {}); marcas[g.cid].getElement().classList.remove('meta'); });
+  b.textContent = '■ Parar'; $('mapa').classList.add('repitiendo'); mandos.abre();
+  // uno solo, o el elegido: la cámara va con él. Varios: el recorrido entero, que es donde se ve la carrera
+  siguiendo = QUIETO ? null : rep.quien.length === 1 ? rep.quien[0].g.cid : rep.quien.some(q => q.g.cid === elegido) ? elegido : null;
+  if (!siguiendo) rutaEntera(900);
+  $('mapa').scrollIntoView({ block: 'center', behavior: QUIETO ? 'auto' : 'smooth' });
+  requestAnimationFrame(pasoRepeticion);
+}
+function pasoRepeticion(ya) {
+  if (!rep) return;
+  const dt = rep.antes ? Math.min(0.1, (ya - rep.antes) / 1000) : 0; rep.antes = ya;
+  const s = rep.t0 + (rep.t1 - rep.t0) * mandos.avanza(dt, rep.dura);
+  rep.quien.forEach((q, i) => { q.km = kmA(q.t, s); const m = marcas[q.g.cid]; if (m) { m.setLngLat(posEnKm(q.km)); m._km = q.km - i * 1e-6; } });      // juntos en la salida o en la meta, el primero delante
+  const m = siguiendo && marcas[siguiendo];
+  if (m) {
+    const c = mapa.getCenter(), p = m.getLngLat(), v = rep.cam || (rep.cam = { lng: c.lng, lat: c.lat, zoom: mapa.getZoom() }), k = 1 - Math.exp(-dt / 0.25);
+    v.lng += (p.lng - v.lng) * k; v.lat += (p.lat - v.lat) * k; v.zoom += (rep.zoom - v.zoom) * (1 - Math.exp(-dt / 0.55)); mapa.jumpTo({ center: [v.lng, v.lat], zoom: v.zoom });
+  } else rep.cam = null;
+  desolapar();
+  if (ya - rep.texto > 150) { rep.texto = ya; textosRepeticion(s); }
+  if (mandos.acabada()) { rep.fin = rep.fin || ya; if (ya - rep.fin > 1500) return acabarRepeticion(); } else rep.fin = 0;
+  requestAnimationFrame(pasoRepeticion);
+}
+function textosRepeticion(s) {
+  const fin = q => q.g.situacion === 'en_meta' && s >= q.t[q.t.length - 1][0], orden = rep.quien.slice().sort((a, b) => fin(b) - fin(a) || (fin(a) ? a.g.tiempo_s - b.g.tiempo_s : b.km - a.km)), solo = orden.length === 1;
+  const linea = (q, i) => (solo ? '' : i + 1 + 'º ' + q.g.nombre + ' ') + (fin(q) ? tiempo(q.g.tiempo_s) : i && orden[0].km - q.km >= 0.1 ? 'a\u00a0' + km(orden[0].km - q.km) + '\u00a0km' : km(q.km) + '\u00a0km');
+  // los tres primeros y, si no está entre ellos, el que se sigue
+  const ver = orden.map((q, i) => [q, i]).filter(([q, i]) => i < 3 || q.g.cid === elegido);
+  const reloj = hora(s * 1000); mandos.textos([[reloj]].concat(ver.map(([q, i]) => [linea(q, i), solo ? '' : color(q.g)])), [reloj].concat(ver.map(([q, i]) => linea(q, i))).join(', '));
+}
+function acabarRepeticion() {
+  rep = null; siguiendo = null; mandos.cierra(); $('mapa').classList.remove('repitiendo'); $('repetir').textContent = '▶ Repetición';
+  pintarMarcas(); rutaEntera(1200);
+}
+$('repetir').addEventListener('click', repetir);
+
 // con varios corredores y uno elegido, el enlace que se manda es el suyo: quien lo abre ya lo va siguiendo
 const aCompartir = () => datos && datos.corredores.length > 1 ? datos.corredores.find(g => g.cid === elegido) : null;
 
@@ -138,7 +212,7 @@ function seguir() {
   const pos = sitio(g).pos, p = mapa.project(pos), c = mapa.getContainer(), x = p.x / c.clientWidth, y = p.y / c.clientHeight;
   if (x < 0.2 || x > 0.8 || y < 0.2 || y > 0.8) mapa.easeTo({ center: pos, duration: QUIETO ? 0 : 1500 });
 }
-function elegir(cid) { siguiendo = enlazado = null; elegido = elegido === cid ? null : cid; pintar(datos); if (elegido) verEnMapa(cid); else verParciales(); }
+function elegir(cid) { siguiendo = enlazado = null; elegido = elegido === cid ? null : cid; pintar(datos); if (elegido) verEnMapa(cid); else verParciales(); if (rep && !elegido) rutaEntera(900); }
 
 // las barras del ritmo de cada km del corredor elegido (se piden al servidor solo al elegirlo y al refrescar)
 async function verParciales() {
@@ -165,6 +239,7 @@ function verEnMapa(cid) {
   const m = marcas[cid];
   if (!mapa || !m) { $('aviso-posicion').hidden = false; return; }       // aún sin posición: no hay dónde ir
   siguiendo = cid;
+  if (rep) { rep.cam = null; if (QUIETO) siguiendo = null; document.getElementById('mapa').scrollIntoView({ block: 'center', behavior: QUIETO ? 'auto' : 'smooth' }); return; }      // la repetición ya lleva la cámara
   mapa.flyTo({ center: m.getLngLat(), zoom: Math.max(mapa.getZoom(), 14.5) });
   Object.keys(marcas).forEach(k => { if (k !== cid && marcas[k].getPopup().isOpen()) marcas[k].togglePopup(); });   // solo el del elegido
   const p = m.getPopup(); if (p && !p.isOpen()) m.togglePopup();
@@ -258,28 +333,13 @@ function deslizarRuta(m, k0, k1) {
   m._anim = requestAnimationFrame(paso);
 }
 function pintarMarcas() {
+  if (rep) return;      // en la repetición las mueve ella; al acabar se vuelven a poner donde estaban
   const pu = puestos(datos);
   // quien borró sus datos ya no viene en la lista: fuera también del mapa de quien lo tenía abierto
   for (const cid of Object.keys(marcas)) if (!datos.corredores.some(g => g.cid === cid)) { marcas[cid].remove(); delete marcas[cid]; }
   for (const g of datos.corredores) {
     if (g.lat == null) { if (marcas[g.cid]) { marcas[g.cid].remove(); delete marcas[g.cid]; } continue; }
-    if (!marcas[g.cid]) {
-      const el = document.createElement('div'); el.className = 'corredor-dir' + (g.situacion === 'en_meta' ? ' meta' : ''); el.textContent = iniciales(g.nombre); el.title = g.nombre; el.style.setProperty('--c', color(g));
-      const s0 = sitio(g);
-      marcas[g.cid] = new maplibregl.Marker({ element: el }).setLngLat(s0.pos).setPopup(new maplibregl.Popup({ offset: 16, closeButton: false }).setText(g.nombre)).addTo(mapa);
-      el.setAttribute('role', 'button'); el.setAttribute('aria-label', g.nombre);
-      marcas[g.cid]._km = s0.km;
-    } else {
-      const s1 = sitio(g), m = marcas[g.cid];
-      if (s1.km != null && m._km != null) deslizarRuta(m, m._km, s1.km);    // por el camino
-      else { deslizar(m, s1.pos); m._km = s1.km; }                           // fuera de la ruta o sin km: a su sitio real
-    }
-    marcas[g.cid].getPopup().setText((pu[g.cid] ? pu[g.cid] + 'º · ' : '') + g.nombre);
-    marcas[g.cid].getElement().style.zIndex = elegido === g.cid ? '20' : String(pu[g.cid] ? 10 - Math.min(pu[g.cid], 9) : 1);
-    marcas[g.cid].getElement().classList.toggle('elegido', elegido === g.cid);
-    const e2 = marcas[g.cid].getElement(); e2.classList.toggle('meta', g.situacion === 'en_meta');
-    if (!g.foto && e2.classList.contains('con-foto')) { e2.classList.remove('con-foto'); e2.style.backgroundImage = ''; e2.textContent = iniciales(g.nombre); }      // la quitó: fuera también de quien ya miraba
-    if (g.foto) { e2.classList.add('con-foto'); e2.style.backgroundImage = 'url(/d/' + ID + '/foto/' + g.cid + '.png?v=' + g.foto + ')'; e2.textContent = ''; }
+    marcar(g, pu);
   }
   desolapar();
   if (enlazado && acabada()) enlazado = null;                      // acabada, interesa el recorrido entero
@@ -288,6 +348,26 @@ function pintarMarcas() {
     mapa.jumpTo({ center: marcas[siguiendo].getLngLat(), zoom: Math.max(mapa.getZoom(), 14.5) }); marcas[siguiendo].togglePopup();
   }
   seguir();
+}
+// la ficha de un corredor en el mapa: se crea o va hasta su sitio nuevo
+function marcar(g, pu) {
+  if (!marcas[g.cid]) {
+    const el = document.createElement('div'); el.className = 'corredor-dir' + (g.situacion === 'en_meta' ? ' meta' : ''); el.textContent = iniciales(g.nombre); el.title = g.nombre; el.style.setProperty('--c', color(g));
+    const s0 = sitio(g);
+    marcas[g.cid] = new maplibregl.Marker({ element: el }).setLngLat(s0.pos).setPopup(new maplibregl.Popup({ offset: 16, closeButton: false }).setText(g.nombre)).addTo(mapa);
+    el.setAttribute('role', 'button'); el.setAttribute('aria-label', g.nombre);
+    marcas[g.cid]._km = s0.km;
+  } else {
+    const s1 = sitio(g), m = marcas[g.cid];
+    if (s1.km != null && m._km != null) deslizarRuta(m, m._km, s1.km);    // por el camino
+    else { deslizar(m, s1.pos); m._km = s1.km; }                           // fuera de la ruta o sin km: a su sitio real
+  }
+  marcas[g.cid].getPopup().setText((pu[g.cid] ? pu[g.cid] + 'º · ' : '') + g.nombre);
+  marcas[g.cid].getElement().style.zIndex = elegido === g.cid ? '20' : String(pu[g.cid] ? 10 - Math.min(pu[g.cid], 9) : 1);
+  marcas[g.cid].getElement().classList.toggle('elegido', elegido === g.cid);
+  const e2 = marcas[g.cid].getElement(); e2.classList.toggle('meta', g.situacion === 'en_meta');
+  if (!g.foto && e2.classList.contains('con-foto')) { e2.classList.remove('con-foto'); e2.style.backgroundImage = ''; e2.textContent = iniciales(g.nombre); }      // la quitó: fuera también de quien ya miraba
+  if (g.foto) { e2.classList.add('con-foto'); e2.style.backgroundImage = 'url(/d/' + ID + '/foto/' + g.cid + '.png?v=' + g.foto + ')'; e2.textContent = ''; }
 }
 
 // la línea del recorrido; si con mala cobertura no llegó a ponerse al cargar, se pone en la siguiente actualización
@@ -443,12 +523,12 @@ fetch('/api/invitado/yo', { credentials: 'same-origin' }).then(r => r.ok ? r.jso
   return fetch('/api/invitado/directos', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null);
 }).then(d => {
   const c = d && (d.directos || []).find(x => x.id === ID && x.invitacion); if (!c) return;
-  const b = document.createElement('button'); b.type = 'button'; b.className = 'boton'; b.textContent = 'Invitar a correr';
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'boton'; b.id = 'invitar'; b.textContent = 'Invitar a correr';
   b.addEventListener('click', async () => {
     window.compartirEnlace(document.title + ' · apúntate', location.origin + '/d/' + ID + '#unirse=' + c.invitacion, b, 'Invitación copiada');
   });
   $('compartir').after(b);
-  const p = document.createElement('p'); p.className = 'autor'; p.textContent = '«Compartir»: para que te sigan. «Invitar»: para que corra contigo y salga en el mapa.';
+  const p = document.createElement('p'); p.className = 'autor'; p.id = 'invitar-nota'; b.hidden = p.hidden = acabada(); p.textContent = '«Compartir»: para que te sigan. «Invitar»: para que corra contigo y salga en el mapa.';
   $('compartir').parentNode.after(p);
 }).catch(() => {});
 

@@ -405,3 +405,23 @@ body.portada .item-gpx .mini-gpx { padding: 8px 16px 16px; margin-top: auto; tex
   .hero-botones:has(> :nth-child(2):last-child), .ruta .cab .acciones:not([hidden]) { display: grid; grid-template-columns: 1.25fr 1fr; gap: 8px; width: 100%; }
   .hero-botones:has(> :nth-child(2):last-child) > .boton-hero, .ruta .cab .acciones > .boton { padding-inline: 6px; text-align: center; font-size: clamp(.95rem, 4vw, 1.1rem); }
 }
+
+/* (v2.36) en el móvil cabían una carrera y pico por pantalla: el dibujo, pequeño y a la derecha; los botones, a lo ancho */
+@media (max-width: 699px) {
+  .ficha-grande, #rutas.rejilla .ficha-grande { display: grid; grid-template-columns: minmax(0, 1fr) 104px; align-items: start; gap: 8px 14px; padding: 16px; }
+  .ficha-grande > .hero-txt { display: contents; }
+  .ficha-grande > .hero-txt > * { grid-column: 1; }
+  .ficha-grande > .hero-txt > :is(.hero-botones, .acciones, .hero-linea, .mini-perfil) { grid-column: 1 / -1; max-width: none; margin-bottom: 0; }
+  .ficha-grande > .hero-traza, #rutas.rejilla .ficha-grande > .hero-traza { grid-column: 2; grid-row: 1 / 4; order: 0; display: grid; place-items: center; height: 104px; margin: 0; padding: 8px; }
+  .ficha-grande .pill-hero { justify-self: start; padding: 0; background: none; color: var(--suave); }
+  .ficha-grande .hero-titulo { font-size: 1.5rem; }
+  .ficha-grande .hero-cifras, #rutas.rejilla .ficha-grande .hero-cifras { gap: 6px 20px; margin: 0; }
+  .ficha-grande .hero-cifras .cifra b, #rutas.rejilla .hero-cifras .cifra b { font-size: 1.6rem; }
+  body.portada #carreras, body.portada #directos, body.portada #rutas { gap: 10px; }
+  body.portada .item-gpx .fila, body.portada #directos > .fila { grid-template-columns: auto minmax(0, 1fr) 88px; grid-template-areas: "nombre nombre traza" "c1 c2 traza"; gap: 8px 22px; padding: 14px 16px; }
+  body.portada .fila .cifra { grid-area: c1; min-width: 0; }
+  body.portada .fila .cifra + .cifra { grid-area: c2; }
+  body.portada .fila .traza { height: 88px; align-self: center; }
+  body.portada .fila:has(> .traza[hidden]) { grid-template-areas: "nombre nombre nombre" "c1 c2 c2"; }
+  body.portada .item-gpx .mini-gpx { padding: 0 16px 14px; }
+}

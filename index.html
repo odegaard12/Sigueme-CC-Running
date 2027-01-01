@@ -54,8 +54,8 @@
 <link rel="preconnect" href="https://s3.amazonaws.com" crossorigin>
 <link rel="preload" href="/fonts/anton.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/lib/maplibre-gl-4.7.1.css">
-<link rel="stylesheet" href="/directo.css?v=33">
-<link rel="stylesheet" href="/mapa.css?v=3">
+<link rel="stylesheet" href="/directo.css?v=34">
+<link rel="stylesheet" href="/mapa.css?v=4">
 <link rel="stylesheet" href="/menu.css?v=6">
 </head>
 <body>
@@ -128,12 +128,6 @@
         <button class="mapa-btn" id="btn-recenter" type="button" title="Seguir al corredor" aria-label="Seguir al corredor" aria-pressed="false"></button>
         <div class="mapa-vista en3d" id="btn-vista" role="group" aria-label="Vista del mapa"><button type="button" aria-pressed="false">2D</button><button type="button" aria-pressed="true">3D</button></div>
       </div>
-      <div class="rep-barra" id="rep-barra" role="group" aria-label="Repetición" hidden>
-        <p><b id="rep-hora"></b><span id="rep-km"></span><span id="rep-ritmo"></span><span id="rep-alto"></span></p>
-        <button type="button" id="rep-pausa" aria-label="Pausa"></button>
-        <input type="range" id="rep-punto" min="0" max="1000" value="0" aria-label="Momento de la carrera">
-        <button type="button" id="rep-vel" title="Velocidad de la repetición" aria-label="Velocidad">1×</button>
-      </div>
       <div class="leyenda" hidden>
         <span data-tipo="normal"><i style="background:#d9f24a"></i>avituallamiento</span>
         <span data-tipo="principal" hidden><i style="background:#e08a3a"></i>avituallamiento principal</span>
@@ -202,7 +196,7 @@
 
 
 
-<script src="/marca-usuario.js?v=28"></script>
-<script src="/app.js?v=125"></script>
+<script src="/marca-usuario.js?v=29"></script>
+<script src="/app.js?v=126"></script>
 </body>
 </html>

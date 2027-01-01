@@ -70,7 +70,7 @@ function pintarCarrera() {
   // la carrera, en casillas: solo las que tienen dato
   const datos = document.getElementById('ficha-carrera');
   if (datos) {
-    const fecha = c.fecha ? new Date(c.fecha + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) : '';
+    const fecha = c.fecha ? new Date(c.fecha + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short', ...(c.fecha.startsWith(new Date().getFullYear()) ? {} : { year: 'numeric' }) }) : '';
     const casillas = [['Carrera', c.nombre], ['Modalidad', c.modalidad],
       ['Distancia', c.distancia_km ? num(c.distancia_km, c.distancia_km % 1 ? 1 : 0) + ' km' : ''],
       ['Desnivel', c.desnivel_m ? '+' + miles(c.desnivel_m) + ' m' : ''],
@@ -331,7 +331,7 @@ function quitarPantallaDeCarga() {
 // cámara se va con él desde ahí.
 function entrarEn3D() {
   if (!mapReady || !chinchetasPuestas) return;
-  if (map3d.areTilesLoaded() && !map3d.getTerrain() && !repitiendo) relieveVivo();
+  if (map3d.areTilesLoaded() && !map3d.getTerrain()) relieveVivo();
   if (enDirecto) autoSeguirDirecto();
   if (!vista3d || tocoElMapa || volando || map3d.getPitch() > 1) return;
   if (siguiendo) { if (!map3d.isMoving()) map3d.jumpTo({ pitch: 50, bearing: -20 }); return; }
@@ -366,7 +366,8 @@ function ponerSombras() {
   }
 }
 
-function relieveVivo() { const m = map3d, t = m.getTerrain(); window.moverRelieve(m, 'terrain', t ? t.exaggeration : 0.1, 1.4, 1600, null, () => m === map3d && !repitiendo); ponerSombras(); }
+// (en la repetición, no: dándole antes de que el mapa acabara de cargar, el relieve entraba a mitad y se quedaba puesto; lo pone ella al acabar)
+function relieveVivo() { if (repitiendo) return; const m = map3d, t = m.getTerrain(); window.moverRelieve(m, 'terrain', t ? t.exaggeration : 0.1, 1.4, 1600, null, () => m === map3d && !repitiendo); ponerSombras(); }
 setInterval(() => { if (mapReady && map3d.getLayer('sombras')) ponerSombras(); }, 10 * 60 * 1000);       // el sol se mueve
 
 function buildMap3D() {
@@ -1957,9 +1958,7 @@ function pintarResultado() {
 // ---------- Repetición ----------
 // La carrera entera en un minuto (hasta 90 s las largas): la foto va siempre por el trazado y la cámara la acompaña, girando con la ruta.
 // Se puede parar, ir a cualquier punto y acelerar. Con «reducir movimiento», o si el móvil no da para tanto, la ruta entera quieta.
-const VELOCIDADES = [1, 2, 4];
-let rep = null;
-const $rep = id => document.getElementById('rep-' + id);
+let rep = null, mandos = null;
 function rutaEntera(ms) {
   if (mapReady && routeBounds) map3d.fitBounds([[routeBounds[0], routeBounds[1]], [routeBounds[2], routeBounds[3]]],
     { padding: 30, pitch: vista3d ? 50 : 0, bearing: vista3d ? -20 : 0, duration: QUIETO ? 0 : ms });
@@ -1968,12 +1967,6 @@ const altitudEn = km => {
   const p = lastEleData && lastEleData.profile; if (!p || p.length < 2) return null;
   return p[Math.min(p.length - 1, Math.max(0, Math.round(km / p[p.length - 1].d * (p.length - 1))))].ele;
 };
-function pintarPausa() {
-  const b = $rep('pausa'); b.innerHTML = rep.parada
-    ? '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg>'
-    : '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z" fill="currentColor"/></svg>';
-  b.setAttribute('aria-label', rep.parada ? 'Seguir con la repetición' : 'Pausa');
-}
 function repetirCarrera() {
   if (repitiendo) { acabarRepeticion(); return; }
   calcularKmsTraza();
@@ -1986,12 +1979,13 @@ function repetirCarrera() {
   // el zoom sale de lo deprisa que va: lo que cabe en pantalla son unos 9 s de película
   const lado = Math.min(map3dDiv.clientWidth, map3dDiv.clientHeight - 160) || 300;
   const zoom = Math.max(10.5, Math.min(15, Math.log2(78271.5 * Math.cos(routeLatLon[0][0] * Math.PI / 180) * lado / (kmS * 9000))));
-  rep = { tr, eje, total, real: (resultado.distancia_km || total) / total, dura, zoom, u: 0, i: 0, vel: 1, parada: false, antes: 0, espera: QUIETO ? 0 : 1.3, cam: null, lentos: 0, vistos: 0, texto: 0, pasados: -1 };
+  rep = { tr, eje, total, real: (resultado.distancia_km || total) / total, dura, zoom, i: 0, antes: 0, espera: QUIETO ? 0 : 1.3, cam: null, lentos: 0, vistos: 0, texto: 0, pasados: -1 };
   repitiendo = true;
   boton.innerHTML = '<span class="ico">■</span><span class="txt"> Parar</span>';
   boton.setAttribute('aria-label', 'Parar la repetición');
   document.querySelector('.map-wrap').classList.add('repitiendo');
-  $rep('barra').hidden = false; $rep('punto').value = 0; $rep('vel').textContent = '1×'; pintarPausa();
+  mandos = mandos || window.mandosRepeticion(document.querySelector('.map-wrap')); mandos.alTirar = () => { if (rep) { rep.espera = 0; rep.texto = 0; } };
+  mandos.abre();
   idxRecorridoPintado = -1; pixelPerfilPintado = null; ultimoRepintadoPesado = 0;
   marcadoresConPopup.forEach(m => { const p = m.getPopup(); if (p) p.remove(); });
   marcarSiguiendo(mapReady && !QUIETO);
@@ -2032,8 +2026,8 @@ function pasoRepeticion(ahora) {
   if (!repitiendo) return;
   const crudo = rep.antes ? (ahora - rep.antes) / 1000 : 0, dt = Math.min(0.1, crudo); rep.antes = ahora;
   if (rep.espera > 0) rep.espera -= dt;      // la cámara llega a la salida antes de que eche a andar
-  else if (!rep.parada && !rep.tirando) rep.u = Math.min(1, rep.u + dt * rep.vel / rep.dura);
-  const { t, km } = estadoEn(rep.u), f = factorKm || 1;
+  else mandos.avanza(dt, rep.dura);
+  const { t, km } = estadoEn(mandos.u), f = factorKm || 1;
   if (km < currentKm - 0.01) { ultimoRepintadoPesado = 0; idxRecorridoPintado = -1; }      // hacia atrás: la línea se recoge ya
   pintarProgreso(km, pointAtKm(km / f), km * rep.real);
   if (siguiendo && mapReady) {
@@ -2043,7 +2037,7 @@ function pasoRepeticion(ahora) {
     rep.lentos = Math.max(rep.lentos, rep.lentos < -1e6 ? -1e9 : 0);
   } else rep.cam = null;
   if (ahora - rep.texto > 150) { rep.texto = ahora; textosRepeticion(t, km); }
-  if (rep.u >= 1 && !rep.parada && !rep.tirando) { rep.fin = rep.fin || ahora; if (ahora - rep.fin > 900) { acabarRepeticion(); return; } } else rep.fin = 0;
+  if (mandos.acabada()) { rep.fin = rep.fin || ahora; if (ahora - rep.fin > 900) { acabarRepeticion(); return; } } else rep.fin = 0;
   requestAnimationFrame(pasoRepeticion);
 }
 function textosRepeticion(t, km) {
@@ -2051,10 +2045,8 @@ function textosRepeticion(t, km) {
   const ritmo = ritmoEn(km), alto = altitudEn(km);
   ponerTexto('m-time', fmtHM(t));
   ponerTexto('aviso-titulo', [hora, 'km ' + num(km * rep.real)].filter(Boolean).join(' · '));
-  ponerTexto('rep-hora', hora || fmtHM(t)); ponerTexto('rep-km', 'km ' + num(km * rep.real));
-  ponerTexto('rep-ritmo', ritmo && ritmo < 1500 ? ritmoTxt(ritmo) : 'parado'); ponerTexto('rep-alto', alto == null ? '' : Math.round(alto) + ' m');
-  const punto = $rep('punto'); if (!rep.tirando) punto.value = Math.round(rep.u * 1000);
-  punto.style.setProperty('--hecho', (rep.u * 100).toFixed(1) + '%'); punto.setAttribute('aria-valuetext', [hora, 'kilómetro ' + num(km * rep.real)].filter(Boolean).join(', '));
+  const ritmoYa = ritmo && ritmo < 1500 ? ritmoTxt(ritmo) : 'parado', kms = num(km * rep.real);
+  mandos.textos([[hora || fmtHM(t)], ['km ' + kms], [ritmoYa], [alto == null ? '' : Math.round(alto) + ' m']], [hora, 'kilómetro ' + kms].filter(Boolean).join(', '));
   // las chinchetas que va pasando dan un salto y dicen a qué hora
   const pasos = resultado.pasos || [];
   aidStations.forEach(s => {
@@ -2070,17 +2062,13 @@ function acabarRepeticion() {
   repitiendo = false; rep = null;
   boton.innerHTML = '<span class="ico">▶</span><span class="txt"> Repetición</span>';
   boton.setAttribute('aria-label', 'Ver la carrera en 1 minuto');
-  document.querySelector('.map-wrap').classList.remove('repitiendo'); $rep('barra').hidden = true;
+  document.querySelector('.map-wrap').classList.remove('repitiendo'); mandos.cierra();
   document.querySelectorAll('#pasos li').forEach(li => li.classList.remove('actual'));
   aidStations.forEach(s => s.el && s.el.classList.remove('pasada'));
   marcarSiguiendo(false); rutaEntera(1600);
-  if (mapReady && !QUIETO) relieveVivo();
+  if (mapReady) relieveVivo();
   pintarResultado();
 }
-$rep('pausa').addEventListener('click', () => { if (!rep) return; if (rep.u >= 1) { rep.u = 0; rep.parada = false; } else rep.parada = !rep.parada; pintarPausa(); });
-$rep('vel').addEventListener('click', e => { if (!rep) return; rep.vel = VELOCIDADES[(VELOCIDADES.indexOf(rep.vel) + 1) % VELOCIDADES.length]; e.currentTarget.textContent = rep.vel + '×'; });
-$rep('punto').addEventListener('input', e => { if (!rep) return; rep.tirando = true; rep.espera = 0; rep.u = e.target.value / 1000; rep.texto = 0; });
-$rep('punto').addEventListener('change', () => { if (rep) rep.tirando = false; });
 // mover el mapa a mano suelta la cámara; «Seguir» la vuelve a poner
 map3dDiv.addEventListener('mousedown', () => { if (repitiendo) marcarSiguiendo(false); });
 map3dDiv.addEventListener('wheel', () => { if (repitiendo && !map3d.cooperativeGestures.isEnabled()) marcarSiguiendo(false); }, { passive: true });

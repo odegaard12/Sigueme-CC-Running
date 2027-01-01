@@ -4,6 +4,26 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.36.0
+
+**La repetición, también con varios corredores**
+
+- En una carrera de varios ya terminada hay un botón «Repetición»: salen todos a la vez por el recorrido, con la hora, quién va primero y a cuánto van los demás.
+- Lleva los mismos mandos que la de una carrera: pausa, ir a cualquier momento y velocidad. Si eliges a un corredor, la cámara va con él.
+- Quien se retiró no sale: al retirarse dejó de verse en el mapa.
+
+**En el móvil cabe más**
+
+- Las carreras y las rutas salen en tarjetas más bajas, con el dibujo pequeño a la derecha. Cabía una por pantalla.
+
+**Arreglos**
+
+- Soltar la barra de la repetición justo donde estaba la dejaba parada.
+- Darle a «Repetición» antes de que el mapa acabara de cargar la hacía ir a saltos.
+- La ficha de una carrera de otro año dice el año.
+- El lector de pantalla dice a qué velocidad va la repetición.
+- Terminada la carrera ya no sale «Invitar a correr».
+
 ## v2.35.0
 
 **La repetición de una carrera, rehecha**

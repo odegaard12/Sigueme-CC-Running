@@ -1,5 +1,5 @@
 """La repetición de una carrera terminada: la foto va siempre por el trazado, aunque el GPS baile, haya una parada larga o el recorrido
-pase dos veces por el mismo sitio; pausa, salto a otro momento, velocidad y final. Necesita Playwright (no corre en la CI)."""
+pase dos veces por el mismo sitio; pausa, salto a otro momento, velocidad y final. (La de varios, en repeticion_varios.py.) Necesita Playwright (no corre en la CI)."""
 import atexit, json, math, random, shutil, subprocess, sys, time, urllib.request
 from playwright.sync_api import sync_playwright
 from comun import RAIZ, carpeta, puerto_libre, terminar
@@ -50,8 +50,13 @@ with sync_playwright() as p:
         for _ in range(100):
             if g.evaluate("() => mapReady && !!map3d.getSource('punta') && routeLatLon.length > 0"): break
             g.wait_for_timeout(200)
-        g.wait_for_timeout(2500); return g
+        g.wait_for_timeout(2500)
+        for _ in range(60):      # quieto del todo: mientras sube el relieve, la foto va un fotograma por detrás
+            if g.evaluate("() => (map3d.getTerrain() || {}).exaggeration === 1.4 && !map3d.isMoving() && map3d.areTilesLoaded()"): break
+            g.wait_for_timeout(200)
+        g.wait_for_timeout(300); return g
     pon = lambda g, v: g.evaluate("v => { const e = document.getElementById('rep-punto'); e.value = v; e.dispatchEvent(new Event('input')); e.dispatchEvent(new Event('change')); }", v)
+    suelta = lambda g, v: g.evaluate("v => { const e = document.getElementById('rep-punto'); e.value = v; e.dispatchEvent(new Event('input')); e.dispatchEvent(new Event('pointerup')); }", v)
     g = abre(390)
     ks = g.evaluate('() => { calcularKmsTraza(); return kmsTraza; }'); peor = max(abs(a - b) for a, b in zip(ks, verdad))
     ok(peor < .15 and all(b >= a for a, b in zip(ks, ks[1:])), f'cada punto del GPS cae en su sitio de la ruta, en la vuelta que toca (peor, {peor * 1000:.0f} m)')
@@ -59,14 +64,15 @@ with sync_playwright() as p:
     g.click('#btn-repeticion'); g.wait_for_timeout(2600); m = [g.evaluate(SEP) for _ in range(12) if not g.wait_for_timeout(250)]
     ok(max(x['foto'] for x in m) < 2 and max(x['punta'] for x in m) < 2, 'mientras corre, la foto y la punta azul van juntas por el trazado', m)
     ok(all(x['dentro'] for x in m) and m[-1]['km'] > m[0]['km'] and g.evaluate('siguiendo'), '  avanza y la cámara la acompaña', m)
-    ok(g.evaluate('map3d.getTerrain()') is None, '  sin relieve mientras dura, para que no vaya a saltos')
+    g.evaluate('relieveVivo()'); ok(g.evaluate('map3d.getTerrain()') is None, '  sin relieve mientras dura, para que no vaya a saltos, ni aunque el mapa acabe de cargar a mitad')
     g.click('#rep-pausa'); a = g.evaluate('currentKm'); g.wait_for_timeout(500); ok(g.evaluate('currentKm') == a and g.get_attribute('#rep-pausa', 'aria-label') == 'Seguir con la repetición', 'la pausa la para')
     pon(g, 700); g.wait_for_timeout(600); y = g.evaluate(SEP); ok(y['km'] > a + 1 and y['foto'] < 2, '  y se puede ir a otro momento', y)
     ok(g.evaluate("document.querySelector('.aid-pin.pasada') !== null") and '10:28' in g.evaluate("document.querySelector('.aid-pin.pasada').dataset.hora"), '  el avituallamiento pasado dice a qué hora')
     pon(g, 100); g.wait_for_timeout(600); y = g.evaluate(SEP); ok(y['km'] < 3 and y['punta'] < 2 and not g.evaluate("!!document.querySelector('.aid-pin.pasada')"), '  también hacia atrás: la línea y las chinchetas se recogen', y)
-    g.click('#rep-vel'); ok(g.inner_text('#rep-vel') == '2×', 'cambia de velocidad'); g.click('#btn-recenter'); ok(not g.evaluate('siguiendo'), '«Seguir» suelta la cámara'); g.click('#btn-recenter')
+    g.click('#rep-vel'); ok(g.inner_text('#rep-vel') == '2×' and g.get_attribute('#rep-vel', 'aria-label').startswith('2×'), 'cambia de velocidad, y se lee'); g.click('#btn-recenter'); ok(not g.evaluate('siguiendo'), '«Seguir» suelta la cámara'); g.click('#btn-recenter')
     if len(sys.argv) > 1: g.screenshot(path=sys.argv[1] + '-rep.png')
-    g.click('#rep-pausa'); pon(g, 985)
+    g.click('#rep-pausa'); suelta(g, 300); a = g.evaluate('currentKm'); g.wait_for_timeout(500); ok(g.evaluate('currentKm') > a, 'soltar la barra donde estaba no la deja parada')
+    pon(g, 985)
     for _ in range(60):
         if g.is_hidden('#rep-barra'): break
         g.wait_for_timeout(200)
@@ -76,4 +82,4 @@ with sync_playwright() as p:
     g.context.close(); g = abre(1200, reduced_motion='reduce'); g.click('#btn-repeticion'); g.wait_for_timeout(1500); y = g.evaluate(SEP)
     ok(not g.evaluate('siguiendo') and y['km'] > 0 and y['foto'] < 2 and g.evaluate("!!map3d.getTerrain()"), 'con «reducir movimiento», la ruta entera y la cámara quieta', y)
     ok(not fallos, 'sin errores', fallos); b.close()
-terminar(malos) if 'malos' in terminar.__code__.co_varnames else sys.exit(1 if malos else 0)
+terminar(malos)
