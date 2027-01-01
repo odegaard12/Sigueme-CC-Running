@@ -167,6 +167,23 @@ window.marcaUsuario();
   else window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); poner('Ponla en tu móvil para seguir la carrera con un toque.', () => { e.prompt(); cerrar(); }); });
 })();
 
+// el recorrido en pequeño, para las listas: puntos [lon, lat]
+window.trazaSvg = function (puntos) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg'); svg.setAttribute('viewBox', '0 0 100 70'); svg.setAttribute('aria-hidden', 'true');
+  if (!puntos || puntos.length < 2) return svg;
+  const k = Math.cos(puntos[0][1] * Math.PI / 180);
+  const xs = puntos.map(p => p[0] * k), ys = puntos.map(p => -p[1]);
+  const x0 = Math.min(...xs), y0 = Math.min(...ys), lado = Math.max(Math.max(...xs) - x0, Math.max(...ys) - y0) || 1, esc = 62 / lado;
+  const ox = (100 - (Math.max(...xs) - x0) * esc) / 2, oy = (70 - (Math.max(...ys) - y0) * esc) / 2;
+  const path = document.createElementNS(ns, 'path');
+  path.setAttribute('d', 'M' + puntos.map((p, i) => ((xs[i] - x0) * esc + ox).toFixed(1) + ',' + ((ys[i] - y0) * esc + oy).toFixed(1)).join(' L'));
+  path.setAttribute('fill', 'none'); path.setAttribute('stroke', 'currentColor'); path.setAttribute('stroke-width', '3');
+  path.setAttribute('stroke-linejoin', 'round'); path.setAttribute('stroke-linecap', 'round'); path.setAttribute('pathLength', '1');
+  svg.append(path);
+  return svg;
+};
+
 // El recorrido dibujado mientras llega el mapa, en el mismo sitio y con el mismo trazo que tendrá en él (Mercator, norte arriba):
 // el satélite aparece debajo y la línea no se mueve. «coords» en [lon, lat]; arriba y abajo, lo que tapan los botones y el perfil.
 window.croquisMapa = function (caja, coords, o) {
@@ -237,7 +254,19 @@ window.mandosRepeticion = function (caja) {
 // el relieve sube o baja poco a poco, a la vez que se inclina la cámara (de golpe, el mapa pegaba un salto). «vale» a false lo corta.
 window.moverRelieve = function (m, fuente, de, a, ms, fin, vale) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) ms = 0;
-  const t0 = performance.now(), pon = v => m.setTerrain(v ? { source: fuente, exaggeration: v } : null);
+  // ⚠️ setTerrain rehace el relieve entero (texturas y memoria de la gráfica) aunque solo cambie la altura: en cada fotograma iba a
+  // 2-3 imágenes por segundo. Se pone una vez y luego solo se le cambia la altura.
+  // Y cada marca preguntaba a la gráfica si la tapa un monte (la para en seco): aquí se ven siempre, así que no se pregunta.
+  if (window.maplibregl) maplibregl.Marker.prototype._updateOpacity = () => {};
+  // En cada vuelo la librería calcula bien la altura de la cámara y luego la pisa con la de antes de salir: en un monte de 700 m se quedaba
+  // abajo y la ruta se iba por arriba de la pantalla.
+  m.transformCameraUpdate = m.transformCameraUpdate || (() => m.terrain && m.isEasing() ? { elevation: m.transform.elevation } : {});
+  const t0 = performance.now(), pon = v => {
+    const t = m.terrain;
+    if (!v || !t || t.options.source !== fuente) { m.setTerrain(v ? { source: fuente, exaggeration: v } : null); return; }
+    if (!m.isEasing()) m.transform.elevation *= v / t.exaggeration;      // con la cámara quieta, sube y baja con el monte
+    t.exaggeration = t.options.exaggeration = v; m.painter.terrainFacilitator.dirty = true; m.fire('terrain'); m.triggerRepaint();
+  };
   const paso = ahora => {
     if (vale && !vale()) return;
     const t = ms ? Math.max(0, Math.min(1, (ahora - t0) / ms)) : 1;
@@ -246,6 +275,37 @@ window.moverRelieve = function (m, fuente, de, a, ms, fin, vale) {
   };
   if (ms) { pon(Math.max(.01, de)); requestAnimationFrame(paso); } else paso(t0);
 };
+
+// Las alturas públicas traen agujas de cientos de metros en los niveles de lejos (z 10 o menos): una salía en medio de la ría y torcía el
+// trazado. Lo que sobresale o se hunde de golpe respecto a sus cuatro lados se iguala al más cercano. Va en «transformRequest» del mapa.
+window.alturasLimpias = function (url) {
+  if (!/terrarium\/(\d|10)\//.test(url)) return;
+  if (!window.alturasLimpias.lista) { window.alturasLimpias.lista = true; maplibregl.addProtocol('alturas', bajarAlturas); }
+  return { url: url.replace('https', 'alturas') };
+};
+async function bajarAlturas(pide, corta) {
+  const r = await fetch(pide.url.replace('alturas', 'https'), { signal: corta.signal });
+  if (!r.ok) throw new Error('alturas: ' + r.status);
+  const crudo = await r.blob(), N = 256, lienzo = document.createElement('canvas'); lienzo.width = lienzo.height = N;
+  const c = lienzo.getContext('2d', { willReadFrequently: true }), tope = 100 * 2 ** (10 - +pide.url.match(/terrarium\/(\d+)/)[1]);
+  c.drawImage(await createImageBitmap(crudo), 0, 0);
+  const img = c.getImageData(0, 0, N, N), px = new Uint32Array(img.data.buffer), h = new Float32Array(N * N); let cambios = 0;
+  for (let i = 0, k = 0; i < h.length; i++, k += 4) h[i] = img.data[k] * 256 + img.data[k + 1] + img.data[k + 2] / 256;
+  const lado = (i, paso) => (i >= paso ? i - paso : i + paso);
+  for (let vuelta = 0, antes = -1; vuelta < 4 && cambios !== antes; vuelta++) {      // varias vueltas: a veces hay un pozo pegado a una aguja
+    antes = cambios;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const i = y * N + x, v = y * N, cerca = [v + lado(x, 2), v + (x < N - 2 ? x + 2 : x - 2), lado(y, 2) * N + x, (y < N - 2 ? y + 2 : y - 2) * N + x];
+      let alto = cerca[0], bajo = cerca[0];
+      for (const j of cerca) { if (h[j] > h[alto]) alto = j; if (h[j] < h[bajo]) bajo = j; }
+      const de = h[i] - h[alto] > tope ? alto : h[bajo] - h[i] > tope ? bajo : -1;
+      if (de >= 0) { h[i] = h[de]; px[i] = px[de]; cambios++; }
+    }
+  }
+  // (si salen cientos, no son agujas: es un navegador que falsea lo que se lee de un lienzo, y entonces va la pieza tal cual)
+  if (cambios && cambios < 200) { c.putImageData(img, 0, 0); return { data: await createImageBitmap(lienzo) }; }
+  return { data: await crudo.arrayBuffer() };
+}
 
 // «Privacidad» en el pie de todas las páginas (menos dentro del panel)
 (function () {

@@ -380,7 +380,7 @@ function ponerRuta(d) {
 
 function arrancarMapa(d) {
   const lons = d.ruta.map(p => p[0]), lats = d.ruta.map(p => p[1]);
-  mapa = new maplibregl.Map({ container: 'mapa', attributionControl: { compact: true }, cooperativeGestures: true, maxPitch: 62,
+  mapa = new maplibregl.Map({ container: 'mapa', transformRequest: window.alturasLimpias, attributionControl: { compact: true }, cooperativeGestures: true, maxPitch: 62,
     locale: { 'CooperativeGesturesHandler.WindowsHelpText': 'Usa Ctrl + rueda para hacer zoom', 'CooperativeGesturesHandler.MacHelpText': 'Usa ⌘ + rueda para hacer zoom',
       'CooperativeGesturesHandler.MobileHelpText': 'Mueve el mapa con dos dedos', 'NavigationControl.ZoomIn': 'Acercar', 'NavigationControl.ZoomOut': 'Alejar', 'Map.Title': 'Mapa' },
     style: { version: 8, sources: { sat: { type: 'raster', tileSize: 256, maxzoom: 18, attribution: 'Esri, Maxar, Earthstar Geographics',

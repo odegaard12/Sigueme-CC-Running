@@ -62,10 +62,64 @@ a { color: inherit; }
 .ficha-dorsal { display: grid; place-items: center; padding: 6px 10px; border-radius: var(--r1); background: var(--acento); color: var(--tinta); }
 .ficha-dorsal span { font-size: 0.7rem; font-weight: 800; text-transform: uppercase; }
 .ficha-dorsal b { font: 400 1.6rem/1 var(--display); }
-.ficha-carrera, .ficha-specs { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; margin: 12px 0 0; }
-.ficha-carrera > div, .ficha-specs > div { background: var(--sup2); border-radius: var(--r1); padding: 8px 10px; }
-.ficha-carrera dt, .ficha-specs dt { color: var(--suave); font-size: 0.8rem; }
-.ficha-carrera dd, .ficha-specs dd { margin: 0; font-weight: 700; }
+.ficha-specs { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; margin: 12px 0 0; }
+.ficha-specs > div { background: var(--sup2); border-radius: var(--r1); padding: 8px 10px; }
+.ficha-specs dt { color: var(--suave); font-size: 0.8rem; }
+.ficha-specs dd { margin: 0; font-weight: 700; }
+.ficha-sub:empty { display: none; }
+.ficha .cd-sec { margin: 20px 0 0; font-family: var(--display); font-weight: 400; text-transform: uppercase; }
+.ficha-total { display: flex; flex-wrap: wrap; gap: 10px 28px; margin: 16px 0 0; }
+.ficha-total > div { display: flex; flex-direction: column-reverse; }
+.ficha-total dt { color: var(--suave); font-size: 0.8rem; }
+.ficha-total dd { margin: 0; font: 400 1.6rem/1.25 var(--display); white-space: nowrap; }
+.ficha-esta p { margin: 6px 0 0; }
+.ficha-otras ul { list-style: none; margin: 8px 0 0; padding: 0; }
+.ficha-otras li + li { border-top: 1px solid var(--linea); }
+.ficha-otras li > * { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 2px 14px; padding: 10px 0; text-decoration: none; }
+.ficha-otras .mini { grid-row: 1 / span 2; height: 40px; }
+.ficha-otras .mini { color: var(--suave); }
+.ficha-otras .mini svg { width: 100%; height: 100%; }
+.ficha-otras [aria-current] .mini, .ficha-otras a:hover .mini { color: var(--acento); }
+@media (max-width: 599px) { .ficha { display: flex; flex-direction: column; } .ficha[hidden] { display: none; } .ficha-esta { order: 1; } .ficha-bici-bloque { order: 2; } .ficha-otras .cifras { display: none; } }
+.ficha-otras a .nombre { text-decoration: underline; text-decoration-color: var(--linea); text-underline-offset: 3px; }
+.ficha-otras a:hover .nombre { text-decoration-color: var(--acento); }
+.ficha-otras .nombre { font-weight: 700; }
+.ficha-otras [aria-current] .nombre::after { content: " · estás aquí"; color: var(--suave); font-weight: 400; }
+.ficha-otras .cuando, .ficha-otras .cifras { color: var(--suave); font-size: 0.85rem; }
+.ficha-otras .tiempo { order: 1; text-align: right; font-weight: 700; } .ficha-otras .cuando { order: 2; } .ficha-otras .cifras { order: 3; text-align: right; }
+.ficha-todas { display: inline-flex; align-items: center; min-height: 44px; }
+@media (min-width: 900px) {
+  .ficha:has(.ficha-otras:not([hidden])) { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); grid-template-rows: auto auto 1fr; column-gap: 40px; }
+  .ficha-total { gap: 12px 36px; } .ficha-total dd { font-size: 2.3rem; }
+  .ficha > * { grid-column: 1; }
+  .ficha { margin-bottom: 14px; }
+  .ficha > .ficha-otras { grid-column: 2; grid-row: 1 / span 6; }
+  .ficha-otras .cd-sec { margin-top: 0; }
+}
+
+/* kilómetro a kilómetro: la línea es la media; a un lado los más rápidos y al otro los más lentos. Tumbado en el móvil, de pie en el ordenador */
+.bloque-km { padding: 0 var(--m); }
+.km-sub { margin: 0 0 12px; color: var(--suave); font-size: 0.9rem; }
+.km-barras { list-style: none; margin: 0; padding: 14px 16px; background: var(--sup); border-radius: var(--r2); }
+.km-barras li { display: grid; grid-template-columns: 2.4em minmax(0, 1fr) 3.2em; align-items: center; gap: 10px; height: 26px; font-variant-numeric: tabular-nums; }
+.km-barras .km { color: var(--suave); font-size: 0.85rem; text-align: right; }
+.km-barras b { font-size: 0.9rem; text-align: right; }
+.km-barras i { position: relative; height: 100%; background: linear-gradient(var(--suave), var(--suave)) center / 1px 100% no-repeat; }
+.km-barras i::before { content: ""; position: absolute; top: 7px; bottom: 7px; width: calc(var(--v) * 50%); }
+.km-barras .rapido i::before { left: 50%; background: var(--acento); border-radius: 0 4px 4px 0; }
+.km-barras .lento i::before { right: 50%; background: #6f7d74; border-radius: 4px 0 0 4px; }
+.km-barras .mejor b { color: var(--texto); text-decoration: underline; text-decoration-color: var(--acento); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+@media (min-width: 900px) {
+  .km-barras { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 2px; padding: 18px 20px 14px; }
+  .km-barras li { grid-template-columns: none; grid-template-rows: auto 150px auto; gap: 6px; height: auto; justify-items: center; border-radius: var(--r1); }
+  .km-barras li:hover { background: var(--sup2); }
+  .km-barras b { order: -1; font-size: clamp(0.72rem, 0.9vw, 0.95rem); }
+  .km-barras .km { order: 1; }
+  .km-barras i { width: 100%; background: linear-gradient(var(--suave), var(--suave)) center / 100% 1px no-repeat; }
+  .km-barras i::before { top: auto; bottom: auto; left: 50% !important; right: auto !important; width: min(60%, 24px); height: calc(var(--v) * 50%); transform: translateX(-50%); }
+  .km-barras .rapido i::before { bottom: 50%; border-radius: 4px 4px 0 0; }
+  .km-barras .lento i::before { top: 50%; border-radius: 0 0 4px 4px; }
+}
 .ficha-bici-bloque h3 { font: 400 1.15rem/1 var(--display); text-transform: uppercase; margin: 16px 0 0; }
 .aviso-resultado { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 12px; }
 .aviso-titulo { grid-column: 1; margin: 0; font: 400 clamp(1.4rem, 5vw, 2rem)/1.14 var(--display); text-transform: uppercase; }
@@ -225,9 +279,7 @@ footer p { margin: 0 0 6px; }
   .panel-pc { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 24px; align-items: start; margin-top: 16px; }
   .map-wrap { margin-top: 0; }
   #map3d { height: clamp(420px, calc(100dvh - 290px), 820px); max-height: none; }
-  .lateral { position: sticky; top: 12px; max-height: calc(100dvh - 24px); overflow-y: auto; padding-right: 4px; }
-  /* sigue más abajo: el degradado se queda pegado al borde mientras quede lista, y al final cae debajo de todo */
-  .lateral::after { content: ""; position: sticky; bottom: 0; display: block; height: 40px; background: linear-gradient(transparent, var(--fondo)); pointer-events: none; }
+  .columna-mapa { position: sticky; top: 12px; }      /* con una lista larga al lado, el mapa se queda a la vista */
   .lateral > .bloque-cd:first-child .cd-sec { margin-top: 0; }
 }
 
@@ -236,52 +288,35 @@ footer p { margin: 0 0 6px; }
 .map-wrap::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; height: 190px; background: linear-gradient(transparent, rgba(14, 17, 16, .78)); pointer-events: none; }
 .map-wrap > .leyenda { position: absolute; left: 14px; top: 64px; z-index: 3; margin: 0; max-width: 70%; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9); pointer-events: none; }
 
-/* ---------- ordenador: cabecera fina y mapa + datos llenando la pantalla, sin hueco ni desplazamiento de página ---------- */
+/* ---------- ordenador: el mapa casi llena la pantalla y debajo asoma lo siguiente, para que se vea que la página sigue ---------- */
 @media (min-width: 900px) and (min-height: 600px) {
-  body { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
-  body > * { flex: none; }
-  .cd-titulo { min-width: 0; margin: 0; font-size: 1.55rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .cd-datos { padding: 0; flex-wrap: nowrap; white-space: nowrap; }
-  .aviso-resultado { display: flex; align-items: center; gap: 14px; margin: 0 var(--m) 10px; padding: 8px 16px; }
+  .aviso-resultado { display: flex; align-items: center; gap: 14px; margin: 0 var(--m) 14px; padding: 8px 16px; }
   .aviso-titulo { font-size: 1.25rem; }
   .aviso-sub { flex: 1; }
   .btn-repeticion { min-height: 38px; margin: 0; }
-  .panel-pc { flex: 1 1 0; min-height: 0; margin-top: 0; padding-bottom: 10px; align-items: stretch; }
-  .columna-mapa { display: flex; flex-direction: column; min-height: 0; }
-  .map-wrap { flex: 1; min-height: 0; margin: 0; }
-  #map3d { height: 100%; max-height: none; min-height: 0; }
+  .panel-pc { margin-top: 0; }
+  #map3d { height: max(420px, calc(100dvh - 200px)); }
+  .aviso-resultado:not([hidden]) ~ main #map3d { height: max(420px, calc(100dvh - 264px)); }
   .map-hint { display: none; }
-  .lateral { position: static; max-height: none; height: 100%; min-height: 0; overflow-y: auto; }
-  .lateral::after { display: none; }
-  footer { padding: 4px var(--m) 6px; font-size: 0.7rem; }
-  footer p { margin: 0; }
 }
 @media (max-width: 899px) {
   .map-wrap > .leyenda { font-size: 0.75rem; gap: 2px 10px; max-width: 92%; }
 }
 
-/* ordenador: el mapa llega hasta abajo (sin franja) y la barra solo lleva título, menú y botones; las cifras ya están en la columna */
-@media (min-width: 900px) and (min-height: 600px) {
-  .panel-pc { padding-bottom: 0; }
-  .map-wrap { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
-  .cd-datos { display: none; }
-  .lateral > footer { padding: 14px 0 0; text-align: left; }
-}
 
 
 /* mismo sistema que la parte pública: botón 48 px, esquinas 8 px, Anton 18,4 px; títulos 44,8 / 20 px; cabecera 56 px */
 .btn-repeticion { font: 400 1.15rem/1 var(--display) !important; text-transform: uppercase; letter-spacing: .03em; border-radius: 8px; }
 .cd-sec { font-size: 1.25rem; }
 
-/* (v2.4.2) que no se corten las tildes de las mayúsculas (la Ñ de «Camiños») en la barra fina */
-@media (min-width: 900px) and (min-height: 600px) { .cd-titulo { line-height: 1.25; padding-top: 4px; } }
 
 /* (v2.4.8) ordenador: la misma cabecera que el resto de la web; debajo, el título y cuándo llegó el último dato */
 @media (min-width: 900px) and (min-height: 600px) {
   .cd-cab { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 20px; padding: 0 var(--m) 10px; }
   .cd-barra { grid-column: 1 / -1; padding: 0; }
-  .cd-linea { display: flex; align-items: center; gap: 14px; min-width: 0; }
-  .cd-datos { display: flex; flex: none; }
+  .cd-linea { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-width: 0; }
+  .cd-titulo { margin: 0; font-size: 2rem; line-height: 1.25; }
+  .cd-datos { display: flex; flex: none; padding: 0; }
   .live-updated { margin: 0; }
   .cd-datos .cd-ruta { display: none; }
 }

@@ -4,6 +4,27 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.37.0
+
+**El mapa en 3D, fluido**
+
+- En un ordenador entraba a 5 imágenes por segundo; ahora va a 40-60, y girarlo también.
+- La repetición ya no se para cada segundo, y en el ordenador corre sobre los montes de verdad en vez de sobre un mapa plano.
+- En las rutas de monte la cámara sube y baja con el corredor: se quedaba a la altura de la salida y la foto se iba hacia arriba.
+- La ruta entera llena el mapa también en 3D, y al cambiar entre 2D y 3D se vuelve a encuadrar.
+- Fuera las agujas de cientos de metros que salían en medio del mar: eran fallos de los datos públicos de altura.
+
+**La página de una carrera, en el ordenador**
+
+- La página baja: la rueda sobre el mapa mueve la página y con Ctrl acerca el mapa. Hay botones de + y −.
+- El nombre de la carrera se lee entero.
+- Al entrar en una carrera, la página se funde con la anterior en vez de cortar.
+
+**Nuevo**
+
+- El ritmo de cada kilómetro, con la media, el mejor y los más lentos. Solo sale si hay tiempos reales del reloj.
+- «Mi ficha» suma todas las carreras (kilómetros, desnivel y tiempo) y lleva a cada una.
+
 ## v2.36.0
 
 **La repetición, también con varios corredores**

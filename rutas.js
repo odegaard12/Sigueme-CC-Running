@@ -8,20 +8,7 @@ const fecha = iso => { const [a, m, d] = String(iso || '').split('-'); return a 
 const tiempo = s => { if (!s) return ''; const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return (h ? h + 'h ' + String(m).padStart(2, '0') : m) + 'm'; };
 const ns = 'http://www.w3.org/2000/svg';
 
-function traza(puntos) {
-  const svg = document.createElementNS(ns, 'svg'); svg.setAttribute('viewBox', '0 0 100 70'); svg.setAttribute('aria-hidden', 'true');
-  if (!puntos || puntos.length < 2) return svg;
-  const k = Math.cos(puntos[0][1] * Math.PI / 180);
-  const xs = puntos.map(p => p[0] * k), ys = puntos.map(p => -p[1]);
-  const x0 = Math.min(...xs), y0 = Math.min(...ys), lado = Math.max(Math.max(...xs) - x0, Math.max(...ys) - y0) || 1, esc = 62 / lado;
-  const ox = (100 - (Math.max(...xs) - x0) * esc) / 2, oy = (70 - (Math.max(...ys) - y0) * esc) / 2;
-  const path = document.createElementNS(ns, 'path');
-  path.setAttribute('d', 'M' + puntos.map((p, i) => ((xs[i] - x0) * esc + ox).toFixed(1) + ',' + ((ys[i] - y0) * esc + oy).toFixed(1)).join(' L'));
-  path.setAttribute('fill', 'none'); path.setAttribute('stroke', 'currentColor'); path.setAttribute('stroke-width', '3');
-  path.setAttribute('stroke-linejoin', 'round'); path.setAttribute('stroke-linecap', 'round');
-  svg.append(path);
-  return svg;
-}
+const traza = window.trazaSvg;
 
 function cifra(valor, unidad) {
   const d = document.createElement('div'); d.className = 'cifra';

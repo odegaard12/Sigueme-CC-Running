@@ -38,17 +38,17 @@ srv = subprocess.Popen([sys.executable, 'server.py', str(PORT)], cwd=W, stdout=s
 for _ in range(60):
     try: urllib.request.urlopen(U + '/robots.txt', timeout=1); break
     except Exception: time.sleep(0.3)
-# en pantalla: cuánto se aparta la foto de su punto del trazado, y la punta de la línea azul de la foto (en píxeles)
+# en pantalla: cuánto se aparta la foto de su punto del trazado, y cuánto le falta a la línea azul para llegar a su borde (en píxeles)
 SEP = '''() => { const r = document.querySelector('.map3d-rider').getBoundingClientRect(), c = map3d.getCanvas().getBoundingClientRect(), q = pointAtKm(currentKm / factorKm), z = map3d.project([q[1], q[0]]);
-  const l = map3d.getSource('punta')._data.geometry.coordinates, f = map3d.project(l[l.length - 1] || [q[1], q[0]]);
-  return { km: currentKm, foto: Math.hypot(r.x + r.width / 2 - c.x - z.x, r.y + r.height / 2 - c.y - z.y), punta: Math.hypot(f.x - z.x, f.y - z.y), dentro: z.x > 0 && z.y > 0 && z.x < c.width && z.y < c.height }; }'''
+  const u = pointAtKm(lineaHasta / factorKm), f = map3d.project([u[1], u[0]]);
+  return { km: currentKm, foto: Math.hypot(r.x + r.width / 2 - c.x - z.x, r.y + r.height / 2 - c.y - z.y), punta: Math.hypot(f.x - z.x, f.y - z.y) - r.width / 2, dentro: z.x > 0 && z.y > 0 && z.x < c.width && z.y < c.height }; }'''
 with sync_playwright() as p:
     b = p.chromium.launch(args=['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist']); fallos = []
     def abre(w, **k):
         g = b.new_context(viewport={'width': w, 'height': 800}, locale='es-ES', service_workers='block', is_mobile=w < 700, has_touch=w < 700, **k).new_page(); g.on('pageerror', lambda e: fallos.append(str(e)[:200]))
         g.goto(U + '/2026-vueltas/', wait_until='domcontentloaded'); g.wait_for_selector('#btn-repeticion', state='visible', timeout=20000)
         for _ in range(100):
-            if g.evaluate("() => mapReady && !!map3d.getSource('punta') && routeLatLon.length > 0"): break
+            if g.evaluate("() => mapReady && !!map3d.getSource('traveled') && routeLatLon.length > 0"): break
             g.wait_for_timeout(200)
         g.wait_for_timeout(2500)
         for _ in range(60):      # quieto del todo: mientras sube el relieve, la foto va un fotograma por detrás
@@ -62,13 +62,13 @@ with sync_playwright() as p:
     ok(peor < .15 and all(b >= a for a, b in zip(ks, ks[1:])), f'cada punto del GPS cae en su sitio de la ruta, en la vuelta que toca (peor, {peor * 1000:.0f} m)')
     x = g.evaluate(SEP); ok(abs(x['km'] - ACABA) < .2 and x['foto'] < 2, 'sin darle, la foto está donde acabó de verdad, en la línea', x)
     g.click('#btn-repeticion'); g.wait_for_timeout(2600); m = [g.evaluate(SEP) for _ in range(12) if not g.wait_for_timeout(250)]
-    ok(max(x['foto'] for x in m) < 2 and max(x['punta'] for x in m) < 2, 'mientras corre, la foto y la punta azul van juntas por el trazado', m)
+    ok(max(x['foto'] for x in m) < 2 and max(x['punta'] for x in m) < 0, 'mientras corre, la foto va por el trazado y la línea azul llega siempre hasta debajo de ella', m)
     ok(all(x['dentro'] for x in m) and m[-1]['km'] > m[0]['km'] and g.evaluate('siguiendo'), '  avanza y la cámara la acompaña', m)
-    g.evaluate('relieveVivo()'); ok(g.evaluate('map3d.getTerrain()') is None, '  sin relieve mientras dura, para que no vaya a saltos, ni aunque el mapa acabe de cargar a mitad')
+    g.evaluate('relieveVivo()'); ok(g.evaluate('map3d.getTerrain()') is None, '  en el móvil, sin relieve mientras dura, ni aunque el mapa acabe de cargar a mitad')
     g.click('#rep-pausa'); a = g.evaluate('currentKm'); g.wait_for_timeout(500); ok(g.evaluate('currentKm') == a and g.get_attribute('#rep-pausa', 'aria-label') == 'Seguir con la repetición', 'la pausa la para')
     pon(g, 700); g.wait_for_timeout(600); y = g.evaluate(SEP); ok(y['km'] > a + 1 and y['foto'] < 2, '  y se puede ir a otro momento', y)
     ok(g.evaluate("document.querySelector('.aid-pin.pasada') !== null") and '10:28' in g.evaluate("document.querySelector('.aid-pin.pasada').dataset.hora"), '  el avituallamiento pasado dice a qué hora')
-    pon(g, 100); g.wait_for_timeout(600); y = g.evaluate(SEP); ok(y['km'] < 3 and y['punta'] < 2 and not g.evaluate("!!document.querySelector('.aid-pin.pasada')"), '  también hacia atrás: la línea y las chinchetas se recogen', y)
+    pon(g, 100); g.wait_for_timeout(600); y = g.evaluate(SEP); ok(y['km'] < 3 and y['punta'] < 0 and not g.evaluate("!!document.querySelector('.aid-pin.pasada')"), '  también hacia atrás: la línea y las chinchetas se recogen', y)
     g.click('#rep-vel'); ok(g.inner_text('#rep-vel') == '2×' and g.get_attribute('#rep-vel', 'aria-label').startswith('2×'), 'cambia de velocidad, y se lee'); g.click('#btn-recenter'); ok(not g.evaluate('siguiendo'), '«Seguir» suelta la cámara'); g.click('#btn-recenter')
     if len(sys.argv) > 1: g.screenshot(path=sys.argv[1] + '-rep.png')
     g.click('#rep-pausa'); suelta(g, 300); a = g.evaluate('currentKm'); g.wait_for_timeout(500); ok(g.evaluate('currentKm') > a, 'soltar la barra donde estaba no la deja parada')
