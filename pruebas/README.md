@@ -14,6 +14,7 @@ ejemplo del repo y un GPX inventado. No tocan nada fuera de esa carpeta.
 | `carga.py [N]` | N espectadores pidiendo el directo cada segundo mientras llegan posiciones. |
 | `rendimiento.py` | La web en un móvil lento (4G floja, CPU ×4): tiempos y errores de consola. Necesita Playwright. |
 | `panel_movil.py` | El panel desde un Android y un iPhone: conectar ese mismo móvil, «Mis rutas» sin huecos y los títulos. Necesita Playwright. |
+| `panel_corregir.py` | El panel sin carrera preparada: crear la siguiente, conectar su móvil y corregir una terminada, con la hora de paso. Necesita Playwright. |
 | `igpsport.py` | El directo con un ciclocomputador iGPSPORT inventado: enlace, carrera entera, cortes, relanzado y meta. Con `panel`, también el panel en un móvil (Playwright). |
 | `casos_dificiles.py` | Lo que pasa en una carrera de verdad: móvil encendido tarde, ida y vuelta, calentar en la línea, volver en coche, nadie la cierra. |
 | `botones.py` | Que cada botón haga lo que dice, en un móvil simulado (Playwright). |

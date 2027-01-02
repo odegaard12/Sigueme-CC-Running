@@ -155,7 +155,7 @@ ves todo lo publicado y puedes quitarlo.
   <img src="docs/capturas/mis-carreras.png" width="300" alt="Mis carreras: la carrera en directo con ver, invitar, mi móvil y mi foto, retirarme y borrar">
 </p>
 
-Desde **Mis carreras** (el panel o el acceso de un invitado) se crea una **carrera en directo** a partir de
+Con **+ Nueva carrera** en Mi panel (o desde **Mis rutas**, con acceso de invitado) se crea una **carrera en directo** a partir de
 una ruta: día y hora de salida, y sale sola en la portada y en `/d/<id>`, con el mapa y cada corredor
 (posición, km y tiempo, cada 10 s). Cada uno corre con **su** identificador, en su móvil:
 **Android** con la app Sígueme CC y **iPhone** con Traccar Client («Conectar el móvil» lo deja listo con un código QR).
@@ -168,6 +168,7 @@ una ruta: día y hora de salida, y sale sola en la portada y en `/d/<id>`, con e
 - **Avisos de subidas en iPhone**: con la web instalada en la pantalla de inicio, el servidor ve en qué km va el corredor y le
   manda por notificación cada subida, cima y el último km, y le avisa si se sale de la ruta (la pulsera los repite). Solo con cobertura; en Android los lanza
   la app sin cobertura. El botón «Enviar un aviso de prueba» sirve para que la app de la pulsera deje pasarlos.
+- **Corregir**: en Mi panel → Mis carreras, cada carrera terminada tuya se corrige: nombre, lugar, desnivel oficial y avituallamientos.
 - **GPX**: cada carrera terminada tiene su botón «Bajar el GPX» en Inicio y en Carreras.
 - **Ficha y fotos**: arriba de la página, la ficha de corredor (uno) o de corredores (varios), con la foto que cada uno sube si quiere
   (se recorta y reduce en su móvil, solo sale en esa carrera y se quita cuando quiera). Al tocar a uno, el mapa va a él.

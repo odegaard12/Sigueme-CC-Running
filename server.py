@@ -506,13 +506,14 @@ datos_lock = threading.Lock()      # carrera.json, avisos.json, ruta…: un camb
 def escribir_json(nombre, datos):
     """Atómico, como live.json: o el fichero viejo entero o el nuevo entero.
     Temporal con punto (no se sirve), .tmp (no se replica) y nombre único."""
-    fd, tmp = tempfile.mkstemp(dir=ROOT, prefix="." + nombre + ".", suffix=".tmp")
+    destino = os.path.join(ROOT, nombre)
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(destino), prefix="." + os.path.basename(nombre) + ".", suffix=".tmp")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump(datos, f, ensure_ascii=False, indent=1)
             f.flush()
             os.fsync(f.fileno())
-        herramienta("directos").reemplazar(tmp, os.path.join(ROOT, nombre))
+        herramienta("directos").reemplazar(tmp, destino)
     except BaseException:
         try:
             os.unlink(tmp)
@@ -660,10 +661,47 @@ def limpiar_carrera(d):
     return c, None
 
 
-def limpiar_avituallamientos(lista):
+def corregir_archivada(d):
+    """Nombre, lugar, desnivel oficial y avituallamientos de una carrera ya terminada. ValueError con lo que no vale."""
+    slug = str(d.get("slug") or "")
+    c, r = next(((c, r) for s, c, r in carreras_archivadas() if s == slug), ({}, {}))
+    if not c:
+        raise ValueError("esa carrera no existe")
+    nombre = _texto(d.get("nombre"), 80)
+    if not nombre:
+        raise ValueError("falta el nombre de la carrera")
+    try:
+        desnivel = _numero_en(d.get("desnivel_m"), 0, 50000)
+    except (TypeError, ValueError):
+        raise ValueError("el desnivel tiene que ser un número entre 0 y 50000")
+    carpeta = "carreras/" + slug + "/"
+    geo = leer_json(carpeta + "route.geojson") or {}
+    try:
+        total = float(geo["features"][0]["properties"]["distance_km"])
+    except (KeyError, IndexError, TypeError, ValueError):
+        total = float(c.get("distancia_km") or r.get("distancia_km") or 2000)
+    avit, error = limpiar_avituallamientos(d.get("avituallamientos"), total)      # km de la ruta: no siempre es la distancia que se corrió
+    if error:
+        raise ValueError(error)
+    antes = leer_json(carpeta + "aid_stations.json") or []
+    nueva = {k: v for k, v in dict(c, nombre=nombre, lugar=_texto(d.get("lugar"), 80), desnivel_m=None if desnivel is None else int(desnivel)).items()
+             if v not in (None, "")}
+    if avit != antes and r:
+        try:
+            r = dict(r, pasos=herramienta("generar_resultado").repasar(r, geo, antes, avit))
+        except (KeyError, IndexError, TypeError, ValueError):      # sin ruta o sin traza que se entienda: los pasos, como estaban
+            pass
+        else:
+            escribir_json(carpeta + "resultado.json", r)
+    escribir_json(carpeta + "aid_stations.json", avit)
+    escribir_json(carpeta + "carrera.json", nueva)
+    return {"carrera": nueva, "avituallamientos": avit, "pasos": r.get("pasos") or []}
+
+
+def limpiar_avituallamientos(lista, total=None):
     if not isinstance(lista, list) or len(lista) > 60:
         return None, "lista de avituallamientos no válida"
-    total = carrera().get("distancia_km") or 2000
+    total = total or carrera().get("distancia_km") or 2000
     salida = []
     try:
         for a in lista:
@@ -1022,6 +1060,7 @@ def invitado_de(cabecera_cookie):
 
 # --- acceso del dueño: equipo conocido, verificación en dos pasos y registro de accesos ---------------
 DISP_DIAS = 180
+ACCESO_MAL = "Usuario o clave incorrectos, o el acceso ha caducado"      # el mismo para todos: con dos textos se sabía cuál es el del dueño
 DOS_PASOS = ".dos_pasos.json"          # {secreto, ultimo, reserva}: oculto (no se sirve) y solo legible por el servicio
 ACCESOS = ".accesos.json"
 _dos_pasos_nuevo = {}                  # secreto enseñado en el panel y aún sin confirmar
@@ -3036,7 +3075,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             fallo_de(ip)
             apuntar_acceso(False, self.ip_cliente(), agente)
             print(f"[admin] clave incorrecta (login) desde {self.ip_cliente()}", flush=True)
-            return self._send_json(403, {"error": "Usuario o clave incorrectos"})
+            return self._send_json(403, {"error": ACCESO_MAL})
         if dos_pasos_activo() and not recordado:
             if not str(codigo2 or "").strip():
                 return self._send_json(401, {"error": "Escribe el código de tu app de verificación", "dos_pasos": True})
@@ -3079,6 +3118,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 fallo_de(ip)
                 return self._send_json(400, {"error": "Ese código no vale: escribe el que sale ahora en la app"})
             extra = {"reserva": reserva}
+            # móvil perdido, dos pasos quitados y puestos otra vez: el móvil viejo seguía «recordado» y no los pedía
+            cerrar_todas_las_sesiones()
+            cookies = self._galletas_dueno(False)              # este equipo sigue dentro
         elif accion == "dos_pasos_quitar":
             if not segundo_paso_ok(data.get("codigo")):
                 fallo_de(ip)
@@ -3127,7 +3169,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if not bien:
                 fallo_de(ip)
                 print(f"[invitado] acceso incorrecto desde {self.ip_cliente()}", flush=True)
-                self._send_json(403, {"error": "Usuario o código incorrecto, o el acceso ha caducado"})
+                self._send_json(403, {"error": ACCESO_MAL})
                 return
             acierto_de(ip)
             purgar_invitados()
@@ -3277,7 +3319,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 return
             if ruta == "/api/invitado/ruta":
                 r = inv.guardar_ruta(ROOT, usuario, d.get("id"), d.get("nombre"), d.get("avituallamientos"),
-                                     d.get("publica"), d.get("ocultar_m"), d.get("autor"))
+                                     d.get("publica"), d.get("ocultar_m"), d.get("autor"), d.get("desnivel_m"))
                 self._send_json(200 if r else 404, {"ok": True, "ruta": r} if r else {"error": "esa ruta no existe"})
                 return
             if ruta == "/api/invitado/borrar_cuenta":
@@ -3919,10 +3961,15 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         # la Pi de respaldo no recibe datos de carrera: la réplica desde la titular los borraría a los 20 s y el
         # móvil creería que llegaron. Con 503 el móvil o Traccar los guardan y reintentan (la titular los coge).
         # y tampoco borrados, altas ni retiradas: dirían «hecho» y volverían a aparecer
+        # ni entradas: el código de un solo uso gastado aquí volvía a valer en cuanto la réplica pisaba el fichero
         if (self.path.startswith("/api/gps") or self.path == "/api/plan" or (self.path.startswith("/api/invitado/")
-                and not self.path.startswith(("/api/invitado/login", "/api/invitado/logout")))
-                or self.path in ("/api/live", "/api/avatar") or self.path.startswith(("/api/gpx", "/api/fit"))) and not soy_titular():
+                and not self.path.startswith("/api/invitado/logout"))
+                or self.path in ("/api/live", "/api/login", "/api/avatar") or self.path.startswith(("/api/gpx", "/api/fit"))) and not soy_titular():
             self._send_json(503, {"error": "esta Pi no es la titular: reintenta"})
+            return
+        # otra web no puede meter a nadie en una cuenta ajena (lo que subiera después acabaría allí)
+        if self.path.startswith(("/api/login", "/api/invitado/login")) and self.mismo_origen() is False:
+            self._send_json(403, {"error": "origen no permitido"})
             return
         if self.path.startswith("/api/gps"):
             try:
@@ -4085,6 +4132,16 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if accion in ("guardar_carrera", "guardar_avituallamientos", "generar_avisos", "guardar_avisos"):
             with datos_lock:
                 self._preparar(accion, data)
+            return
+
+        if accion == "corregir_archivada":
+            try:
+                with datos_lock:
+                    hecho = corregir_archivada(data)
+            except ValueError as e:
+                self._send_json(400, {"error": str(e)})
+                return
+            self._send_json(200, dict(hecho, ok=True))
             return
 
         if accion == "gps_info":

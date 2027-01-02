@@ -257,7 +257,7 @@ class MainActivity : Activity() {
             Boton("Seguir la carrera") { retomarCortado = true; carrera() },
             Boton("Dejarlo parado") { retomarCortado = false; prefs.edit().putBoolean("en_marcha", false).apply() })
         // en marcha y sin GPS desde hace un minuto (Android lo relanzó sin ubicación): abrir la app lo recupera
-        if (Seguimiento.corriendo && System.currentTimeMillis() - Seguimiento.ultimaLectura > 60_000)
+        if (Seguimiento.corriendo && Seguimiento.ahoraReloj() - Seguimiento.ultimaLectura > 60_000)
             try { startForegroundService(Intent(this, Seguimiento::class.java)) } catch (e: Exception) {}
         // el plan al día cada vez que se abre con cobertura: así en la salida,
         // sin cobertura, va el último (sin diálogos si no hay red)
@@ -268,7 +268,7 @@ class MainActivity : Activity() {
     /** Se paró sin cobertura: lo guardado sale en cuanto se abre la app con red (antes se quedaba en el móvil para siempre). */
     private fun mandarLoQueQuede() {
         if (Seguimiento.corriendo || prefs.getString("url", null) == null || Seguimiento.bloqueado(this) ||
-            System.currentTimeMillis() < Seguimiento.esperaHasta || Seguimiento.pendientes(this) == 0) return
+            Seguimiento.ahoraReloj() < Seguimiento.esperaHasta || Seguimiento.pendientes(this) == 0) return
         val c = applicationContext
         thread { Seguimiento.enviarCola(c) }
     }
@@ -359,7 +359,7 @@ class MainActivity : Activity() {
     }
 
     private fun filaLista(ok: Boolean, txt: String, arreglo: () -> Unit) = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 10.px(), 0, 10.px())
+        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 10.px(), 0, 10.px()); minimumHeight = 48.px()
         addView(TextView(this@MainActivity).apply {
             text = if (ok) "✓" else "!"; gravity = Gravity.CENTER; textSize = 14f; typeface = Typeface.DEFAULT_BOLD
             setTextColor(fondoC); background = fondo(if (ok) verdeC else ambarC, 11)
@@ -563,7 +563,7 @@ class MainActivity : Activity() {
         val (cabecera, colorTexto, colorFondo) = when {
             cola > 0 && url == null -> Triple("Falta conectar la web · $cola puntos guardados", fondoC, ambarC)
             cola > 0 && Seguimiento.bloqueado(this) -> Triple("La web no acepta las posiciones · $cola guardadas", fondoC, ambarC)
-            !activo && cola > 0 -> Triple("Quedan $cola posiciones por mandar · salen solas con la app abierta y cobertura", fondoC, ambarC)
+            !activo && cola > 0 -> Triple("Quedan $cola posiciones por mandar · salen solas al volver la red", fondoC, ambarC)
             activo && prefs.getBoolean("retirado", false) -> Triple("Retirado en la web · tu posición no se enseña. Si ya no corres, para el seguimiento", fondoC, ambarC)
             activo && enviado < prefs.getLong("empezar_t", 0) && !Seguimiento.sinEnviar(this) -> Triple("", apagadoC, fondoC)
             cola > 0 && Seguimiento.sinEnviar(this) && Seguimiento.servidorCaido -> Triple("La web no responde · $cola puntos guardados · se reintenta solo", fondoC, ambarC)

@@ -406,5 +406,31 @@ def _minimizacion():
 _g = _minimizacion()
 ok(_g == [-1800, 600], f'solo se guarda lo que cae en la carrera: 4 h antes, 50 min tras el límite y 3 días después no ({_g})')
 
+# --- v2.38.0 ---------------------------------------------------------------------------------------------
+import preparar_ruta
+_mundo = ''.join(f'<trkpt lat="{(-1) ** i * 60}" lon="{i % 2 * 170}"><ele>{i % 3 * 100}</ele></trkpt>' for i in range(10))
+try:
+    preparar_ruta.preparar(f'<gpx><trk><trkseg>{_mundo}</trkseg></trk></gpx>'.encode())
+    _largo = 'aceptada'
+except ValueError as _e:
+    _largo = str(_e)
+ok('2000 km' in _largo, f'un GPX de 500 bytes que da vueltas al mundo no se acepta: bloqueaba la Pi ({_largo})')
+
+
+def _zona_oculta(usuario, cambios):
+    ida = [[-8.0, 42.0 + i * 0.0005] for i in range(101)]
+    with tempfile.TemporaryDirectory() as t10:
+        c, yo = _dir.crear(t10, usuario, 'Corredor', {'nombre': 'Recta', 'coords': ida, 'perfil': [], 'distancia_km': 5.5}, '2026-11-28', '19:30', lambda *a: {}, limite_h=3)
+        # la zona se pone DESPUÉS de crear la carrera compartida
+        pathlib.Path(t10, 'carrera.json').write_text(json.dumps({'fecha': '2026-11-28', 'hora_salida': '19:30', 'ocultar_m': 500, **cambios}), encoding='utf-8')
+        sal = _dir.salida(c).timestamp()
+        for i in range(12):
+            _dir.recibir(t10, yo['ident'], [{'t': sal + 120 + i * 10, 'lat': 42.0005 + i * 0.00025, 'lon': -8.0}], ahora=sal + 121 + i * 10)
+        return _dir.publico(t10, c['id'], ahora=sal + 240)['corredores'][0]
+_z = _zona_oculta('dueno', {})
+ok('lat' not in _z and _z['km'] == 0, 'la zona oculta puesta después de crear la carrera compartida también la tapa')
+ok('lat' in _zona_oculta('dueno', {'hora_salida': '10:00'}), 'en otra carrera del dueño, su zona no se aplica')
+ok('lat' in _zona_oculta('ana', {}), 'ni en la de un invitado el mismo día y a la misma hora')
+
 print('\nTODO BIEN' if all(resultados) else f'\nFALLOS: {resultados.count(False)}')
 sys.exit(0 if all(resultados) else 1)

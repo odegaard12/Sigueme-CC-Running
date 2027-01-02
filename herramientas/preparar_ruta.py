@@ -105,6 +105,8 @@ def preparar(gpx, nombre='Ruta', distancia=None):
     largo = cum[-1]
     if largo < 0.1:
         raise ValueError('El GPX mide menos de 100 m.')
+    if largo > 2000:             # ⚠️ 500 bytes con puntos de punta a punta del mundo eran 17 000 avisos: minutos de cálculo y toda la memoria de la Pi
+        raise ValueError('El GPX mide más de 2000 km.')
     oficial = round(distancia, 2) if distancia else round(largo, 2)
     factor = oficial / largo
 

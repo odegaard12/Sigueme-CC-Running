@@ -57,6 +57,7 @@
       if (panel && accion === 'gps_info') return J({ ...panel, live: ahora(await fichero('movil')) });
       if (panel) return J(panel);
       if (p === '/api/logout') return J({ ok: true });
+      if (p === '/api/invitado/situacion') return J({ movil: { app: true, hace: 8, bateria: 94 } });      // se pregunta cada poco: con el cartel, salía sin parar
       cartel(NO); return J({ error: NO }, 400);
     }
     if (p === '/live.json') return J(ahora(await fichero('directo')));

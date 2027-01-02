@@ -791,13 +791,22 @@ def _situacion(st):
     return "sin_empezar"
 
 
+def _ocultar_m(raiz, c):
+    """Metros sin posición junto a la salida y la meta. En la carrera del dueño manda también lo que diga ahora su carrera.json: aquí
+    solo se copiaba al crearla y, puesto después (o la fecha), esta página enseñaba lo que la principal tapaba."""
+    p = _leer(os.path.join(raiz, "carrera.json"))
+    misma = isinstance(p, dict) and (p.get("fecha"), p.get("hora_salida")) == (c["fecha"], c["hora_salida"]) \
+        and any(co.get("usuario") == "dueno" for co in c["corredores"])
+    return max(c.get("ocultar_m") or 0, (p.get("ocultar_m") or 0) if misma else 0)
+
+
 def publico(raiz, id_, ahora=None):
     """Lo que ve cualquiera en /d/<id>: la carrera y cada corredor (posición solo desde que está en marcha)."""
     c, dibujo = _carrera(raiz, id_)
     if not c:
         return None
     ahora = ahora or time.time()
-    fin_ts = fin(c)
+    fin_ts, ocultar = fin(c), _ocultar_m(raiz, c)
     gente = []
     for n, co in enumerate(c["corredores"]):
         st = estado(raiz, id_, co["cid"])
@@ -819,10 +828,10 @@ def publico(raiz, id_, ahora=None):
                 x["lejos"] = True                         # lejos del recorrido: se fue a casa sin pulsar «Retirarme»
             else:
                 x["lat"], x["lon"] = st["ult"][0], st["ult"][1]
-                if c.get("ocultar_m") and 1000 * min(_km((x["lat"], x["lon"]), (e[1], e[0])) for e in (c["coords"][0], c["coords"][-1])) < c["ocultar_m"]:
+                if ocultar and 1000 * min(_km((x["lat"], x["lon"]), (e[1], e[0])) for e in (c["coords"][0], c["coords"][-1])) < ocultar:
                     del x["lat"], x["lon"]
                     if sit != "en_meta":
-                        x["km"] = round(km_tapado(c["coords"], _cum_de(c), x["km"], c["ocultar_m"]), 2)
+                        x["km"] = round(km_tapado(c["coords"], _cum_de(c), x["km"], ocultar), 2)
             if st.get("bateria") is not None and st["bateria"] < 20:      # solo si se está acabando, que es lo que enseña la web
                 x["bateria"] = st["bateria"]
         if st.get("salida_real"):

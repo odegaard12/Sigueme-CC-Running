@@ -18,6 +18,7 @@ import android.os.Build
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -42,6 +43,7 @@ class Seguimiento : Service(), LocationListener {
     private var ultimaFija = 0L
     private var sinEncajar = 0            // lecturas seguidas sin sitio en la ruta
     private var avisadoSinGps = false
+    private var relanzado = false         // lo revivió Android por su cuenta, sin abrir la app
     private val salida = Plan.Salida()
     private var antesDelSalto = -1.0      // km de antes de un salto grande hacia delante, por si no era de verdad
     private var salto = 0.0
@@ -52,11 +54,13 @@ class Seguimiento : Service(), LocationListener {
         override fun run() {
             // sin una sola lectura del GPS (en casa, bajo techo) no se miraba nada de esto y el seguimiento no se paraba nunca
             if (tocaParar(pendientes(this@Seguimiento))) return
-            if (!avisadoSinGps && System.currentTimeMillis() - ultimaLectura > 3 * 60_000) {
+            if (!avisadoSinGps && ahoraReloj() - ultimaLectura > 3 * 60_000) {
                 avisadoSinGps = true
-                avisar(this@Seguimiento, "Sin señal GPS · saca el móvil o mira que la ubicación esté encendida", id = SIN_GPS)
+                // relanzado por Android, sacar el móvil no arregla nada: hasta que se abra la app no le da la ubicación
+                avisar(this@Seguimiento, if (relanzado) "Seguimiento cortado · el móvil cerró la app: ábrela para seguir"
+                    else "Sin señal GPS · saca el móvil o mira que la ubicación esté encendida", id = SIN_GPS)
                 // la fija solo cambiaba con cada lectura: se quedaba en «Km 5,2 · Posición enviada»
-                nm().notify(FIJA, fija("Sin señal GPS", "No se está mandando tu posición")); ultimaFija = 0L
+                nm().notify(FIJA, fija(if (relanzado) "Abre Sígueme CC" else "Sin señal GPS", "No se está mandando tu posición")); ultimaFija = 0L
             }
             vigia.postDelayed(this, 60_000)
         }
@@ -90,7 +94,7 @@ class Seguimiento : Service(), LocationListener {
         cierre = (getSystemService(POWER_SERVICE) as PowerManager)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "sigueme:carrera").apply { acquire(maxOf(16 * 3600_000L, finMaximo() - System.currentTimeMillis())) }
         try { (getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager).registerDefaultNetworkCallback(alVolverLaRed) } catch (_: Exception) {}
-        ultimaLectura = System.currentTimeMillis()
+        ultimaLectura = ahoraReloj()
         vigia.postDelayed(mirarGps, 60_000)
         lm = getSystemService(LOCATION_SERVICE) as LocationManager
         pedirGps()
@@ -135,6 +139,9 @@ class Seguimiento : Service(), LocationListener {
     // si Android mata el proceso, que lo vuelva a arrancar en cuanto pueda. ⚠️ Relanzado así, desde segundo plano, Android 11
     // o más no le da la ubicación: al abrir la app se le llama otra vez (onResume) y aquí vuelve a pedirla, ya con permiso
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // sin «intent» es Android quien lo revive: la ubicación se da por perdida ya, para decirlo en un minuto y pedirla nada más abrir la app
+        relanzado = intent == null
+        if (relanzado) ultimaLectura = 0L
         if (corriendo && ::lm.isInitialized) try { alFrente(); pedirGps() } catch (e: Exception) {}
         return START_STICKY
     }
@@ -164,6 +171,8 @@ class Seguimiento : Service(), LocationListener {
         try { lm.removeUpdates(this) } catch (_: Exception) {}
         cierre?.let { if (it.isHeld) it.release() }
         val c = applicationContext
+        // parado en un valle y el móvil al bolsillo: lo guardado esperaba a que alguien abriera la app y, pasado un día, la web ya no lo quería
+        if (pendientes(c) > 0) MandarPendientes.programar(c)
         red.execute { enviarCola(c) }        // lo que quede, si hay red
         red.shutdown()
         super.onDestroy()
@@ -176,7 +185,8 @@ class Seguimiento : Service(), LocationListener {
         val pend = pendientes(this)
         recargarPlan()
         val ahora = System.currentTimeMillis()
-        ultimaLectura = ahora
+        ultimaLectura = ahoraReloj(); relanzado = false
+        val reloj = ahoraReloj()             // para las esperas entre avisos y envíos: la hora del móvil puede dar un salto atrás y las paraba
         if (avisadoSinGps) { avisadoSinGps = false; nm().cancel(SIN_GPS) }
         desfase = (l.time - ahora).takeIf { l.time > 0 && Math.abs(it) in 120_000L..12 * 3600_000L } ?: 0L
         // retirado y sin pulsar PARAR, o en meta hace rato (también camino del coche). Antes de apuntar: el GPS que vuelve horas
@@ -208,7 +218,7 @@ class Seguimiento : Service(), LocationListener {
                 val lejos = if (k != null) 0.0 else pl.lejos(l.latitude, l.longitude)
                 val antes = salida.avisada
                 if (salida.mirar(ahora, lejos)) {
-                    ultimoAviso = ahora
+                    ultimoAviso = reloj
                     avisar(this, "TE HAS SALIDO DE LA RUTA · a ${Plan.kmTxt(lejos)} · vuelve al recorrido", id = FUERA)
                 } else if (antes && !salida.avisada) nm().cancel(FUERA)
             }
@@ -217,8 +227,8 @@ class Seguimiento : Service(), LocationListener {
                 val toca = pl.avisoQueToca(k, p.getInt("aviso", 0))
                 // dos avisos seguidos se pisan en la pulsera: 20 s entre uno y otro (el
                 // que espera sale en la lectura siguiente: por estado, no se pierde)
-                if (toca != null && ahora - ultimoAviso > 20_000) {
-                    ultimoAviso = ahora
+                if (toca != null && reloj - ultimoAviso > 20_000) {
+                    ultimoAviso = reloj
                     e.putInt("aviso", toca.first).putFloat("aviso_km", (pl.avisos.firstOrNull { it.id == toca.first }?.km ?: k).toFloat()).putString("ultimo_aviso", toca.second)
                     avisar(this, toca.second, caduca = true)
                 }
@@ -235,8 +245,8 @@ class Seguimiento : Service(), LocationListener {
         e.putString("estado_km", texto).apply()
         // la notificación fija, una vez por minuto: cada 5 s gastaba y alguna app de
         // pulsera la podía reenviar
-        if (ahora - ultimaFija > 60_000) {
-            ultimaFija = ahora
+        if (reloj - ultimaFija > 60_000) {
+            ultimaFija = reloj
             nm().notify(FIJA, fija(texto, when {
                 bloqueado(this) -> "La web no acepta las posiciones: abre la app"
                 p.getBoolean("retirado", false) -> "Retirado en la web: tu posición no se enseña"
@@ -246,8 +256,8 @@ class Seguimiento : Service(), LocationListener {
             }))
         }
         // un envío cada vez: con mala cobertura cada intento tarda; sin esto se amontonaban
-        if (ahora - ultimoEnvio > 20_000 && ahora >= esperaHasta && !enviando.get()) {
-            ultimoEnvio = ahora
+        if (reloj - ultimoEnvio > 20_000 && reloj >= esperaHasta && !enviando.get()) {
+            ultimoEnvio = reloj
             val c = applicationContext
             red.execute { enviarCola(c) }
         }
@@ -298,6 +308,8 @@ class Seguimiento : Service(), LocationListener {
         /** Se pulsó EMPEZAR, no se ha parado y no está en marcha: Android cerró la app o se reinició el móvil. */
         fun cortado(c: Context) = !corriendo && prefs(c).getBoolean("en_marcha", false) && System.currentTimeMillis() < finMaximo(c, cargarPlan(c))
 
+        /** Lo que lleva encendido el móvil: nunca va hacia atrás (la hora, sí). */
+        fun ahoraReloj() = SystemClock.elapsedRealtime()
         fun prefs(c: Context) = c.getSharedPreferences("sigueme", MODE_PRIVATE)
         fun cargarPlan(c: Context): Plan? = try { Plan(File(c.filesDir, "plan.json").readText()) } catch (e: Exception) { null }
 
@@ -351,7 +363,10 @@ class Seguimiento : Service(), LocationListener {
                 synchronized(cola) {
                     val f = File(c.filesDir, "cola.jsonl")
                     val corta = f.length() > 0 && java.io.RandomAccessFile(f, "r").use { it.seek(f.length() - 1); it.read() } != '\n'.code
+                    val sabida = if (f.exists()) f.length() == cacheLong else true.also { cacheCuenta = 0 }
                     f.appendText((if (corta) "\n" else "") + o.toString() + "\n")
+                    // horas sin cobertura son miles de líneas: se releían todas a cada punto solo para contarlas
+                    if (sabida) { cacheCuenta++; cacheLong = f.length() }
                 }
             } catch (e: Exception) {}
         }
@@ -412,14 +427,25 @@ class Seguimiento : Service(), LocationListener {
                 }
                 servidorCaido = codigo >= 500
                 if (codigo != 200) return null
+                // un wifi con página de acceso contesta 200 a todo: sin el «estado» del servidor, la carrera no ha empezado
+                val msg = empezada(txt) ?: return null
                 try { Plan(txt); escribirSeguro(File(c.filesDir, "plan.json"), txt) } catch (e: Exception) {}
-                val msg = try { JSONObject(txt).optString("mensaje", "") } catch (e: Exception) { "" }
+                sinEmpezar = 0
                 p.edit().putBoolean("empezar_pendiente", false).putString("web_estado", msg).remove("malos").remove("bloqueado_hasta").apply()
                 return msg
             } finally {
                 empezando.set(false)
             }
         }
+
+        /** El mensaje de la web si de verdad ha contestado ella a EMPEZAR; si no, null. */
+        fun empezada(txt: String): String? = try { JSONObject(txt).let { if (it.has("estado")) it.optString("mensaje", "") else null } } catch (e: Exception) { null }
+
+        // envíos seguidos en los que EMPEZAR no ha llegado a la web
+        @Volatile private var sinEmpezar = 0
+        /** ¿Las posiciones esperan a EMPEZAR? La web pone a cero los km al empezar: las que llegaban antes se perdían. Tres intentos como
+         *  mucho: si lo que falla es solo EMPEZAR, que la familia vea al menos dónde está. */
+        fun esperarAEmpezar(pendiente: Boolean, fallos: Int) = pendiente && fallos <= 3
 
         /** Sin cobertura, cada intento fallido dobla la espera (20 s → 5 min): antes
          *  se probaba cada 20 s durante horas con la radio y la CPU despiertas. En
@@ -428,9 +454,9 @@ class Seguimiento : Service(), LocationListener {
         @Volatile private var espera = 20_000L
         private fun fallo() {
             espera = minOf(espera * 2, 5 * 60_000L)
-            esperaHasta = System.currentTimeMillis() + espera
+            esperaHasta = ahoraReloj() + espera
         }
-        fun hayRed() { espera = 20_000L; esperaHasta = 0L }
+        fun hayRed() { espera = 20_000L; esperaHasta = 0L; sinEmpezar = 0 }
 
         /** Manda la cola en lotes de 300; solo borra lo que el servidor confirmó (200). */
         fun enviarCola(c: Context) {
@@ -440,7 +466,10 @@ class Seguimiento : Service(), LocationListener {
                 val url = p.getString("url", null) ?: return
                 val id = p.getString("id", null) ?: return
                 if (bloqueado(c)) return
-                if (p.getBoolean("empezar_pendiente", false)) empezarEnLaWeb(c)
+                if (p.getBoolean("empezar_pendiente", false)) {
+                    empezarEnLaWeb(c)
+                    if (esperarAEmpezar(p.getBoolean("empezar_pendiente", false), ++sinEmpezar)) { fallo(); return }
+                }
                 // ⚠️ Se lee UNA vez y se quita lo enviado de golpe al final: quitar tras
                 // cada lote reescribía el fichero entero (horas sin cobertura = miles de
                 // líneas) y bloqueaba la pantalla, que espera al mismo cerrojo

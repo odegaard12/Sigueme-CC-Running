@@ -158,7 +158,8 @@ carrera…), el panel dice por qué.
 ## 8 · Archivar
 
 Panel → **Resultado** → **Archivar la carrera terminada**. Queda en `/2027-mi-trail/`, sale en
-`/carreras/` y la portada queda a cero para la siguiente.
+`/carreras/` y la portada queda a cero para la siguiente. ¿Un avituallamiento que no existió, o el
+desnivel mal? Mis carreras → **Corregir**.
 
 ---
 

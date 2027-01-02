@@ -28,6 +28,7 @@
         android:label="Sígueme CC"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/sin_copia"
         android:theme="@android:style/Theme.Material.NoActionBar">
 
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
@@ -46,6 +47,9 @@
         </activity>
 
         <service android:name=".Seguimiento" android:exported="false" android:foregroundServiceType="location" />
+
+        <!-- lo que quedó por mandar al parar sin cobertura, cuando vuelve la red -->
+        <service android:name=".MandarPendientes" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <receiver android:name=".AlEncender" android:exported="false">
             <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter>

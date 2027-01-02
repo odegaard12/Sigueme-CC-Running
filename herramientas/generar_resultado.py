@@ -8,7 +8,7 @@ de salida, la distancia y el nombre salen de carrera.json.
 El panel hace lo mismo al subir el FIT («Más», en la carrera). Necesita fitdecode
 (pip install fitdecode)."""
 import io, json, math, pathlib, sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from directos import FUERA_LIBRE, _elegir_km      # el mismo km que enseña el directo
@@ -116,6 +116,64 @@ def _leer_gpx(datos):
                   'avg_heart_rate': round(sum(hrs) / len(hrs)) if hrs else None, '_extra': extra}
 
 
+def _punto_en_km(ruta, cum, k):
+    for i in range(len(cum) - 1):
+        if cum[i + 1] >= k:
+            t = (k - cum[i]) / ((cum[i + 1] - cum[i]) or 1e-9)
+            return (ruta[i][0] + t * (ruta[i + 1][0] - ruta[i][0]), ruta[i][1] + t * (ruta[i + 1][1] - ruta[i][1]))
+    return ruta[-1]
+
+
+def _km_de_la_ruta(recs, i0, ruta, cum, total):
+    """km de ruta de cada punto, en km oficiales, con el mismo cálculo que el directo: con «el más cercano hasta 8 km por delante», en
+    una ida y vuelta saltaba al otro sentido y se perdían pasos por los avituallamientos. Desde la salida: calentar por el recorrido
+    no cuenta."""
+    coords = [(lo, la) for la, lo in ruta]
+    km, fuera, antes, kms = 0.0, 0, None, [0.0] * i0
+    for t, la, lo in recs[i0:]:
+        k = _elegir_km(cum, coords, la, lo, km, (t - antes).total_seconds() if antes else None, fuera >= FUERA_LIBRE)
+        fuera = 0 if k is not None else fuera + 1
+        if k is not None:
+            km, antes = max(km, k), t
+        kms.append(km)
+    return [k * total / cum[-1] for k in kms]
+
+
+def _pasos(avis, recs, kms, i0, i1, ruta, cum, total):
+    """Pasos por avituallamiento: momento de máxima cercanía a la chincheta."""
+    pasos, desde = [], i0
+    for s in avis:
+        pin = _punto_en_km(ruta, cum, s['km'] * cum[-1] / total)
+        candidatos = [i for i in range(desde, i1 + 1) if abs(kms[i] - s['km']) < 3]
+        if not candidatos:
+            continue
+        # cerca de una media vuelta se pasa dos veces casi seguidas por el mismo sitio: manda el paso de su km
+        i = min(candidatos, key=lambda k: hav(recs[k][1:], pin) + 0.05 * abs(kms[k] - s['km']))
+        if hav(recs[i][1:], pin) > 0.3:
+            continue
+        pasos.append({'nombre': s['name'], 'km': s['km'], 'hora': recs[i][0].isoformat(),
+                      'principal': bool(s.get('principal')), 'taller': bool(s.get('taller'))})
+        desde = i
+    return pasos
+
+
+def repasar(resultado, geo, antes, avis):
+    """Los pasos de una carrera ya terminada al corregir sus avituallamientos (`antes` → `avis`): el que sigue en su km conserva su
+    hora, que salió del fichero del reloj; el nuevo o movido se busca en la traza guardada (un punto cada 20-40 s)."""
+    viejos, estaban = {p['km']: p for p in resultado.get('pasos') or []}, {a['km'] for a in antes}
+    nuevos, traza, hechos = [a for a in avis if a['km'] not in estaban], resultado.get('traza') or [], {}
+    linea = geo['features'][0]
+    ruta = [(c[1], c[0]) for c in linea['geometry']['coordinates']]
+    if nuevos and len(traza) > 1 and len(ruta) > 1:
+        cum = [0.0]
+        for a, b in zip(ruta, ruta[1:]):
+            cum.append(cum[-1] + hav(a, b))
+        total, salida = linea.get('properties', {}).get('distance_km') or cum[-1], datetime.fromisoformat(resultado['salida'])
+        recs = [(salida + timedelta(seconds=s), la, lo) for la, lo, s in traza]
+        hechos = {p['km']: p for p in _pasos(nuevos, recs, _km_de_la_ruta(recs, 0, ruta, cum, total), 0, len(recs) - 1, ruta, cum, total)}
+    return [dict(p, nombre=a['name']) for a in avis for p in [viejos.get(a['km']) or hechos.get(a['km'])] if p]
+
+
 def generar(fit, raiz=RAIZ):
     """FIT o GPX (ruta o bytes) → diccionario de resultado.json. ValueError con el
     motivo en castellano si el fichero no vale para esta carrera."""
@@ -138,13 +196,6 @@ def generar(fit, raiz=RAIZ):
         avis = json.loads((raiz / 'aid_stations.json').read_text(encoding='utf-8-sig'))
     except (OSError, ValueError):
         avis = []
-
-    def punto_en_km(k):
-        for i in range(len(cum) - 1):
-            if cum[i + 1] >= k:
-                t = (k - cum[i]) / ((cum[i + 1] - cum[i]) or 1e-9)
-                return (ruta[i][0] + t * (ruta[i + 1][0] - ruta[i][0]), ruta[i][1] + t * (ruta[i + 1][1] - ruta[i][1]))
-        return ruta[-1]
 
     recs, sesion, extra = [], {}, []
     if _es_gpx(fit):
@@ -174,18 +225,7 @@ def generar(fit, raiz=RAIZ):
     i0 = next((i for i, (t, la, lo) in enumerate(recs) if t >= salida_oficial), None)
     if i0 is None:
         raise ValueError(f'el fichero termina antes de la salida oficial ({salida_oficial:%d/%m %H:%M}): ¿es de otra carrera?')
-    # km de ruta de cada punto, en km oficiales, con el mismo cálculo que el directo: con «el más cercano hasta 8 km por delante»,
-    # en una ida y vuelta saltaba al otro sentido y se perdían pasos por los avituallamientos. Desde la salida: calentar por el
-    # recorrido no cuenta
-    coords = [(lo, la) for la, lo in ruta]
-    km, fuera, antes, kms = 0.0, 0, None, [0.0] * i0
-    for t, la, lo in recs[i0:]:
-        k = _elegir_km(cum, coords, la, lo, km, (t - antes).total_seconds() if antes else None, fuera >= FUERA_LIBRE)
-        fuera = 0 if k is not None else fuera + 1
-        if k is not None:
-            km, antes = max(km, k), t
-        kms.append(km)
-    kms = [k * total_oficial / cum[-1] for k in kms]
+    kms = _km_de_la_ruta(recs, i0, ruta, cum, total_oficial)
 
     meta_pt = ruta[-1]
     # meta: punto más cercano a meta en el último tramo (últimos 3,5 km de ruta)
@@ -217,20 +257,7 @@ def generar(fit, raiz=RAIZ):
                   'avg_heart_rate': round(sum(pulsos) / len(pulsos)) if pulsos else None,
                   'avg_cadence': round(sum(cads) / len(cads)) if cads else None}
 
-    # pasos por avituallamiento: momento de máxima cercanía a la chincheta
-    pasos, desde = [], i0
-    for s in avis:
-        pin = punto_en_km(s['km'] * cum[-1] / total_oficial)
-        candidatos = [i for i in range(desde, i1 + 1) if abs(kms[i] - s['km']) < 3]
-        if not candidatos:
-            continue
-        # cerca de una media vuelta se pasa dos veces casi seguidas por el mismo sitio: manda el paso de su km
-        i = min(candidatos, key=lambda k: hav(recs[k][1:], pin) + 0.05 * abs(kms[k] - s['km']))
-        if hav(recs[i][1:], pin) > 0.3:
-            continue
-        pasos.append({'nombre': s['name'], 'km': s['km'], 'hora': recs[i][0].isoformat(),
-                      'principal': bool(s.get('principal')), 'taller': bool(s.get('taller'))})
-        desde = i
+    pasos = _pasos(avis, recs, kms, i0, i1, ruta, cum, total_oficial)
 
     # traza cada 20 s (hora relativa a la salida oficial)
     traza, ultimo = [], None

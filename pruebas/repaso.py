@@ -27,9 +27,9 @@ for _ in range(60):
 
 class Navegador:
     def __init__(self): self.g = {}
-    def pide(self, ruta, cuerpo=None):
+    def pide(self, ruta, cuerpo=None, origen=None):
         con = http.client.HTTPConnection('127.0.0.1', PORT, timeout=20)
-        h = {'Origin': f'http://127.0.0.1:{PORT}', 'Content-Type': 'application/json', 'Cookie': '; '.join(f'{k}={v}' for k, v in self.g.items())}
+        h = {'Origin': origen or f'http://127.0.0.1:{PORT}', 'Content-Type': 'application/json', 'Cookie': '; '.join(f'{k}={v}' for k, v in self.g.items())}
         con.request('GET' if cuerpo is None else 'POST', ruta, None if cuerpo is None else json.dumps(cuerpo), h)
         r = con.getresponse(); self.cab = r.headers
         for c in r.headers.get_all('Set-Cookie') or []:
@@ -69,6 +69,19 @@ ok(d['quedan_reserva'] == 7 and any(not a['ok'] for a in d['accesos']) and any(a
 ok(casa.pide('/api/live', {'action': 'cerrar_sesiones'})[0] == 200 and casa.panel() == 200, 'cerrar sesiones: este equipo sigue dentro')
 ok(otro.panel() == 403 and otro.pide('/api/invitado/rutas')[0] == 403, 'y los demás, fuera (panel y rutas)')
 ok(casa.pide('/api/live', {'action': 'dos_pasos_quitar', 'codigo': reserva[1]})[0] == 200 and Navegador().entra()[0] == 200, 'se quita con un código')
+# v2.38.0: la puerta
+web = 'https://otra.example'
+ok(Navegador().pide('/api/invitado/login', {'usuario': 'prueba', 'codigo': 'clave'}, web)[0] == 403
+   and Navegador().pide('/api/login', {'usuario': 'prueba', 'password': 'clave'}, web)[0] == 403, 'desde otra web no se entra, ni con la clave buena')
+m1, m2 = (Navegador().entra(usuario=u, codigo='mala')[1].get('error') for u in ('prueba', 'nadie'))
+ok(m1 and m1 == m2, 'el mismo mensaje con el usuario del dueño y con uno que no existe')
+ok(otro.entra()[0] == 200 and otro.panel() == 200, 'sin dos pasos, otro equipo entra')
+secreto = casa.pide('/api/live', {'action': 'dos_pasos_preparar', 'clave': 'clave'})[1]['secreto']
+ok(casa.pide('/api/live', {'action': 'dos_pasos_activar', 'codigo': totp(secreto)})[0] == 200 and casa.panel() == 200, 'activada otra vez: este equipo sigue dentro')
+ok(otro.panel() == 403, 'y los que ya estaban dentro, fuera')
+ok(otro.entra()[0] == 401, 'el equipo que se recordó con la clave de dos pasos anterior vuelve a pedir el código')
+ok(casa.pide('/api/live', {'action': 'dos_pasos_quitar', 'codigo': totp(secreto, 1)})[0] == 200, 'y se quita')
+
 vieja = dict(casa.g)
 casa.pide('/api/invitado/logout', {})
 casa.g = vieja

@@ -4,6 +4,34 @@ Versiones con [SemVer](https://semver.org/lang/es/): la última cifra para
 arreglos, la del medio para funciones nuevas. Cada una tiene su etiqueta y su
 release en GitHub.
 
+## v2.38.0
+
+**Mi panel**
+
+- «Nueva carrera» se hace en un solo cuadro: la ruta (o un GPX nuevo), el día y la hora. Antes te mandaba a «Mis rutas».
+- «Hoy» ya no se queda vacío al archivar: enseña la siguiente carrera, con lo que falta para salir y si el móvil está conectado, y la última.
+- Una carrera terminada se puede corregir: nombre, lugar, desnivel oficial y avituallamientos. La hora de paso por uno nuevo sale de tu recorrido.
+- El desnivel de tus rutas también se corrige, para poner el de la organización.
+- El móvil se conecta a una carrera con invitados desde el propio panel, con su código QR.
+- Los avisos de error salen por encima de los cuadros abiertos: quedaban detrás y no se veían.
+
+**App de Android**
+
+- Si Android cierra la app a media carrera, el aviso fijo dice que el seguimiento se cortó. Antes se quedaba en «Esperando GPS».
+- Lo que se guardó sin cobertura sale solo al volver la red, aunque la app esté cerrada.
+- Cambiar la hora del móvil ya no altera los tiempos de espera.
+- Si el aviso de la salida no llega a la web, las posiciones lo esperan: las que llegaban antes se perdían.
+- El identificador no entra en la copia de seguridad del móvil.
+
+**Seguridad**
+
+- Un GPX preparado para dar la vuelta al mundo en cuatro puntos ocupaba el servidor entero. Ahora se rechaza por encima de 2000 km.
+- Desde otra web no se puede iniciar sesión en la tuya.
+- El mensaje de acceso fallido es el mismo para todos los usuarios: se podía saber cuál era el del dueño.
+- Activar la verificación en dos pasos cierra las demás sesiones y olvida los equipos recordados.
+- La zona oculta de tu carrera también tapa esa misma carrera cuando la compartes con invitados.
+- Herramientas de la app al día: Kotlin 2.5.0 y el complemento de Android 9.5.3.
+
 ## v2.37.0
 
 **El mapa en 3D, fluido**

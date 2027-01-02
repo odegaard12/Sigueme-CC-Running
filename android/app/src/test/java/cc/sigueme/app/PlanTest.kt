@@ -17,6 +17,16 @@ class PlanTest {
       "restante": [[0, 60], [4, 0]]
     }""")
 
+    @Test fun empezarQueNoLlego() {
+        assertEquals("En marcha", Seguimiento.empezada("""{"estado": "empezada", "mensaje": "En marcha"}"""))
+        assertEquals("", Seguimiento.empezada("""{"estado": "ya_estaba"}"""))
+        assertNull(Seguimiento.empezada("<html>Acepta las condiciones del wifi</html>"))      // 200 de una red que no es la web
+        assertNull(Seguimiento.empezada("{}"))
+        // las posiciones esperan a EMPEZAR, pero no para siempre
+        assertEquals(listOf(true, true, true, false), (1..4).map { Seguimiento.esperarAEmpezar(true, it) })
+        assertEquals(false, Seguimiento.esperarAEmpezar(false, 1))
+    }
+
     private fun punto(km: Double) = 40.0 + km * gradoKm
 
     @Test fun kmEnRuta() {

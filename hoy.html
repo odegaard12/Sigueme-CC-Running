@@ -41,7 +41,7 @@ h2{font:400 1.25rem/1.1 var(--display);text-transform:uppercase;margin:0 0 12px}
 .cuando{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 8px}.cuando input{flex:1 1 130px;min-width:0}.acc-fila{display:flex;flex-wrap:wrap;gap:0 18px}.acc-fila .enlace{min-height:44px;font-size:.88rem}
 .enlace{background:none;border:0;color:var(--suave);font:600 .92rem var(--cuerpo);cursor:pointer;padding:10px 0;text-decoration:underline;display:inline-block}
 label{display:block;font-size:.82rem;color:var(--suave);font-weight:600;margin:0 0 6px}
-input{width:100%;background:var(--fondo);border:1px solid var(--linea);border-radius:10px;color:var(--texto);font:inherit;padding:11px 12px;color-scheme:dark}
+input,select{width:100%;background:var(--fondo);border:1px solid var(--linea);border-radius:10px;color:var(--texto);font:inherit;padding:11px 12px;color-scheme:dark}
 .campos{display:grid;grid-template-columns:2fr 1.3fr 1fr 1fr;gap:14px}
 .fila{display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--linea)}.fila:first-child{border-top:0;padding-top:0}
 .caja h2+.fila{border-top:0;padding-top:0}.fila small{color:var(--suave)}.fila>div{flex:1;min-width:0}.caja{overflow-wrap:anywhere}
@@ -70,6 +70,8 @@ input{width:100%;background:var(--fondo);border:1px solid var(--linea);border-ra
 .marco-rutas{display:block;width:100%;height:600px;border:0;background:transparent}
 .codigo{font:400 1.8rem var(--display);letter-spacing:.06em;color:var(--acento)}
 dialog{background:var(--sup);color:var(--texto);border:1px solid var(--linea);border-radius:16px;padding:22px;width:min(460px,calc(100% - 32px))}
+dialog form label{margin-top:14px}select{text-overflow:ellipsis}.par{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.avit-fila{display:grid;grid-template-columns:minmax(0,1fr) 84px auto;gap:8px;align-items:center;margin-bottom:8px}
 dialog::backdrop{background:rgba(0,0,0,.6)}
 .selector{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:6px 0 16px}
 .pasos{margin:0 0 14px;padding-left:22px;line-height:1.45;color:var(--texto)}.pasos li{margin:0 0 6px}
@@ -80,14 +82,14 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--sup2);color:var(--texto);padding:12px 18px;border-radius:12px;font-weight:600;z-index:20;max-width:calc(100% - 32px)}
 #toast.err{background:#3a1d1d;color:#ffb4a8}
 .tabs{display:none}
-a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--acento);outline-offset:2px}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acento);outline-offset:2px}
 @media (max-width:899px){
   .cab{display:flex;padding:8px 16px;gap:12px}.cab nav{display:none}.cab .der{margin-left:auto}.cab .der .salir{display:inline-flex}
   .botones .btn{flex:1 1 auto;padding:0 14px}
   .marco{display:block;padding:16px 16px 100px}.lado{display:none}
   .dos,.campos,.campos3{grid-template-columns:1fr}.cifras{grid-template-columns:repeat(2,minmax(0,1fr))}.cifras div{padding:12px}.cifras b{font-size:min(2rem,9.5vw);line-height:1.15}
   .falta{flex-wrap:wrap}.falta .btn{width:100%}
-  .fila{flex-wrap:wrap}.fila>div{flex:1 1 170px}.fila .btn.t{flex:1 1 auto}#c-avit .fila>div{flex-basis:80px}#c-prox .fila{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 14px}#c-prox .chip-dia{grid-column:1/-1;justify-self:start}#c-term .fila>div{flex-basis:110px}#c-term .btn.t{flex:0 0 auto}#inv-lista .fila{gap:8px}#inv-lista .fila>div{flex-basis:100%}#inv-lista .btn{padding:0 10px}#toast{bottom:92px}
+  .fila{flex-wrap:wrap}.fila>div{flex:1 1 170px}.fila .btn.t{flex:1 1 auto}#c-avit .fila>div{flex-basis:80px}#c-prox .fila{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 14px}#c-prox .chip-dia{grid-column:1/-1;justify-self:start}#c-term .fila>div,#sec-hoy .fila>div{flex-basis:110px}#c-term .btn.t,#sec-hoy .fila .btn.t{flex:0 0 auto}#inv-lista .fila{gap:8px}#inv-lista .fila>div{flex-basis:100%}#inv-lista .btn{padding:0 10px}#toast{bottom:92px}
   .cab #chip{display:none}.cab .der:has(.en-directo) .salir{display:none}.btn{white-space:normal;text-align:center}
   .nuevo{grid-template-columns:1fr 1fr}.nuevo .btn,.nuevo[style]>div{grid-column:1/-1}
   .tabs{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:10;background:#0b0e0d;border-top:1px solid var(--linea);padding:6px 8px calc(12px + env(safe-area-inset-bottom))}
@@ -162,9 +164,27 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(-
   <p class="aviso" id="m-estado" role="status" style="margin:0">Esperando la primera posición…</p>
   <div class="pie" style="margin-top:8px"><button class="enlace" id="m-copiar" type="button">Copiar enlace de configuración</button><button class="btn p" id="m-cerrar" type="button">Hecho</button></div>
 </dialog>
+<dialog id="dlg-nueva" aria-labelledby="nu-t"><form id="nu-form">
+  <h2 id="nu-t">Nueva carrera</h2>
+  <label for="nu-ruta">Ruta</label><select id="nu-ruta" required></select>
+  <button class="enlace" type="button" id="nu-subir">Subir otro GPX</button><input type="file" id="nu-gpx" accept=".gpx,application/gpx+xml" hidden>
+  <div class="par"><div><label for="nu-dia">Día</label><input type="date" id="nu-dia" required></div><div><label for="nu-hora">Hora de salida</label><input type="time" id="nu-hora" required></div></div>
+  <label for="nu-nombre">Tu nombre en el mapa</label><input id="nu-nombre" maxlength="30" autocomplete="name" required>
+  <p class="sub" style="margin-top:14px;font-size:.92rem">El directo enseña la ruta entera, también de dónde sale.</p>
+  <div class="pie"><button class="btn t" type="button" data-cierra>Cancelar</button><button class="btn p" type="submit" id="nu-ok">Crear</button></div>
+</form></dialog>
+<dialog id="dlg-corregir" aria-labelledby="co-t"><form id="co-form">
+  <h2 id="co-t">Corregir la carrera</h2>
+  <label for="co-nombre">Nombre</label><input id="co-nombre" maxlength="80" required>
+  <label for="co-lugar">Lugar</label><input id="co-lugar" maxlength="80">
+  <label for="co-desn">Desnivel oficial (m)</label><input id="co-desn" inputmode="numeric">
+  <h2 style="margin-top:22px">Avituallamientos</h2><div id="co-avit"></div>
+  <button class="btn s" type="button" id="co-mas">+ Añadir</button>
+  <div class="pie"><button class="btn t" type="button" data-cierra>Cancelar</button><button class="btn p" type="submit" id="co-ok">Guardar</button></div>
+</form></dialog>
 <input type="file" id="gpx" accept=".gpx,application/gpx+xml" hidden>
 <div id="toast" role="status" hidden></div>
 <script src="/lib/qrcode-generator-1.4.4.js"></script>
 <script src="/marca-usuario.js?v=30"></script>
-<script src="/hoy.js?v=32"></script>
+<script src="/hoy.js?v=33"></script>
 </body></html>

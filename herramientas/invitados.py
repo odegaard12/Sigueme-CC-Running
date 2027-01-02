@@ -370,7 +370,7 @@ def limpiar_avit(lista, total_km):
     return sorted(salida, key=lambda a: a["km"])
 
 
-def guardar_ruta(raiz, usuario, id_, nombre=None, avituallamientos=None, publica=None, ocultar_m=None, autor=None):
+def guardar_ruta(raiz, usuario, id_, nombre=None, avituallamientos=None, publica=None, ocultar_m=None, autor=None, desnivel_m=None):
     with _lock:
         p = _ruta_path(raiz, usuario, id_)
         r = _leer_ruta(raiz, usuario, id_)
@@ -381,6 +381,13 @@ def guardar_ruta(raiz, usuario, id_, nombre=None, avituallamientos=None, publica
             r["nombre"] = _texto(nombre, 60) or r["nombre"]
         if avituallamientos is not None:
             r["avituallamientos"] = limpiar_avit(avituallamientos, r["distancia_km"])
+        if desnivel_m not in (None, ""):        # el que da la organización: el del GPX depende de quién lo grabó
+            try:
+                r["desnivel_m"] = int(float(desnivel_m))
+            except (TypeError, ValueError, OverflowError):
+                raise ValueError("el desnivel tiene que ser un número")
+            if not 0 <= r["desnivel_m"] <= 50000:
+                raise ValueError("el desnivel tiene que estar entre 0 y 50000 m")
         if ocultar_m is not None:
             try:
                 r["ocultar_m"] = int(ocultar_m)

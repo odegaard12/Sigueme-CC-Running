@@ -347,14 +347,15 @@ function perfilSvg(perfil, avits) {
 // lo escrito y sin guardar (nombre y avituallamientos): se perdía al volver, al publicar o al crear la carrera
 let sucio = false;
 $('r-nombre').addEventListener('input', () => { sucio = true; });
+$('r-desn').addEventListener('input', () => { sucio = true; });
 $('avits').addEventListener('input', () => { sucio = true; });
 window.addEventListener('beforeunload', e => { if (sucio && !$('vista-ruta').hidden) e.preventDefault(); });
 async function guardarRuta() {
   const filas = [...document.querySelectorAll('#avits .avit')].map(f => { const [n, k] = f.querySelectorAll('input'); return { name: n.value.trim(), km: k.value }; })
     .filter(a => a.name || a.km !== '');
   sucio = false;      // antes de mandar: lo que se escriba mientras se guarda sigue «sin guardar»
-  try { actual = (await post('/ruta', { id: actual.id, nombre: $('r-nombre').value, avituallamientos: filas })).ruta; } catch (e) { sucio = true; throw e; }
-  $('r-titulo').textContent = actual.nombre;
+  try { actual = (await post('/ruta', { id: actual.id, nombre: $('r-nombre').value, desnivel_m: $('r-desn').value.trim().replace(/\.(?=\d{3}$)/, '').replace(',', '.'), avituallamientos: filas })).ruta; } catch (e) { sucio = true; throw e; }
+  $('r-titulo').textContent = actual.nombre; datosRuta(actual);
   return actual;
 }
 $('bajar').addEventListener('click', async e => {
@@ -363,11 +364,12 @@ $('bajar').addEventListener('click', async e => {
   try { await guardarRuta(); location.href = $('bajar').href; } catch (err) { if (err.message !== 'sesion') { aviso('msg-ruta', err.message, 'err'); $('msg-ruta').scrollIntoView({ block: 'center' }); } }
 });
 
+const datosRuta = r => { $('r-datos').textContent = km(r.distancia_km) + ' km' + (r.desnivel_m || (r.perfil || []).length > 1 ? ' · +' + miles(r.desnivel_m || 0) + ' m de desnivel' : ' · el GPX no trae altitud'); };
 function pintarRuta(r) {
   actual = r; sucio = false;
   $('r-titulo').textContent = r.nombre;
   $('r-nombre').value = r.nombre;
-  $('r-datos').textContent = km(r.distancia_km) + ' km' + ((r.perfil || []).length > 1 ? ' · +' + miles(r.desnivel_m || 0) + ' m de desnivel' : ' · el GPX no trae altitud');
+  $('r-desn').value = r.desnivel_m || ''; datosRuta(r);
   perfilSvg(r.perfil, r.avituallamientos);
   const av = $('avits'); av.textContent = '';
   for (const a of r.avituallamientos) av.append(filaAvit(a));

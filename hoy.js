@@ -11,11 +11,19 @@ const hoyIso = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/
 const ritmo = (t, k) => { if (!(t > 0 && k >= 0.3)) return '—'; const sp = Math.round(t / k); return Math.floor(sp / 60) + ':' + String(sp % 60).padStart(2, '0'); };
 const hace = s => s < 90 ? Math.round(s) + ' s' : s < 5400 ? Math.round(s / 60) + ' min' : Math.round(s / 3600) + ' h';
 const fechaEs = iso => { const [a, m, d] = String(iso || '').slice(0, 10).split('-'); return a && m && d ? d + '/' + m + '/' + a : ''; };
+// número escrito a mano: «1.200» m de desnivel son mil doscientos; vacío, sin dato
+const numero = (v, metros) => {
+  v = v.trim(); if (v === '') return null;
+  const n = parseFloat((metros ? v.replace(/\.(?=\d{3}$)/, '') : v).replace(',', '.'));
+  if (!Number.isFinite(n) || /\d\s*[:h]\s*\d/.test(v)) throw new Error('«' + v + '» no es un número');
+  return metros ? Math.round(n) : n;
+};
 const chip = (t, c) => `<span class="chip ${c || ''}"><i></i>${t}</span>`;
 let RUTA = null, ultimo = null, sinRed = false, CFG = null, AVIT = [];
 
 function toast(txt, error) {
-  const t = $('toast'); t.textContent = txt; t.className = error ? 'err' : ''; t.hidden = false;
+  const t = $('toast'); (document.querySelector('dialog[open]') || document.body).append(t);      // con un cuadro abierto quedaba tapado detrás
+  t.textContent = txt; t.className = error ? 'err' : ''; t.hidden = false;
   clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, 4500);
 }
 // sesión caducada: lo último del panel no se queda a la vista, y lo que estaba a medio escribir se guarda para cuando vuelva a entrar
@@ -137,16 +145,10 @@ function pintarHoy(d) {
       ponerHoy(cab + red + `<div class="caja"><h2>Falta cerrarla</h2><p class="sub" style="margin-bottom:14px">${P.resultado_pendiente ? 'Tiene el resultado subido: archívala y quedará en «Carreras».' : 'Ya pasó su día. Sube el fichero del reloj para guardar tu tiempo, o prepara la siguiente.'}</p>
         <div class="botones">${P.resultado_pendiente ? '<button class="btn p" type="button" data-a="0">Archivar</button>' : '<button class="btn p" type="button" data-a="1">Abrirla</button>'}<button class="btn s" type="button" data-a="2">+ Nueva carrera</button></div></div>`);
       acciones = [b => ocupado(b, async () => { if (!confirm('¿Archivar la carrera en «Carreras»?')) return; await api({ action: 'archivar' }); toast('Archivada'); cargar(); }), abrirResultado,
-        () => { location.hash = 'rutas'; toast('Abre una ruta y ponle día y hora'); }];
+        abrirNueva];
       return;
     }
-    if (P.archivada) {
-      $('chip').innerHTML = sinRed ? chip('Sin conexión', 'mal') : '';
-      ponerHoy(`<h1>Hoy</h1><p class="sub">No tienes ninguna carrera preparada.${P.archivada ? ' La última, «' + esc(P.nombre || '') + '», ya está en «Carreras».' : ''}</p>` + red +
-        '<div class="caja"><h2>Preparar la siguiente</h2><p class="sub" style="margin-bottom:14px">Elige una de tus rutas (o sube un GPX) y ponle día y hora.</p><button class="btn p" type="button" data-a="0">+ Nueva carrera</button></div>');
-      acciones = [() => { location.hash = 'rutas'; toast('Abre una ruta y ponle día y hora'); }];
-      return;
-    }
+    if (P.archivada) { pintarSiguiente(red); return; }
     // antes de la carrera: SOLO lo que falta, cada cosa con su botón
     const falta = [], listo = [];
     const conMovil = !!(L.gps_t || P.app_at || L.igpsport_at);
@@ -173,6 +175,39 @@ function pintarHoy(d) {
   $('chip').innerHTML = sinRed ? chip('Sin conexión', 'mal') : ch;
   ponerHoy(h);
 }
+// sin carrera principal: la siguiente de las compartidas, con lo que le falta, y la última corrida
+let listasT = 0, listasVistas = false;
+const sigPrimero = (a, b) => (b.estado === 'en_directo') - (a.estado === 'en_directo') || a.salida_ts - b.salida_ts;
+async function pedirListas() {
+  const pide = u => fetch(u, { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).catch(() => null);
+  const [dir, arch] = await Promise.all([pide('/api/invitado/directos'), pide('/api/carreras')]);
+  if (dir) DIRS = dir.directos || []; if (arch) ARCH = arch.carreras || [];
+  faltaLista = !dir || !arch; listasVistas = true; listasT = Date.now() - (faltaLista ? 50000 : 0);      // si falló, otra vez en 10 s
+  if (ultimo && !$('sec-hoy').hidden) pintarHoy(ultimo);
+}
+function pintarSiguiente(red) {
+  if (Date.now() - listasT > 60000) { listasT = Date.now(); pedirListas(); }
+  if (!listasVistas) { ponerHoy('<h1>Hoy</h1><p class="sub">Cargando…</p>' + red); return; }
+  const [s, ...resto] = DIRS.filter(d => d.estado !== 'terminada').sort(sigPrimero), u = ARCH[0], f = s ? s.salida_ts * 1000 - Date.now() : 0;
+  const enlace = d => '/d/' + encodeURIComponent(d.id), conMovil = s && s.movil && s.movil.hace != null, corre = s && s.ident && !s.retirado;
+  $('chip').innerHTML = sinRed ? chip('Sin conexión', 'mal') : corre ? (conMovil ? chip('Móvil listo') : chip('Móvil sin conectar', 'mal')) : '';
+  const nueva = '<button class="btn ' + (s ? 's' : 'p') + '" type="button" data-a="0">+ Nueva carrera</button>';
+  acciones = [abrirNueva];
+  let h;
+  if (s) {
+    const dia = new Date(s.fecha + 'T12:00:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', ...otroAno(s.fecha) });
+    h = `<p class="eb">${esc(dia + ' · ' + s.hora_salida)}</p><h1>${esc(s.nombre)}</h1><p class="sub">${f > 0 ? 'Sale en ' + window.cuantoFalta(f) + '. ' : s.estado === 'en_directo' ? 'En directo ahora. ' : 'Sin señal todavía. '}${esc(s.corredores.length > 1 ? 'Corréis ' + window.nombres(s.corredores) + '.' : '')}</p>` + red +
+      (corre ? conMovil ? '<div class="caja listo"><i>✓</i>Móvil conectado</div>' : '<div class="caja"><div class="falta"><span class="ico">!</span><div><b>Conecta el móvil</b><span>Aún no ha mandado ninguna posición.</span></div><button class="btn p" type="button" data-a="1">Conectar</button></div></div>' : '') +
+      `<div class="dos"><div class="caja"><h2>Compartir</h2><p class="sub" style="margin-bottom:14px">Mándales este enlace para que te sigan en directo.</p><div class="botones"><button class="btn s" type="button" data-a="2">Compartir el directo</button><a class="btn t" href="${enlace(s)}">Abrir</a></div></div>
+        <div class="caja"><h2>Después</h2>${resto.slice(0, 3).map(d => `<div class="fila"><span class="chip-dia">${esc(diaCorto(d.fecha))}</span><div><b>${esc(d.nombre)}</b></div><a class="btn t" href="${enlace(d)}">Abrir</a></div>`).join('') || '<p class="sub" style="margin-bottom:14px">Nada más por ahora.</p>'}${nueva}</div></div>`;
+    acciones.push(() => abrirMovil('', s.ident), b => window.compartirEnlace(s.nombre + ' · sígueme en directo', location.origin + '/d/' + encodeURIComponent(s.id), b, () => toast('Enlace copiado')));
+  } else {
+    h = `<h1>Hoy</h1><p class="sub">${faltaLista ? 'No se han podido cargar tus carreras. Se vuelve a intentar solo.' : 'No tienes ninguna carrera preparada.'}</p>` + red +
+      `<div class="caja"><h2>Preparar la siguiente</h2><p class="sub" style="margin-bottom:14px">Elige la ruta, el día y la hora.</p>${nueva}</div>`;
+  }
+  if (u) h += `<div class="caja"><h2>La última</h2>${filaTerminada(u)}</div>`;
+  ponerHoy(h);
+}
 $('sec-hoy').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && acciones[+b.dataset.a]) acciones[+b.dataset.a](b); });
 
 async function compartir(b) {
@@ -180,9 +215,9 @@ async function compartir(b) {
 }
 
 // ---------- conectar el móvil (Android: app con QR · iPhone: Traccar con QR) ----------
-let tipoMovil = 'android';
+let tipoMovil = 'android', idMovil = '';      // idMovil: el de una carrera compartida; vacío, el de la principal
 function pintarQR() {
-  const id = ultimo && ultimo.gps_id;
+  const id = idMovil || (ultimo && ultimo.gps_id);
   const caja = $('m-qr');
   if (!id || typeof qrcode !== 'function') { caja.textContent = 'Sin identificador: recarga la página.'; return; }
   const url = (tipoMovil === 'android' || tipoMovil === 'amazfit') ? location.origin + '/app.html#id=' + encodeURIComponent(id)
@@ -209,14 +244,21 @@ function elegirMovil(t) {
 }
 // mientras el cuadro está abierto se mira cada 4 s si llega posición: así sales de casa sabiendo que funciona
 let vigilaMovil = 0, esperaIgps = false;      // esperaIgps: hay un enlace recién pegado (un dato del anterior no vale)
-function abrirMovil(tipo) {
-  esperaIgps = false;
+function abrirMovil(tipo, ident) {
+  esperaIgps = false; idMovil = ident || '';
+  $('m-igps').hidden = !!idMovil;                // el enlace de iGPSPORT solo lo sigue la principal
   elegirMovil(tipo || (/iPhone|iPad/.test(navigator.userAgent) ? 'iphone' : 'android')); $('dlg-movil').showModal();
   const antes = (ultimo && ultimo.live && ultimo.live.gps_t) || 0;
   clearInterval(vigilaMovil);
   vigilaMovil = setInterval(async () => {
     if (!$('dlg-movil').open) { clearInterval(vigilaMovil); return; }
     try {
+      if (idMovil) {
+        const r = await fetch('/api/invitado/situacion', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ident: idMovil }) });
+        const m = r.ok && (await r.json()).movil;
+        if (m && m.hace != null && m.hace < 60) { estadoMovil(true, '✓ Recibido: ya está llegando tu posición.'); listasT = 1; }
+        return;
+      }
       const d = await api({ action: 'gps_info' }); ultimo = d;
       const L = d.live || {};
       // al pegar un enlace nuevo igpsport_at se vacía: si tiene hora, es de este enlace
@@ -267,7 +309,7 @@ async function cargarCarrera() {
       fetch('/api/carreras').then(r => r.ok ? r.json() : null).catch(() => null)]);
     if (yo !== turnoCarrera) return;
     faltaLista = !dir || !arch;
-    CFG = cfg; DIRS = (dir && dir.directos) || []; ARCH = (arch && arch.carreras) || [];
+    CFG = cfg; DIRS = (dir && dir.directos) || []; ARCH = (arch && arch.carreras) || []; listasT = Date.now(); listasVistas = true;
   } catch (e) {
     if (yo !== turnoCarrera) return;
     if ($('c-guardar')) { toast(e.message, true); return; }      // con la ficha abierta no se borra lo que hay en pantalla
@@ -277,12 +319,15 @@ async function cargarCarrera() {
   if (!avitTocado) AVIT = (CFG.avituallamientos || []).map(a => ({ ...a }));
   if (vistaCarrera === 'detalle') pintarCarrera(); else pintarListaCarreras();
 }
-const deMia = (d, invitar) => d.creador ? `<span class="acc-fila">${invitar && d.invitacion ? `<button class="enlace" type="button" data-invitar="${esc(d.id)}">Invitar</button>` : ''}${invitar && d.movible ? `<button class="enlace" type="button" data-mover="${esc(d.id)}">Cambiar hora</button>` : ''}<button class="enlace" type="button" data-borrar="${esc(d.id)}">Borrar</button></span>` : '';
+// «16,4 km» no se parte en dos renglones, y el punto se queda al final del suyo
+const datosDe = l => esc(l.filter(Boolean).join('\u00a0· ').replace(/(\d) km/g, '$1\u00a0km'));
+const filaTerminada = a => `<div class="fila"><span class="km">${a.tiempo_s ? hm(a.tiempo_s) : ''}</span><div><b>${esc(a.nombre || a.slug)}</b><br><small>${datosDe([diaCorto(a.fecha), a.distancia_km ? km(a.distancia_km) + ' km' : '', a.desnivel_m ? '+' + miles(a.desnivel_m) + ' m' : '', a.dir ? window.nombres(a.corredores) : ''])}</small>${a.dir ? deMia(a, false) : `<span class="acc-fila"><button class="enlace" type="button" data-corregir="${esc(a.slug)}">Corregir</button></span>`}</div><a class="btn t" href="${a.dir ? '/d/' + encodeURIComponent(a.id) : '/' + encodeURIComponent(a.slug) + '/'}">Ver</a></div>`;
+const deMia = (d, invitar) => d.creador || (invitar && d.ident) ? `<span class="acc-fila">${invitar && d.ident && !d.retirado ? `<button class="enlace" type="button" data-movil="${esc(d.ident)}">Conectar el móvil</button>` : ''}${invitar && d.invitacion ? `<button class="enlace" type="button" data-invitar="${esc(d.id)}">Invitar</button>` : ''}${invitar && d.movible ? `<button class="enlace" type="button" data-mover="${esc(d.id)}">Cambiar hora</button>` : ''}${d.creador ? `<button class="enlace" type="button" data-borrar="${esc(d.id)}">Borrar</button>` : ''}</span>` : '';
 function pintarListaCarreras() {
   const c = CFG.carrera || {}, P = CFG.preparacion || {};
   const prox = [];
   const pasada = !!c.fecha && c.fecha < hoyIso() && !P.en_marcha && !esperaSenal(P);      // la que sigue corriendo tras la medianoche no está «sin cerrar»
-  if (c.nombre && !P.archivada) prox.push([P.en_marcha ? '' : (c.fecha || '9') + (c.hora_salida || ''), `<div class="fila"><span class="chip-dia">${esc(diaCorto(c.fecha) || 'sin fecha')}</span><div><b>${esc(c.nombre)}</b><br><small>${esc([P.en_marcha ? 'en directo ahora' : pasada ? 'sin cerrar' : '', c.distancia_km ? km(c.distancia_km) + ' km' : '', c.hora_salida, c.lugar].filter(Boolean).join(' · '))}</small></div><button class="btn t" type="button" data-abrir="1">Abrir</button></div>`]);
+  if (c.nombre && !P.archivada) prox.push([P.en_marcha ? '' : (c.fecha || '9') + (c.hora_salida || ''), `<div class="fila"><span class="chip-dia">${esc(diaCorto(c.fecha) || 'sin fecha')}</span><div><b>${esc(c.nombre)}</b><br><small>${datosDe([P.en_marcha ? 'en directo ahora' : pasada ? 'sin cerrar' : '', c.distancia_km ? km(c.distancia_km) + ' km' : '', c.hora_salida, c.lugar])}</small></div><button class="btn t" type="button" data-abrir="1">Abrir</button></div>`]);
   // el servidor da por terminada la que agota su tiempo: mirar aquí el día quitaba, a medianoche, la que salió a las 23:40 y aún no tiene señal
   DIRS.filter(d => d.estado !== 'terminada').forEach(d => prox.push([d.estado === 'en_directo' ? '' : d.fecha + d.hora_salida, `<div class="fila"><span class="chip-dia">${esc(diaCorto(d.fecha))}</span><div><b>${esc(d.nombre)}</b><br><small>${esc([d.hora_salida, d.estado === 'en_directo' ? (Date.now() < d.salida_ts * 1000 ? 'a punto de salir' : 'en directo ahora') : Date.now() - d.salida_ts * 1000 > 300000 ? 'sin señal todavía' : 'directo con invitados'].filter(Boolean).join(' · '))}</small>${deMia(d, true)}</div><a class="btn t" href="/d/${encodeURIComponent(d.id)}">Abrir</a></div>`]));
   prox.sort((a, b) => a[0].localeCompare(b[0]));      // en directo y la que antes sale, primero
@@ -291,8 +336,8 @@ function pintarListaCarreras() {
   const term = ARCH.concat(dirFin.map(d => ({ ...d, dir: true }))).sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
   $('sec-carrera').innerHTML = `<div class="tit"><h1>Mis carreras</h1><button class="btn p" type="button" id="c-nueva">+ Nueva carrera</button></div>
     ${faltaLista ? '<div class="aviso" role="status"><b>Faltan carreras en esta lista</b>No se han podido cargar todas. <button class="btn t" type="button" id="c-otra">Reintentar</button></div>' : ''}
-    <div class="caja" id="c-prox"><h2>Próximas</h2>${prox.length ? prox.map(x => x[1]).join('') : '<p class="sub">Ninguna. Para una nueva: abre una ruta en «Mis rutas» y ponle día y hora.</p>'}</div>
-    <div class="caja" id="c-term"><h2>Terminadas</h2>${term.length ? term.map(a => `<div class="fila"><span class="km">${a.tiempo_s ? hm(a.tiempo_s) : ''}</span><div><b>${esc(a.nombre || a.slug)}</b><br><small>${esc([diaCorto(a.fecha), a.distancia_km ? km(a.distancia_km) + ' km' : '', a.dir ? window.nombres(a.corredores) : ''].filter(Boolean).join(' · '))}</small>${a.dir ? deMia(a, false) : ''}</div><a class="btn t" href="${a.dir ? '/d/' + encodeURIComponent(a.id) : '/' + encodeURIComponent(a.slug) + '/'}">Ver</a></div>`).join('') : '<p class="sub">Ninguna todavía.</p>'}</div>`;
+    <div class="caja" id="c-prox"><h2>Próximas</h2>${prox.length ? prox.map(x => x[1]).join('') : '<p class="sub">Ninguna. Pulsa «Nueva carrera» y elige la ruta, el día y la hora.</p>'}</div>
+    <div class="caja" id="c-term"><h2>Terminadas</h2>${term.length ? term.map(filaTerminada).join('') : '<p class="sub">Ninguna todavía.</p>'}</div>`;
   window.buscador($('c-term'), '.fila', 'carrera');
   $('sec-carrera').querySelectorAll('[data-invitar]').forEach(b => { b.onclick = () => { const d = DIRS.find(x => x.id === b.dataset.invitar); window.compartirEnlace(d.nombre + ' · apúntate', location.origin + '/d/' + d.id + '#unirse=' + d.invitacion, b, 'Invitación copiada'); }; });
   // cambiar el día o la hora: los enlaces mandados y los apuntados siguen valiendo
@@ -314,9 +359,77 @@ function pintarListaCarreras() {
     await api({ action: 'directo_borrar', id: d.id }); toast('Borrada'); await cargarCarrera();
   }); });
   if ($('c-otra')) $('c-otra').onclick = e => ocupado(e.currentTarget, cargarCarrera);
-  $('c-nueva').onclick = () => { location.hash = 'rutas'; toast('Abre una ruta y ponle día y hora'); };
+  $('c-nueva').onclick = abrirNueva;
+  $('sec-carrera').querySelectorAll('[data-movil]').forEach(b => { b.onclick = () => abrirMovil('', b.dataset.movil); });
   $('sec-carrera').querySelectorAll('[data-abrir]').forEach(b => { b.onclick = () => { vistaCarrera = 'detalle'; pintarCarrera(); window.scrollTo(0, 0); }; });
 }
+// ---------- nueva carrera: la ruta, el día y la hora en el mismo cuadro ----------
+const invitado = async (camino, cuerpo) => {
+  const r = await fetch('/api/invitado' + camino, cuerpo ? { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) } : { credentials: 'same-origin' }).catch(() => { throw new Error('Sin conexión. Prueba otra vez.'); });
+  if (r.status === 403) { fuera(); location.replace('/mis-rutas.html?volver=hoy'); throw new Error('Tu sesión ha caducado'); }
+  const d = await window.leer(r); if (!r.ok) throw new Error(d.error || 'No se pudo. Prueba otra vez.'); return d;
+};
+async function rutasNueva(elegida) {
+  const s = $('nu-ruta'), { rutas } = await invitado('/rutas');
+  s.innerHTML = '<option value="">' + (rutas.length ? 'Elige una de tus rutas' : 'Aún no tienes rutas: sube un GPX') + '</option>' + rutas.map(r => `<option value="${esc(r.id)}">${esc(r.nombre + ' · ' + km(r.distancia_km) + ' km')}</option>`).join('');
+  s.value = elegida || '';
+}
+function abrirNueva(b) {
+  return ocupado(b instanceof Element ? b : null, async () => {
+    await rutasNueva(); const c = (CFG && CFG.carrera) || {};
+    $('nu-dia').min = hoyIso(); if (!$('nu-nombre').value) $('nu-nombre').value = (c.corredor || {}).nombre || '';
+    $('dlg-nueva').showModal();
+  });
+}
+document.querySelectorAll('[data-cierra]').forEach(b => { b.onclick = () => b.closest('dialog').close(); });
+$('nu-subir').onclick = () => $('nu-gpx').click();
+$('nu-gpx').onchange = () => {
+  const f = $('nu-gpx').files[0]; if (!f) return;
+  ocupado($('nu-subir'), async () => {
+    if (f.size > 8e6) throw new Error('El GPX tiene que pesar menos de 8 MB');
+    const d = await subir('/api/invitado/gpx?nombre=' + encodeURIComponent(f.name.replace(/\.gpx$/i, '')), 'application/gpx+xml', f);
+    await rutasNueva(d.ruta.id); rutasViejas(); toast('Ruta lista: ' + km(d.ruta.distancia_km) + ' km');
+  });
+  $('nu-gpx').value = '';
+};
+$('nu-form').onsubmit = e => {
+  e.preventDefault();
+  ocupado($('nu-ok'), async () => {
+    await invitado('/directo', { ruta: $('nu-ruta').value, fecha: $('nu-dia').value, hora: $('nu-hora').value, nombre: $('nu-nombre').value.trim() });
+    $('dlg-nueva').close(); toast('Carrera creada. Ahora conecta el móvil.'); listasT = 1;
+    if (location.hash === '#carrera') { vistaCarrera = 'lista'; cargarCarrera(); } else if (ultimo) pintarHoy(ultimo);
+  });
+};
+// ---------- corregir una terminada ----------
+let corrige = '';
+function filaCorregir(a) {
+  const f = document.createElement('div'); f.className = 'avit-fila'; f.marcas = { principal: a.principal, taller: a.taller };
+  const n = document.createElement('input'), k = document.createElement('input'), q = document.createElement('button');
+  n.value = a.name || ''; n.maxLength = 40; n.placeholder = 'Nombre'; n.setAttribute('aria-label', 'Nombre del avituallamiento');
+  k.value = a.km == null ? '' : String(a.km).replace('.', ','); k.inputMode = 'decimal'; k.placeholder = 'Km'; k.setAttribute('aria-label', 'Kilómetro');
+  q.type = 'button'; q.className = 'quitar'; q.textContent = 'Quitar'; q.onclick = () => f.remove();
+  f.append(n, k, q); $('co-avit').append(f); return n;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-corregir]'); if (!b) return;
+  ocupado(b, async () => {
+    const baja = async n => { const r = await fetch('/' + encodeURIComponent(b.dataset.corregir) + '/' + n + '.json').catch(() => { throw new Error('Sin conexión. Prueba otra vez.'); }); if (r.status === 404) return null; if (!r.ok) throw new Error('No se pudo abrir. Prueba otra vez.'); return r.json(); };
+    const [c, av] = await Promise.all([baja('carrera'), baja('aid_stations')]);
+    if (!c) throw new Error('No se pudo abrir. Prueba otra vez.');
+    corrige = b.dataset.corregir; $('co-nombre').value = c.nombre || ''; $('co-lugar').value = c.lugar || ''; $('co-desn').value = c.desnivel_m ?? '';
+    $('co-avit').textContent = ''; (av || []).forEach(filaCorregir); $('dlg-corregir').showModal();
+  });
+});
+$('co-mas').onclick = () => filaCorregir({}).focus();
+$('co-form').onsubmit = e => {
+  e.preventDefault();
+  ocupado($('co-ok'), async () => {
+    const avituallamientos = [...$('co-avit').children].map(f => ({ ...f.marcas, name: f.children[0].value.trim(), km: numero(f.children[1].value) })).filter(a => a.name || a.km !== null);
+    const d = await api({ action: 'corregir_archivada', slug: corrige, nombre: $('co-nombre').value.trim(), lugar: $('co-lugar').value.trim(), desnivel_m: numero($('co-desn').value, true), avituallamientos });
+    const a = ARCH.find(x => x.slug === corrige); if (a) Object.assign(a, { nombre: d.carrera.nombre, lugar: d.carrera.lugar, desnivel_m: d.carrera.desnivel_m });      // la lista pública tarda un minuto en enterarse
+    $('dlg-corregir').close(); toast('Corregida'); if (!$('sec-hoy').hidden) pintarHoy(ultimo); else pintarListaCarreras();
+  });
+};
 const miles = v => String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 function pintarCarrera() {
   const c = CFG.carrera || {}, P = CFG.preparacion || {};
@@ -381,9 +494,7 @@ function pintarCarrera() {
     if ($('n-nombre').value.trim() || $('n-km').value.trim()) { $('n-add').onclick(); if ($('n-nombre').value.trim() || $('n-km').value.trim()) throw new Error('Al avituallamiento le falta el nombre o el km'); }
     const c2 = { ...(CFG.carrera || {}), nombre: $('c-nombre').value.trim(), lugar: $('c-lugar').value.trim(), fecha: $('c-fecha').value, hora_salida: $('c-hora').value,
       corredor: { ...((CFG.carrera || {}).corredor || {}), nombre: $('c-corredor').value.trim(), dorsal: $('c-dorsal').value.trim(), club: $('c-club').value.trim(), categoria: $('c-cat').value.trim() } };
-    const num = (id, f) => { const v = $(id).value.trim().replace(id === 'c-desn' ? /\.(?=\d{3}$)/ : '', '').replace(',', '.');      // «1.200» m de desnivel son mil doscientos
-      if (v === '') return null; const n = f(v); if (!Number.isFinite(n) || /\d\s*[:h]\s*\d/.test(v)) throw new Error('«' + $(id).value + '» no es un número'); return n; };      // vacío = quitar el dato
-    const dist = num('c-dist', parseFloat), desn = num('c-desn', x => Math.round(parseFloat(x))), lim = num('c-lim', parseFloat);
+    const dist = numero($('c-dist').value), desn = numero($('c-desn').value, true), lim = numero($('c-lim').value);
     Object.assign(c2, { distancia_km: dist, desnivel_m: desn, limite_h: lim });
     const previa = CFG.carrera || {};
     if (c2.fecha !== previa.fecha && (CFG.preparacion || {}).resultado_pendiente && !confirm('El resultado de «' + (previa.nombre || 'la carrera anterior') + '» está sin archivar. Si cambias el día, no saldrá en «Carreras».\n\n¿Cambiarlo igualmente?')) return;
@@ -471,6 +582,7 @@ $('gpx').addEventListener('change', async () => {
 });
 
 // ---------- RUTAS E INVITADOS ----------
+const rutasViejas = () => $('marco-rutas').removeAttribute('src');      // se subió una desde «Nueva carrera»: que la pestaña la enseñe
 function cargarRutas() {
   const f = $('marco-rutas'); if (!f.getAttribute('src')) f.src = '/mis-rutas.html?embebido=1';
 }
@@ -479,7 +591,7 @@ async function cargarInvitados() {
 }
 window.addEventListener('message', e => { if (e.origin !== location.origin || !e.data) return;
   if (e.data.altoRutas) $('marco-rutas').style.height = Math.max(300, e.data.altoRutas) + 'px';
-  if (e.data.carreraCreada) { vistaCarrera = 'lista'; location.hash = 'carrera'; toast('Carrera creada. Ábrela para invitar o configurar el móvil.'); }
+  if (e.data.carreraCreada) { vistaCarrera = 'lista'; location.hash = 'carrera'; toast('Carrera creada. Ahora conecta el móvil.'); }
 });
 function pintarInvitados(lista) {
   const c = $('inv-lista'); c.textContent = '';
